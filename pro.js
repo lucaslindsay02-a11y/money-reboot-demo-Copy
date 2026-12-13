@@ -10,7 +10,7 @@
   proTab.className = "pro-nav-button";
   proTab.innerHTML = '<span aria-hidden="true">✦</span> Money Reboot Pro <span class="pro-nav-pill">PRO</span>';
   proTab.setAttribute("aria-label", "Money Reboot Pro preview");
-  $("#nav").append(proTab);
+  $("#nav").insertBefore(proTab, $("#nav button:nth-child(2)") || null);
 
   const panel = document.createElement("div");
   panel.id = "pro-command-center";
