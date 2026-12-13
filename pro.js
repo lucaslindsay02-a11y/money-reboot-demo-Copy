@@ -143,7 +143,7 @@
   const validModes=new Set(["earn","cut","bill","lose"]);
   scenarioType.value=validModes.has(settings["#pro-scenario-type"])?settings["#pro-scenario-type"]:"earn";
   scenarioType.addEventListener("change",()=>{ updatePro(); saveSettings(); });
-  $(".pro-example").forEach(button=>button.addEventListener("click",()=>{
+  $$(".pro-example").forEach(button=>button.addEventListener("click",()=>{
     scenarioType.value=button.dataset.mode;
     $("#pro-scenario-amount").value=button.dataset.amount;
     updatePro();
