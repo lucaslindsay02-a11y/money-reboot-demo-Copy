@@ -49,18 +49,41 @@
         <p class="pro-disclaimer" id="pro-forecast-note">Illustrative, not a bank balance. Does not predict exact bill dates, variable charges, or bank transactions.</p>
       </section>
 
+
       <section class="pro-panel" aria-labelledby="pro-what-title">
-        <div class="pro-panel-head"><div><div class="pro-eyebrow">02 / EXPLORE THE POSSIBILITIES</div><h3 id="pro-what-title">What-if simulator</h3><p>See the impact of adjusting monthly income or spending.</p></div><span class="pro-tag">Scenario</span></div>
-        <div class="pro-controls pro-stack">
-          <label>Monthly income change <div class="pro-input-dollar"><span>$</span><input id="pro-income-change" type="number" min="-1000000" max="1000000" step="50" value="500"></div></label>
-          <label>Monthly spending change <div class="pro-input-dollar"><span>$</span><input id="pro-spend-change" type="number" min="-1000000" max="1000000" step="50" value="-150"></div></label>
+        <div class="pro-panel-head"><div><div class="pro-eyebrow">02 / MAKE A PLAN</div><h3 id="pro-what-title">What if I changed one thing?</h3><p>Pick a real-life situation and see what it could mean for your budget.</p></div><span class="pro-tag">Try an example</span></div>
+        <div class="pro-examples" role="group" aria-label="Example changes to your budget">
+          <button class="pro-example" type="button" data-mode="earn" data-amount="500">💵 Earn $500 more</button>
+          <button class="pro-example" type="button" data-mode="cut" data-amount="150">✂️ Cut spending by $150</button>
+          <button class="pro-example" type="button" data-mode="bill" data-amount="400">🚗 Add a $400 car payment</button>
+        </div>
+        <div class="pro-scenario-form">
+          <label for="pro-scenario-type">1. What if I…?
+            <select id="pro-scenario-type">
+              <option value="earn">Earned more money each month</option>
+              <option value="cut">Spent less money each month</option>
+              <option value="bill">Added a new monthly expense</option>
+              <option value="lose">Earned less money each month</option>
+            </select>
+          </label>
+          <label for="pro-scenario-amount">2. By how much per month?
+            <div class="pro-input-dollar"><span>$</span><input id="pro-scenario-amount" type="number" inputmode="decimal" min="0" max="1000000" step="25" value="500"></div>
+          </label>
+          <label for="pro-scenario-months">3. For how long?
+            <select id="pro-scenario-months"><option value="3">3 months</option><option value="6">6 months</option><option value="12" selected>12 months</option></select>
+          </label>
+        </div>
+        <div class="pro-calculation">
+          <div class="pro-calc-title">Your starting point <span>From your sample transactions</span></div>
+          <p id="pro-scenario-baseline">Calculating sample income and spending…</p>
         </div>
         <div class="pro-scenario-grid">
-          <div><small>Current monthly difference</small><strong id="pro-scenario-before">—</strong></div>
-          <div><small>With this scenario</small><strong id="pro-scenario-after">—</strong></div>
+          <div><small>Money left each month now</small><strong id="pro-scenario-before">—</strong></div>
+          <div class="pro-scenario-after"><small>Money left each month after the change</small><strong id="pro-scenario-after">—</strong></div>
         </div>
-        <div class="pro-outcome"><span>Potential 12-month impact</span><strong id="pro-annual-impact">—</strong></div>
-        <p class="pro-disclaimer">Use negative spending change to simulate cuts. Results assume all changes persist for 12 months; these are projections, not guarantees.</p>
+        <div class="pro-outcome"><span id="pro-impact-label">Difference over 12 months</span><strong id="pro-annual-impact">—</strong></div>
+        <div class="pro-scenario-story" id="pro-scenario-explanation" aria-live="polite">Choose an example to see what changes.</div>
+        <p class="pro-disclaimer">Illustration only. Assumes the same change happens every month, without taxes, interest, inflation, extra bills, or other financial changes. This does not move money or predict an actual bank balance.</p>
       </section>
 
       <section class="pro-panel" aria-labelledby="pro-momentum-title">
@@ -100,11 +123,12 @@
   const currency = value => Number.isFinite(value) ? new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(value) : "—";
   const numeric = selector => {const n=Number($(selector)?.value);return Number.isFinite(n)?n:0;};
   const bound = (value, min, max) => Math.min(max,Math.max(min,value));
+
   const configs = [
     ["#pro-start",0,1000000000,2000],
     ["#pro-horizon",30,90,90],
-    ["#pro-income-change",-1000000,1000000,500],
-    ["#pro-spend-change",-1000000,1000000,-150],
+    ["#pro-scenario-amount",0,1000000,500],
+    ["#pro-scenario-months",3,12,12],
     ["#pro-debt-payment",1,1000000,350],
     ["#pro-goal-months",3,36,12]
   ];
@@ -114,6 +138,17 @@
     const candidate = JSON.parse(localStorage.getItem("mr-pro-scenarios-v1") || "{}");
     if (candidate && typeof candidate==="object" && !Array.isArray(candidate)) settings = candidate;
   } catch(_) {}
+
+  const scenarioType=$("#pro-scenario-type");
+  const validModes=new Set(["earn","cut","bill","lose"]);
+  scenarioType.value=validModes.has(settings["#pro-scenario-type"])?settings["#pro-scenario-type"]:"earn";
+  scenarioType.addEventListener("change",()=>{ updatePro(); saveSettings(); });
+  $(".pro-example").forEach(button=>button.addEventListener("click",()=>{
+    scenarioType.value=button.dataset.mode;
+    $("#pro-scenario-amount").value=button.dataset.amount;
+    updatePro();
+    saveSettings();
+  }));
   for(const [sel,min,max,defaultValue] of configs) {
     const input=$(sel);
     if (Number.isFinite(Number(settings[sel])) && settings[sel]!==undefined) {
@@ -128,6 +163,7 @@
   function saveSettings() {
     const state={};
     for(const [sel,min,max] of configs) state[sel] = bound(numeric(sel),min,max);
+    state["#pro-scenario-type"]=scenarioType.value;
     try {localStorage.setItem("mr-pro-scenarios-v1",JSON.stringify(state));} catch(_) {}
   }
 
@@ -210,14 +246,44 @@
     `;
     setText("#pro-forecast-note",`Illustrative balance projection using ${base.periods?base.periods+" recorded month"+(base.periods===1?"":"s"):"no recorded months"} as the average. Not a real account balance. Exact bills, irregular income, fees, and subscription due dates are not forecast separately, avoiding double counting.`);
   }
+
   function renderScenario(base) {
+    const months=bound(numeric("#pro-scenario-months"),3,12);
+    const rawAmount=bound(numeric("#pro-scenario-amount"),0,1000000);
+    const mode=scenarioType.value;
     const before=base.income-base.expense;
-    const adjustment=numeric("#pro-income-change")-numeric("#pro-spend-change");
-    const after=before+adjustment;
+    const available=(mode==="cut"?base.expense:mode==="lose"?base.income:Infinity);
+    const amount=Math.min(rawAmount,available);
+    const sign=(mode==="earn"||mode==="cut")?1:-1;
+    const monthlyChange=sign*amount;
+    const after=before+monthlyChange;
+    const totalChange=monthlyChange*months;
+    const hasData=base.periods>0;
+    const label={earn:"earning more each month",cut:"reducing monthly spending",bill:"adding a new monthly bill",lose:"earning less each month"}[mode];
+    $$(".pro-example").forEach(button=>button.classList.toggle("selected",button.dataset.mode===mode && Number(button.dataset.amount)===rawAmount));
+    setText("#pro-impact-label",`Difference after ${months} months`);
+    if(!hasData){
+      for(const id of ["#pro-scenario-before","#pro-scenario-after","#pro-annual-impact"])setText(id,"—");
+      setText("#pro-scenario-baseline","Add fictional income and expenses on the Transactions page. We'll use those entries to create your starting point.");
+      setText("#pro-scenario-explanation",`Example: ${label} by ${currency(rawAmount)} changes the budget by ${currency(Math.abs(rawAmount*months))} over ${months} months. Add sample transactions to see before and after numbers.`);
+      return;
+    }
+    const avgWindow=base.periods===1?"one recorded month":`${base.periods} recorded months`;
+    setText("#pro-scenario-baseline",`${currency(base.income)} monthly income − ${currency(base.expense)} monthly expenses = ${currency(before)} left, on average (${avgWindow}).`);
     setText("#pro-scenario-before",currency(before));
     setText("#pro-scenario-after",currency(after));
-    setText("#pro-annual-impact",(adjustment>=0?"+":"")+currency(adjustment*12));
-    for (const [id,n] of [["#pro-scenario-before",before],["#pro-scenario-after",after],["#pro-annual-impact",adjustment]]) setPositive(id,n);
+    setText("#pro-annual-impact",(totalChange>0?"+":"")+currency(totalChange));
+    for(const [id,value] of [["#pro-scenario-before",before],["#pro-scenario-after",after],["#pro-annual-impact",totalChange]])setPositive(id,value);
+    const action={
+      earn:`earn ${currency(amount)} more each month`,
+      cut:`cut ${currency(amount)} from monthly expenses`,
+      bill:`take on a new ${currency(amount)} monthly bill`,
+      lose:`earn ${currency(amount)} less each month`
+    }[mode];
+    const effect=monthlyChange>0?`${currency(monthlyChange)} more`:(monthlyChange<0?`${currency(-monthlyChange)} less`:"the same amount of");
+    const shortfall=(mode==="cut"||mode==="lose")&&amount<rawAmount;
+    const cappedExplanation=shortfall?` This scenario was limited to your recorded ${mode==="cut"?"expenses":"income"} (${currency(available)}/month), because it cannot be reduced below $0.`:"";
+    setText("#pro-scenario-explanation",`If you ${action}, you'd have ${effect} money left each month. Over ${months} months, that's a ${currency(Math.abs(totalChange))} ${monthlyChange>=0?"improvement":"reduction"} compared with doing nothing.${cappedExplanation}`);
   }
   function renderScore(base) {
     if(!base.periods || base.income<=0) {
