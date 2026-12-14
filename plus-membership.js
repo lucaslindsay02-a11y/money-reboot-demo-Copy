@@ -70,7 +70,8 @@
       const verified=activeRecord(result.data);
       const basicActive=verified&&basePermission.data===true;
       const plusActive=basicActive&&result.data.plan==="plus"&&plusPermission.data===true;
-      if(basicActive){
+      const tierConsistent=basicActive&&(result.data.plan==="plus" ? plusActive : plusPermission.data===false);
+      if(tierConsistent){
         const expiry=new Date(result.data.current_period_end).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});
         const tier=plusActive?"Plus":"Basic";
         text("Your verified Money Reboot "+tier+" membership record is active through "+expiry+". Paid app features remain in prelaunch lockout until secure checkout and full app access are ready.");
