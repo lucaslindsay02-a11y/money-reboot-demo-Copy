@@ -1,0 +1,44 @@
+
+/* Money Reboot clarity release: one next action + transparent monthly figures */
+.clarity-panel{display:block;margin:17px 0 0;padding:0;background:none;box-shadow:none;border:0}
+.clarity-focus{display:grid;grid-template-columns:1.1fr .9fr;gap:1px;background:#2c5b40;border:1px solid #356748;border-radius:18px;overflow:hidden}
+.clarity-focus>div{background:linear-gradient(135deg,#123522,#10251b);padding:25px 28px;min-width:0}
+.clarity-focus>div:last-child{background:linear-gradient(160deg,#122b1f,#0e2119)}
+.clarity-eyebrow{display:block;color:#75eeb0;font-size:10px;letter-spacing:.16em;font-weight:830;margin-bottom:8px;text-transform:uppercase}
+.clarity-focus h2,.clarity-bills h2{font-size:clamp(19px,2.1vw,25px);letter-spacing:-.035em;margin:0 0 8px;color:#edfff5;line-height:1.25}
+.clarity-focus p,.clarity-bills p{font-size:13px;color:#a7cbb7;margin:0 0 14px;line-height:1.6}
+.clarity-focus .clarity-readout p{font-size:16px;font-weight:620;color:#dcf8e6;line-height:1.65}
+.clarity-readout>small:last-child{font-size:11px;line-height:1.55;color:#8fb7a2;display:block;margin-top:7px}
+.clarity-primary,.clarity-secondary{cursor:pointer;border:1px solid #347a52;border-radius:10px;padding:11px 15px;min-height:42px;font-size:12px;font-weight:750;transition:background .17s,transform .17s}
+.clarity-primary{background:#36e99c;border-color:#36e99c;color:#092e1d}
+.clarity-secondary{background:#153b26;color:#baf7d0;white-space:nowrap}
+.clarity-primary:hover,.clarity-secondary:hover{filter:brightness(1.1)}
+.clarity-primary:focus-visible,.clarity-secondary:focus-visible{outline:2px solid #70f7b1;outline-offset:3px}
+.clarity-bills{background:linear-gradient(130deg,#11271c,#0c1c15);border:1px solid #2e553f;border-radius:17px;padding:23px 25px;margin-top:17px}
+.clarity-bills h2{font-size:20px}
+.clarity-bills p{margin:2px 0 0}
+.clarity-topline{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:13px}
+.clarity-bill-item{display:flex;gap:12px;align-items:center;min-height:67px;padding:10px 0;border-bottom:1px solid #284634}
+.clarity-bill-item:last-child{border-bottom:0}
+.clarity-date{display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:750;color:#ccf9df;border:1px solid #3a7952;background:#163a27;border-radius:10px;width:40px;height:42px;flex:0 0 40px}
+.clarity-bill-label{min-width:0;flex:1;line-height:1.45}
+.clarity-bill-label b{display:block;font-size:13px;color:#e3fff0;overflow-wrap:anywhere}
+.clarity-bill-label small{display:block;font-size:11px;color:#96bda7}
+.clarity-bill-item>b:last-child{font-size:15px;color:#b6f7d3;white-space:nowrap}
+.clarity-empty{font-size:13px!important;line-height:1.6;color:#a6cbb2;border:1px dashed #396b4d;border-radius:11px;padding:15px;margin:0 0 6px!important}
+.clarity-more{display:block;font-size:12px;color:#8fbb9f;margin:12px 0 0}
+.clarity-bills .clarity-footnote{border-top:1px solid #284634;padding-top:12px;margin:12px 0 0;font-size:11px;color:#9abca7}
+.clarity-explain{margin:12px 0 22px;border:1px solid #2d4b3a;background:#0f2118;border-radius:11px;color:#b5d7c2}
+.clarity-explain summary{list-style-position:inside;padding:14px 18px;font-size:13px;font-weight:700;cursor:pointer;color:#bcefd0}
+.clarity-explain summary:hover{color:#f0fff6}
+.clarity-explain>div{padding:0 20px 15px;border-top:1px solid #294d37}
+.clarity-explain p{font-size:12px;color:#a6c9b3;line-height:1.6;margin:12px 0}
+.clarity-explain strong,.clarity-explain b{color:#d9f9e5}
+.clarity-card-helper{display:block;color:#8cb4a1;font-size:11px;line-height:1.4;margin:4px 0 0}
+.clarity-help{margin:-3px 0 14px;background:#11271b;border:1px solid #2c5940;border-radius:10px}
+.clarity-help summary{padding:10px 13px;cursor:pointer;font-size:12px;color:#b0ebc5;font-weight:680}
+.clarity-help summary:focus-visible,.clarity-explain summary:focus-visible{outline:2px solid #53eba4;outline-offset:2px}
+.clarity-help p{padding:0 14px 12px;margin:0;font-size:12px;color:#a7cab6;line-height:1.6}
+@media(max-width:1020px){.clarity-focus{grid-template-columns:1fr}}
+@media(max-width:680px){.clarity-focus>div{padding:20px 18px}.clarity-bills{padding:19px 16px}.clarity-topline{align-items:flex-start;flex-direction:column}.clarity-focus .clarity-readout p{font-size:14px}.clarity-bill-item>b:last-child{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.clarity-primary,.clarity-secondary{transition:none}}
