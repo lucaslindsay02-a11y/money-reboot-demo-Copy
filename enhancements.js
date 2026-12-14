@@ -27,7 +27,7 @@
 
   const banner = document.createElement('div');
   banner.className = 'mr-demo-banner';
-  banner.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#40efa4" stroke-width="2" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.4 8.3 8 10 4.6-1.7 8-5 8-10V6l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg><div><strong>Demo mode · sample data only.</strong> Your entries are saved only in this browser, without accounts, encryption, or bank connections. Please do not enter real financial information.</div>';
+  banner.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--mr-theme-picked,#40efa4)" stroke-width="2" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.4 8.3 8 10 4.6-1.7 8-5 8-10V6l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg><div><strong>Demo mode · sample data only.</strong> Your entries are saved only in this browser, without accounts, encryption, or bank connections. Please do not enter real financial information.</div>';
   main.insertBefore(banner, main.firstChild);
 
   const overview = document.createElement('div');
