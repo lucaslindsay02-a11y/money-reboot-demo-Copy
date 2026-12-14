@@ -139,6 +139,20 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("#mr-paycheck")).to_be_visible()
         self.assert_no_errors()
 
+    def test_11_sample_tools_are_collapsed_and_sidebar_is_clean(self):
+        # Users shouldn't see an outdated DEMO WORKSPACE banner.
+        self.assertEqual(0, self.page.get_by_text("DEMO WORKSPACE", exact=True).count())
+        details = self.page.locator("header #mr-sample-tools")
+        expect(details).to_be_visible()
+        self.assertFalse(details.evaluate("(element) => element.open"))
+        expect(details.locator("summary")).to_have_text("Sample data tools")
+        expect(details.locator('button[onclick="demo()"]')).to_be_hidden()
+        details.locator("summary").click()
+        expect(details.locator('button[onclick="demo()"]')).to_be_visible()
+        expect(details.locator('button[onclick="clearData()"]')).to_be_visible()
+        expect(self.page.locator("#mr-pro-sidebar-card .mr-pro-card-title")).to_have_text("Money Reboot Plus")
+        self.assert_no_errors()
+
     def test_08_pro_footer_navigation_and_view_switching(self):
         self.open_group("planning")
         self.page.locator("#nav .mr-paycheck-tab").click()
