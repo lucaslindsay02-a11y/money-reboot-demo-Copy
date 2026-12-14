@@ -105,7 +105,7 @@ $("#mr5-expense-form").addEventListener("submit",event=>{
  const form=event.currentTarget;
  if(!form.reportValidity())return;
  const value=Number($("#mr5-amount").value),name=$("#mr5-description").value.trim(),category=$("#mr5-category").value,date=$("#mr5-date").value;
- const safeDate=/^\d{4}-\d{2}-\d{2}$/.test(date)&&!Number.isNaN(new Date(date+"T12:00:00").getTime());
+ const safeDate=(()=>{if(!/^(\d{4})-(\d{2})-(\d{2})$/.test(date))return false;const [y,m,d]=date.split("-").map(Number);return y>=1900&&y<=2200&&m>=1&&m<=12&&d>=1&&d<=new Date(y,m,0).getDate()})();
  if(!Number.isFinite(value)||value<=0||value>100000000||!name||name.length>160||!safeDate){window.alert("Enter a valid amount, description, and date.");return;}
  const record={name,date,category,type:"Expense",amount:Math.round(value*100)/100};
  if(!Array.isArray(data.tx))data.tx=[];
