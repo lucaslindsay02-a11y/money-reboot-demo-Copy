@@ -53,8 +53,8 @@ function readScenario(question) {
   let delta = null, description = "";
   if (/\b(cut|reduce|lower|spend less|save on)\b/.test(lower)) {
     delta = value; description = "Reducing monthly spending";
-  } else if (/\b(raise|earn|make|income|salary|paycheck)\b/.test(lower) &&
-      /\b(more|higher|extra|additional|increase|raise|make|earn)\b/.test(lower)) {
+  } else if (/\b(raise|earn|earned|earning|make|making|income|salary|paycheck)\b/.test(lower) &&
+      /\b(more|higher|extra|additional|increase|raise|make|making|earn|earning)\b/.test(lower)) {
     delta = value; description = "Increasing monthly income";
   } else if (/\b(add|new bill|extra bill|cost more|spend more)\b/.test(lower)) {
     delta = -value; description = "Adding monthly costs";
@@ -116,7 +116,7 @@ export function answerRebootQuestion(question, document, month) {
       "% with a " + usd(amount(top.balance)) + " balance. The Debt freedom planner can compare highest-interest-first and smallest-balance-first using a monthly payment you choose. Actual minimums and fees aren't available here.";
   }
 
-  if (/\b(goal|emergency fund|savings target|save for)\b/.test(q)) {
+  if (/\b(goals?|emergency fund|savings targets?|save for)\b/.test(q)) {
     if (!s.goals.length) return "No sample savings goals are recorded. Add a goal and target to see a monthly savings amount.";
     const incomplete = s.goals.find(g => amount(g.target) > amount(g.saved));
     if (!incomplete) return "Your entered sample savings goals have all reached their targets. Review the figures before treating them as real savings.";
