@@ -152,6 +152,15 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(dialog).to_be_hidden()
         self.assert_no_errors()
 
+    def test_07_cloud_is_opt_in_and_hidden_when_signed_out(self):
+        # Privacy check: a fresh signed-out browser starts with no active cloud workspace.
+        self.page.locator("#mr-cloud-toolbar").wait_for(state="attached", timeout=12000)
+        expect(self.page.locator("#mr-cloud-toolbar")).to_be_hidden()
+        assert self.page.evaluate("Boolean(window.moneyRebootCloud && window.moneyRebootApp)")
+        assert self.page.evaluate("window.moneyRebootCloud.isActive() === false")
+        expect(self.page.locator(".mr-demo-banner")).to_contain_text("Demo")
+        self.assert_no_errors()
+
     def test_05_backup_download_and_demo_notice(self):
         expect(self.page.locator(".mr-demo-banner")).to_contain_text("Demo")
         with self.page.expect_download() as download_info:
