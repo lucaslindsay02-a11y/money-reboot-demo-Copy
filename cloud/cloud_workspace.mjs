@@ -16,7 +16,7 @@ toolbar.id = "mr-cloud-toolbar";
 toolbar.hidden = true;
 toolbar.innerHTML =
   '<span id="mr-cloud-pill">Local demo</span>' +
-  '<button id="mr-cloud-manage" type="button">My Money</button>';
+  '<button id="mr-cloud-manage" type="button" title="Fictional planning space — not a bank account" aria-label="My Money, fictional planning beta">My Money</button>';
 $("#mr-account-menu").after(toolbar);
 
 const dialog = document.createElement("dialog");
@@ -134,7 +134,7 @@ function updateDemoNotices() {
       "My Money draft · Manual save required · No bank connections" : footerWarningText;
   }
   if (quickExpenseNote) quickExpenseNote.textContent = active ?
-    "This adds a fictional expense to your My Money draft. Select Save to Cloud to store it." :
+    "This adds a fictional expense to your planning draft. Select Save to Cloud to store it." :
     quickExpenseNoteText;
 }
 function restoreLocal() {
@@ -196,7 +196,7 @@ async function loadForAccount(id,attempt) {
 async function createWorkspace(copyDemo) {
   if (!ready || !store || exists || active || busy) return;
   if (copyDemo && !consent.checked) return;
-  if (copyDemo && !window.confirm("Upload a copy of your fictional browser demo records to the My Money plan? Real financial information is not permitted in this beta.")) return;
+  if (copyDemo && !window.confirm("Upload a copy of your fictional browser demo records to My Money? Real financial information is not permitted in this beta.")) return;
   const candidate = copyDemo ? normalized(app.snapshot()) : emptyCloudDocument();
   const attempt=epoch;
   busy=true;status("Creating your saved plan…");
@@ -221,7 +221,7 @@ async function saveCloud() {
     if (attempt!==epoch) return;
     dirty=version!==editedVersion;
     status(dirty ? "An edit happened during saving. Select Save to Cloud again." :
-      "All My Money changes are saved to your account.");
+      "Your My Money changes are saved to your account.");
   } catch (_) {
     if (attempt===epoch) status("Cloud save failed or conflicted with another device. Your unsaved draft is still here. Export a backup before leaving.");
   } finally {if(attempt===epoch){busy=false;renderState();}}
@@ -262,7 +262,7 @@ function leaveCloud() {
 }
 async function deleteCloud() {
   if (!ready || !store || !exists || busy) return;
-  if (!window.confirm("Permanently delete your My Money plan? This cannot be undone. Your browser demo remains unchanged.")) return;
+  if (!window.confirm("Permanently delete your saved My Money plan? This cannot be undone. Your browser demo remains unchanged.")) return;
   if (dirty && !window.confirm("Your current draft has unsaved changes that will be lost. Delete the saved plan anyway?")) return;
   const attempt=epoch;
   busy=true;status("Deleting your saved plan…");
