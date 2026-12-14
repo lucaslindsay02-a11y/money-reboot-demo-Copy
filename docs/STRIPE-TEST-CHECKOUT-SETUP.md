@@ -45,13 +45,14 @@ The Supabase function gateway has verify_jwt=false for both functions by design.
 - **Database transition tests:** Isolated SQL tests validated past_due, successful extension on renewal, cancellation, expired-membership rejection, duplicate-event deduplication, and stale-event ordering. Synthetic transitions were rolled back.
 - Both synthetic QA subscriptions were closed/expired in Stripe test mode; the original Plus sandbox subscription remains active. No live customer charges and no personal finance data were used.
 
-## Ready-to-advance recurring renewal fixture
+## Recurring renewal test — passed in Stripe sandbox
 
 - A separate sandbox **test clock** named **Money Reboot QA — Monthly Renewal** is attached to a synthetic Basic subscriber.
 - The first $9.99 invoice is paid and the isolated subscription is active. No Supabase Auth ID is attached, so events from this test subscription cannot change a real membership.
-- Frozen clock date: **December 14, 2026 at 05:18:36 UTC**. Next renewal: **January 14, 2027 at 05:18:36 UTC** (January 13, 11:18 PM Central).
-- The connected Stripe tool can create and read these sandbox resources but cannot advance a test clock. To complete the genuine renewal test, open the **Stripe sandbox → Billing → Subscriptions → Test clocks**, select **Money Reboot QA — Monthly Renewal**, and advance to a few minutes after January 14, 2027, 05:18:36 UTC. Then verify Stripe issues a second $9.99 paid invoice and the webhook records receipt. Do not advance a clock attached to a real customer.
-- This currently verifies Stripe-side renewal and signed webhook delivery, not payment access for another Supabase test user. The full authenticated user and renewal access path still requires an isolated test login.
+- Initial test clock time: **December 14, 2026 at 05:18:36 UTC**; first renewal due **January 14, 2027 at 05:18:36 UTC**.
+- User advanced the test clock twice. Stripe's latest `test_helpers.test_clock.ready` event confirms frozen time **January 14, 2027 at 17:25:00 UTC**, after the renewal was due.
+- Stripe issued a *second* $9.99 invoice, `in_1UmRl03sMfEtaFyhvJdkLwyU`, with `billing_reason=subscription_cycle`, `status=paid`, and `amount_paid=999` cents. The isolated Basic subscription `sub_1UmRfB3sMfEtaFyhiHywUyDL` remained active and advanced its next period to **February 14, 2027 at 05:18:36 UTC**.
+- Supabase webhook logs recorded HTTP 200 responses during the simulated renewal. Because the clock customer is not tied to a Money Reboot Auth user, the webhook intentionally did not create or update a membership for it. This validates Stripe-side recurring billing and delivery receipt, but **not** an authenticated customer's renewed entitlement after recurring billing.
 
 ## Still requiring end-to-end testing
 
@@ -59,7 +60,7 @@ The Supabase function gateway has verify_jwt=false for both functions by design.
 - Complete further sandbox checkout coverage for failed authentication, unsigned/tampered webhooks, concurrent clicks, and payment-method recovery.
 - Confirm Basic/Plus test membership never grants production features.
 - Repeat clicks and concurrent checkouts; invalid auth, invalid HMAC, replayed events and cross-account IDs.
-- **Not yet verified end to end:** Actual recurring invoice renewal, a *failed renewal* followed by payment recovery using a Stripe test-clock customer, full-refund entitlement revocation on a real isolated signed-in test account, and the hosted billing portal's return flow. The Stripe connector currently supports creating a test clock but not advancing it; clock advancement can be performed manually in the sandbox dashboard.
+- **Still not verified end to end:** A *failed recurring renewal* followed by card-update/payment recovery on a Stripe test-clock customer, actual renewal of an authenticated customer's Plus/Basic entitlement, full-refund entitlement revocation on a signed-in test account, and the hosted billing portal's return flow. Stripe's clock-advance step is manual in the sandbox dashboard.
 - Full production privacy, customer data security, account deletion, recovery and legal/tax review.
 
 ## Files
