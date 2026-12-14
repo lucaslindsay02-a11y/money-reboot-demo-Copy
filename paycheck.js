@@ -214,8 +214,8 @@
     if(previous>=0)data.paycheckPlans[previous]=saved;
     else data.paycheckPlans.push(saved);
     if(data.paycheckPlans.length>100)data.paycheckPlans=data.paycheckPlans.slice(-100);
-    save();
-    text("#mrp-status","Demo plan saved locally. No money was moved.");
+    const persisted=save();
+    text("#mrp-status",persisted?"Demo plan saved locally. No money was moved.":"Plan is available this session, but browser storage failed. Export a JSON backup.");
   }
   $("#mrp-save-plan").addEventListener("click",savePlan);
   function renderHistory(){
