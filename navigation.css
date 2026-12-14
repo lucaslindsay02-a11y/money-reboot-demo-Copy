@@ -27,13 +27,6 @@
   white-space:normal;
   text-align:left;
 }
-#nav .mr-nav-main>.pro-nav-button{
-  border:1px solid #327750;
-  margin-top:3px;
-  padding:12px;
-  color:#d0ffdf;
-  background:linear-gradient(115deg,#183d29,#112b1f);
-}
 #nav .mr-nav-section{
   margin:0;
   border:1px solid transparent;
@@ -222,4 +215,94 @@
 }
 @media(prefers-reduced-motion:reduce){
   #nav .mr-nav-section,#nav .mr-nav-summary,#nav .mr-nav-chevron{transition:none}
+}
+
+/* A restrained premium footer, visually separated from everyday navigation. */
+header>#mr-pro-sidebar-card{
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  flex:0 0 auto;
+  width:100%;
+  min-width:0;
+  margin:12px 0 0;
+  padding:13px 12px 12px;
+  border:1px solid #316a4b;
+  border-radius:14px;
+  background:linear-gradient(140deg,#132f21 0%,#10251b 65%,#0d2119 100%);
+  box-shadow:0 9px 24px #04170d4a,inset 0 1px 0 #9ef8c013;
+}
+#mr-pro-sidebar-card .mr-pro-card-eyebrow{
+  font-size:9px;
+  line-height:1.4;
+  color:#73dfa1;
+  font-weight:850;
+  letter-spacing:.12em;
+}
+#mr-pro-sidebar-card .mr-pro-card-title{
+  font-size:14px;
+  font-weight:780;
+  line-height:1.4;
+  letter-spacing:-.3px;
+  color:#f1fff6;
+  margin-top:5px;
+}
+#mr-pro-sidebar-card .mr-pro-card-desc{
+  font-size:11px;
+  line-height:1.48;
+  color:#a1c4ad;
+  margin:4px 0 10px;
+}
+header>#mr-pro-sidebar-card>.pro-nav-button{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:37px;
+  width:100%;
+  margin:0;
+  padding:9px 11px;
+  background:#24583b;
+  border:1px solid #428861;
+  border-radius:9px;
+  color:#effff5;
+  font-size:12px;
+  font-weight:770;
+  text-align:center;
+  cursor:pointer;
+  white-space:normal;
+}
+header>#mr-pro-sidebar-card>.pro-nav-button:hover{
+  background:#2b6b47;
+  border-color:#6ae0a0;
+}
+header>#mr-pro-sidebar-card>.pro-nav-button.active{
+  background:#237b4b;
+  border-color:#74f1af;
+  box-shadow:inset 0 0 0 1px #84f9b52c;
+}
+#mr-pro-sidebar-card .mr-pro-nav-arrow{
+  margin-left:auto;
+  font-size:15px;
+  color:#c3f7da;
+}
+header>#mr-pro-sidebar-card>.pro-nav-button:focus-visible{
+  outline:2px solid #85ffbc;
+  outline-offset:3px;
+}
+@media(max-width:800px){
+  /* On phones, Pro only appears after Menu is opened, below the regular tools. */
+  body.mr-nav-ready header>#mr-pro-sidebar-card{
+    display:none;
+    grid-column:1 / -1;
+    grid-row:5;
+    margin:0;
+    padding:11px 13px;
+  }
+  body.mr-nav-ready header>#nav.mr-mobile-nav-open ~ #mr-pro-sidebar-card{
+    display:flex;
+  }
+  body.mr-nav-ready #mr-pro-sidebar-card .mr-pro-card-desc{
+    margin:3px 0 8px;
+  }
 }
