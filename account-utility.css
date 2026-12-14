@@ -1,0 +1,168 @@
+/* Money Reboot — calm account controls at the top-right of the content area.
+   The left sidebar is navigation-only; no fixed overlays on dashboards. */
+#mr-top-account-bar{
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  width:100%;
+  min-height:46px;
+  margin:-10px 0 23px;
+  padding:0 0 12px;
+  border-bottom:1px solid #254535;
+}
+#mr-top-account-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:9px 13px;
+  min-width:0;
+  width:100%;
+}
+#mr-top-account-actions #mr-account-menu{
+  box-sizing:border-box;
+  display:flex;
+  flex:0 1 auto;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:7px 10px;
+  min-width:0;
+  width:auto;
+  margin:0;
+  padding:0;
+  border:0;
+  background:transparent;
+}
+#mr-top-account-actions #mr-account-menu button{
+  flex:0 0 auto;
+  width:auto;
+  min-height:38px;
+  margin:0;
+  padding:8px 13px;
+  font-size:12px;
+  line-height:1.4;
+  font-weight:750;
+  text-align:center;
+  white-space:nowrap;
+  box-shadow:none;
+  border:1px solid #36895b;
+  border-radius:10px;
+  background:#155436;
+  color:#eafff3;
+}
+#mr-top-account-actions #mr-account-menu #mr-account-logout{
+  background:#13281e;
+  color:#badfc9;
+  border-color:#375640;
+}
+#mr-top-account-actions #mr-account-menu #mr-account-email{
+  box-sizing:border-box;
+  display:inline-block;
+  min-width:0;
+  max-width:clamp(120px,18vw,230px);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:12px;
+  font-weight:650;
+  color:#c7e8d4;
+  line-height:1.5;
+}
+#mr-top-account-actions #mr-account-menu #mr-account-email::before{
+  content:"●";
+  color:#38e49b;
+  font-size:9px;
+  margin-right:7px;
+}
+#mr-top-account-actions #mr-cloud-toolbar{
+  box-sizing:border-box;
+  display:flex;
+  flex:0 1 auto;
+  order:-1;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:6px 9px;
+  width:auto;
+  min-width:0;
+  margin:0;
+  padding:0;
+  background:transparent;
+}
+#mr-top-account-actions #mr-cloud-pill{
+  display:inline-block;
+  width:auto;
+  min-width:0;
+  max-width:190px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  text-align:right;
+  font-size:11px;
+  color:#9bcfb0;
+}
+#mr-top-account-actions #mr-cloud-manage{
+  flex:0 0 auto;
+  width:auto;
+  min-height:38px;
+  margin:0;
+  padding:8px 13px;
+  border-radius:10px;
+  border:1px solid #3a8059;
+  background:#183629;
+  color:#d8f5e3;
+  font-size:12px;
+  font-weight:750;
+  white-space:nowrap;
+}
+#mr-top-account-actions #mr-cloud-manage:hover,
+#mr-top-account-actions #mr-account-menu button:hover{
+  filter:brightness(1.13);
+}
+#mr-top-account-actions button:focus-visible{
+  outline:2px solid #69f5ab;
+  outline-offset:3px;
+}
+@media(max-width:800px){
+  #mr-top-account-bar{
+    margin:0 0 20px;
+    padding:0 0 12px;
+    min-height:42px;
+  }
+  #mr-top-account-actions{
+    gap:6px 10px;
+    justify-content:flex-end;
+  }
+  #mr-top-account-actions #mr-account-menu #mr-account-email{
+    max-width:170px;
+  }
+  #mr-top-account-actions #mr-cloud-pill{
+    max-width:155px;
+  }
+}
+@media(max-width:520px){
+  #mr-top-account-bar{
+    margin:0 0 17px;
+    padding-bottom:10px;
+  }
+  #mr-top-account-actions #mr-account-menu,
+  #mr-top-account-actions #mr-cloud-toolbar{
+    gap:7px;
+  }
+  #mr-top-account-actions #mr-account-menu #mr-account-email{
+    max-width:155px;
+    font-size:11px;
+  }
+  #mr-top-account-actions #mr-cloud-manage,
+  #mr-top-account-actions #mr-account-menu button{
+    min-height:36px;
+    padding:7px 10px;
+    font-size:11px;
+  }
+  #mr-top-account-actions #mr-cloud-pill{
+    max-width:135px;
+    font-size:10px;
+  }
+}
