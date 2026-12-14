@@ -1,0 +1,114 @@
+/* Money Reboot Stripe sandbox UI. No live purchases or client-side feature unlocks.
+ * Backend readiness and entitlements are always verified server-side.
+ * Read-only plan comparison remains unchanged until TEST checkout is configured.
+ */
+(()=>{
+ "use strict";
+ const site="https://money-reboot-demo.onrender.com";
+ const api="https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-reboot-billing";
+ const target=document.querySelector("#pro-command-center .mr-plus-price");
+ if(!target || document.querySelector("#mr-billing-test-panel"))return;
+ const panel=document.createElement("div");
+ panel.id="mr-billing-test-panel";
+ panel.className="mr-billing-test-panel";
+ panel.hidden=true;
+ const heading=document.createElement("strong");
+ heading.textContent="Stripe test billing";
+ const text=document.createElement("p");
+ text.textContent="Sandbox only — no real charges or paid access. Use Stripe test cards.";
+ const controls=document.createElement("div");
+ controls.className="mr-billing-test-controls";
+ const basic=document.createElement("button");
+ basic.type="button";basic.textContent="Test Basic — $9.99/mo";
+ const plus=document.createElement("button");
+ plus.type="button";plus.textContent="Test Plus — $14.99/mo";
+ const portal=document.createElement("button");
+ portal.type="button";portal.textContent="Test billing portal";
+ controls.append(basic,plus,portal);
+ const notice=document.createElement("p");notice.setAttribute("role","status");
+ notice.setAttribute("aria-live","polite");
+ panel.append(heading,text,controls,notice);
+ target.append(panel);
+ let sequence=0;
+ let busy=false;
+ const hide=()=>{panel.hidden=true;notice.textContent="";};
+ async function session(){
+  const client=window.moneyRebootAuthClient;
+  if(!client?.auth?.getSession || !client?.auth?.getUser)return null;
+  const result=await client.auth.getSession();
+  if(result.error || !result.data?.session?.access_token)return null;
+  const token=result.data.session.access_token;
+  const user=await client.auth.getUser(token);
+  if(user.error||!user.data?.user?.id)return null;
+  return token;
+ }
+ async function request(action,plan){
+  const token=await session();
+  if(!token)throw Error("Sign in to your Money Reboot account first.");
+  const response=await fetch(api,{
+   method:"POST",
+   headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+   body:JSON.stringify(plan?{action,plan}:{action}),
+   cache:"no-store"
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(String(result.error||"Sandbox billing isn't ready."));
+  return result;
+ }
+ function validStripeUrl(value){
+  try{
+   const url=new URL(value);
+   return url.protocol==="https:" && ["checkout.stripe.com","billing.stripe.com"].includes(url.hostname);
+  }catch{return false;}
+ }
+ async function refresh(){
+  const current=++sequence;
+  if(busy)return;
+  try{
+   const result=await request("status");
+   if(current!==sequence)return;
+   if(result.environment!=="test"||result.checkoutReady!==true){hide();return;}
+   panel.hidden=false;
+   const subscribed=["basic","plus"].includes(result.membership);
+   basic.hidden=subscribed;plus.hidden=subscribed;
+   portal.hidden=!subscribed;
+   notice.textContent=subscribed
+    ? "Your verified sandbox membership is "+result.membership+". Test plan switching is still disabled."
+    : "Your account is ready for a sandbox checkout. Test card numbers only.";
+  }catch{if(current===sequence)hide();}
+ }
+ async function act(action,plan){
+  if(busy)return;
+  busy=true;basic.disabled=true;plus.disabled=true;portal.disabled=true;
+  notice.textContent="Opening secure Stripe test billing…";
+  try{
+   const result=await request(action,plan);
+   if(result.environment!=="test" || !validStripeUrl(result.url))
+    throw Error("Unexpected checkout destination.");
+   window.location.assign(result.url);
+  }catch(e){
+   notice.textContent=String(e?.message||"Unable to open test billing.");
+  }finally{
+   busy=false;basic.disabled=false;plus.disabled=false;portal.disabled=false;
+  }
+ }
+ basic.addEventListener("click",()=>void act("checkout","basic"));
+ plus.addEventListener("click",()=>void act("checkout","plus"));
+ portal.addEventListener("click",()=>void act("portal"));
+ window.addEventListener("moneyreboot:auth",()=>void refresh());
+ window.addEventListener("pageshow",()=>void refresh());
+ // Initial auth script may still be restoring a session; the auth event retries.
+ void refresh();
+ // Returning from Checkout never grants access by itself.
+ const returned=new URLSearchParams(window.location.search).get("billing");
+ if(returned==="success"||returned==="cancel"){
+  const note=document.createElement("p");
+  note.className="mr-billing-return-notice";
+  note.setAttribute("role","status");
+  note.textContent=returned==="success"
+   ?"Stripe test checkout returned. Billing status will be verified on the server before any access changes."
+   :"Stripe test checkout was canceled. No paid access has been granted.";
+  document.querySelector("main")?.prepend(note);
+  window.history.replaceState(null,"",window.location.pathname+window.location.hash);
+ }
+})();
