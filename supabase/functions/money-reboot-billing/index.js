@@ -20,11 +20,15 @@ const cors = {
 const reply=(status,data)=>new Response(JSON.stringify(data),{
  status,headers:{"Content-Type":"application/json; charset=utf-8",...cors}
 });
-function ready(){
+function checkoutSetupIssue(){
  const key=Deno.env.get("MONEY_REBOOT_STRIPE_TEST_KEY")||"";
- return Deno.env.get("MONEY_REBOOT_TEST_CHECKOUT_ENABLED")==="true" &&
- /^sk_test_[A-Za-z0-9]+$/.test(key) && Boolean(URL&&PUBLIC_KEY&&ADMIN_KEY);
+ if(Deno.env.get("MONEY_REBOOT_TEST_CHECKOUT_ENABLED")!=="true")return "checkout_flag_off";
+ if(!key)return "test_key_missing";
+ if(!/^sk_test_[A-Za-z0-9]+$/.test(key))return "test_key_invalid_format";
+ if(!URL||!PUBLIC_KEY||!ADMIN_KEY)return "supabase_credentials_missing";
+ return "ready";
 }
+function ready(){return checkoutSetupIssue()==="ready";}
 async function requestJson(path,options={}){
  if(!URL||!ADMIN_KEY)throw Error("Database backend not configured");
  const response=await fetch(URL+path,{
@@ -170,7 +174,7 @@ Deno.serve(async request=>{
   if(body.action==="status"){
    const m=await ownMembership(user.id);
    const permitted=m?.billing_mode==="test" && m?.status==="active" && Date.parse(m.current_period_end)>Date.now();
-   return reply(200,{environment:"test",checkoutReady:ready(),membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null});
+   return reply(200,{environment:"test",checkoutReady:ready(),checkoutSetupIssue:checkoutSetupIssue(),membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null});
   }
   if(body.action==="checkout")return await checkout(user,body.plan);
   if(body.action==="portal")return await portal(user);
