@@ -57,8 +57,9 @@
     const [y, m] = monthEl.value.split('-').map(Number);
     const d = new Date(y, m - 1 + offset, 1);
     monthEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    window.render();
-    syncEntryDate();
+    // A real change event keeps Pro, Monthly Review, Bills and Savings views in sync.
+    // The month input's existing onchange handler performs the main render.
+    monthEl.dispatchEvent(new Event('change', { bubbles:true }));
   }
   $q('#mr-prev').addEventListener('click', () => shiftMonth(-1));
   $q('#mr-next').addEventListener('click', () => shiftMonth(1));
@@ -261,7 +262,7 @@
     const arr=(key)=>{const a=raw[key];if(!Array.isArray(a)||a.length>5000)throw Error(`Invalid ${key} entries`);return a;};
     const str=(value,max=160)=>{if(typeof value!=='string'||!value.trim()||value.length>max)throw Error('Invalid text field');return value.trim();};
     const amt=(value)=>{const n=Number(value);if(value===null||value===''||!Number.isFinite(n)||n<0||n>1e12)throw Error('Invalid amount');return n;};
-    const date=(value)=>{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||Number.isNaN(new Date(value+'T12:00:00').getTime()))throw Error('Invalid date');return value;};
+    const date=(value)=>{if(typeof value!=='string'||!/^(\d{4})-(\d{2})-(\d{2})$/.test(value))throw Error('Invalid date');const [year,month,day]=value.split('-').map(Number);const daysInMonth=new Date(year,month,0).getDate();if(year<1900||year>2200||month<1||month>12||day<1||day>daysInMonth)throw Error('Invalid calendar date');return value;};
     const tx=arr('tx').map(t=>({date:date(t.date),name:str(t.name),type:['Income','Expense'].includes(t.type)?t.type:(()=>{throw Error('Invalid transaction type')})(),category:categories.includes(t.category)?t.category:'Other',amount:amt(t.amount)}));
     const goal=arr('goal').map(g=>({name:str(g.name),target:amt(g.target),saved:amt(g.saved)}));
     const debt=arr('debt').map(d=>({name:str(d.name),balance:amt(d.balance),apr:amt(d.apr)}));
