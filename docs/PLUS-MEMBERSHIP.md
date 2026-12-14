@@ -13,6 +13,13 @@
 - plus-membership.js displays an informational account status based on the authenticated account and database check; it does not unlock any premium tool.
 - Future protected endpoints must independently check entitlements on the server for every privileged request. No localStorage, user_metadata, DOM, query-parameter, or customer-editable flag is authoritative.
 
+## Stripe development status
+
+- The Stripe app is installed but no active Stripe account connection is confirmed here. An account connection requires the owner's explicit authorization.
+- `billing/stripe_contract.mjs` provides pre-launch validation only: exact $14.99 USD monthly price, verified-user checkout parameter structure, SHA-256 signed webhook verification with timestamp tolerance, and conservative subscription eligibility checks.
+- `tests/stripe_contract.mjs` contains unit tests for valid and forged webhooks, incorrect pricing, unsafe redirect URLs, and canceled/paused/expired subscriptions. These tests are added to the manually triggered QA workflow, but have **not yet been executed** in this session.
+- There is no payment endpoint, webhook receiver, live Stripe customer, price object, or Stripe secret configured yet. No checkout is active.
+
 ## Future billing integration requirements
 
 1. Connect a payment provider using server-managed secrets, not static browser keys.
