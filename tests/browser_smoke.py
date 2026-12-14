@@ -159,6 +159,16 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         # Theme controls must not require authentication or touch account data.
         colors = self.page.locator("main #mr-theme-open")
         expect(colors).to_be_visible()
+        original = self.page.evaluate("""() => {
+            const css = selector => getComputedStyle(document.querySelector(selector));
+            return {
+                body: css('body').backgroundImage,
+                sidebar: css('header').backgroundImage,
+                panel: css('section').backgroundImage,
+                logo: css('header #brand-home .brand-word-reboot').color,
+                action: css('main button.primary').backgroundColor
+            };
+        }""")
         colors.click()
         dialog = self.page.locator("#mr-theme-dialog")
         expect(dialog).to_be_visible()
@@ -171,6 +181,21 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assertEqual("#4c9dff", self.page.evaluate(
             "() => localStorage.getItem('mr-accent-color-v1')"
         ))
+        updated = self.page.evaluate("""() => {
+            const css = selector => getComputedStyle(document.querySelector(selector));
+            return {
+                body: css('body').backgroundImage,
+                sidebar: css('header').backgroundImage,
+                panel: css('section').backgroundImage,
+                logo: css('header #brand-home .brand-word-reboot').color,
+                action: css('main button.primary').backgroundColor
+            };
+        }""")
+        self.assertEqual(original["body"], updated["body"])
+        self.assertEqual(original["sidebar"], updated["sidebar"])
+        self.assertEqual(original["panel"], updated["panel"])
+        self.assertNotEqual(original["logo"], updated["logo"])
+        self.assertNotEqual(original["action"], updated["action"])
         dialog.locator("#mr-theme-close").click()
         self.page.reload(wait_until="domcontentloaded")
         expect(self.page.locator("main #mr-theme-open")).to_be_visible()
