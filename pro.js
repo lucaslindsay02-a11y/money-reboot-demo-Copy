@@ -176,11 +176,12 @@
     $(".split").style.display="none";
     $("#metrics").classList.add("hidden");
     $$(".overview-only").forEach(el=>el.classList.add("hidden"));
-    $$("#nav button").forEach(button=>{
-      const active=button===proTab;
-      button.classList.toggle("active",active);
-      button.setAttribute("aria-current",active?"page":"false");
+    $("#nav button").forEach(button=>{
+      button.classList.remove("active");
+      button.setAttribute("aria-current","false");
     });
+    proTab.classList.add("active");
+    proTab.setAttribute("aria-current","page");
     heading.textContent="Money Reboot Pro";
     if (periodRow?.firstChild?.nodeType === Node.TEXT_NODE) periodRow.firstChild.textContent="Predict, plan, and make progress. ";
     updatePro();
@@ -190,6 +191,8 @@
   window.view=function(id,btn) {
     if(id==="pro"){showPro();return;}
     onPro=false;
+    proTab.classList.remove("active");
+    proTab.setAttribute("aria-current","false");
     panel.hidden=true;
     $(".split").style.removeProperty("display");
     originalView(id,btn);
