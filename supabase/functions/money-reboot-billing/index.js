@@ -97,6 +97,7 @@ async function checkout(user,plan){
   }
   return reply(409,{error:"A test checkout is already in progress. Try again after it expires."});
  }
+ let sessionCreated=false;
  try{
   const price=await stripe("GET","/prices/"+encodeURIComponent(PRICE[plan].id));
   const valid=price.active===true && price.livemode===false &&
@@ -127,10 +128,13 @@ async function checkout(user,plan){
    "moneyreboot-"+user.id+"-"+plan+"-"+String(hold?.created_at||""));
   if(session.livemode!==false || !session.id?.startsWith("cs_test_") || !session.url)
    throw Error("Unexpected Stripe checkout session");
+  sessionCreated=true;
   await updatePending(user.id,{session_id:session.id,expires_at:new Date(expires*1000).toISOString()});
   return reply(200,{url:session.url,environment:"test"});
  }catch(error){
-  try{await updatePending(user.id,{expires_at:new Date(0).toISOString()});}catch(_){}
+  // Never release a reservation for a Stripe session that might still be open.
+  // The 35-minute database hold outlasts the 32-minute Stripe session expiry.
+  if(!sessionCreated){try{await updatePending(user.id,{expires_at:new Date(0).toISOString()});}catch(_){}}
   console.error("Money Reboot test checkout failed:",String(error?.message||"unknown"));
   return reply(503,{error:"Test checkout could not be started. No payment was charged by this request."});
  }
