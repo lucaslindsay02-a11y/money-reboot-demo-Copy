@@ -1,0 +1,172 @@
+/* Money Reboot rainbow accent picker — local display preference only. */
+(() => {
+"use strict";
+const KEY="mr-accent-color-v1",DEFAULT="#25e39a";
+const root=document.documentElement,actions=document.querySelector("#mr-top-account-actions");
+if(!actions || document.querySelector("#mr-theme-open"))return;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const valid=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
+const hexRgb=v=>[1,3,5].map(i=>parseInt(v.slice(i,i+2),16));
+function toHsl(rgb){
+ const [r,g,b]=rgb.map(v=>v/255),hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo,l=(hi+lo)/2;
+ if(!d)return [0,0,l];
+ const s=d/(1-Math.abs(2*l-1));
+ const h=(hi===r?((g-b)/d)%6:hi===g?(b-r)/d+2:(r-g)/d+4)*60;
+ return [(h+360)%360,s,l];
+}
+function toHex(h,s,l,alpha=""){
+ h=(h+360)%360;s=clamp(s,0,1);l=clamp(l,0,1);
+ const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs(h/60%2-1)),m=l-c/2;
+ const v=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+ return "#"+v.map(a=>Math.round((a+m)*255).toString(16).padStart(2,"0")).join("")+alpha;
+}
+function parseToken(token){
+ const raw=token.slice(1);
+ if(![3,4,6,8].includes(raw.length))return null;
+ const expanded=raw.length<=4?raw.split("").map(v=>v+v).join(""):raw;
+ return {rgb:hexRgb("#"+expanded.slice(0,6)),alpha:expanded.length===8?expanded.slice(6):""};
+}
+const originHue=toHsl(hexRgb(DEFAULT))[0];
+const hexPattern=/#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})(?![0-9a-f])/gi;
+function isGreen(token){
+ const data=parseToken(token);
+ if(!data)return false;
+ const [h,s,l]=toHsl(data.rgb);
+ return h>=90&&h<=191&&s>=0.12&&l>0.012;
+}
+const rules=[];
+function scan(group){
+ for(const rule of Array.from(group||[])){
+  if(rule.style)for(const prop of Array.from(rule.style)){
+   const original=rule.style.getPropertyValue(prop);
+   if((original.match(hexPattern)||[]).some(isGreen))
+    rules.push({style:rule.style,prop,original,priority:rule.style.getPropertyPriority(prop)});
+  }
+  try{if(rule.cssRules)scan(rule.cssRules)}catch(_){}
+ }
+}
+for(const sheet of Array.from(document.styleSheets)){
+ if(sheet.href&&/\/accent-picker\.css(?:\?|$)/.test(sheet.href))continue;
+ try{scan(sheet.cssRules)}catch(_){}
+}
+function rotate(token,hue,sat,light){
+ const source=parseToken(token);
+ if(!source)return token;
+ const [h,s,l]=toHsl(source.rgb);
+ if(h<90||h>191||s<0.12||l<=0.012)return token;
+ const outH=(h+hue-originHue+360)%360;
+ const outS=clamp(s*(sat/0.79),0.10,1);
+ const delta=(light-0.56)*(l>0.26&&l<0.86?0.34:0.12);
+ return toHex(outH,outS,clamp(l+delta,0.022,0.98),source.alpha);
+}
+function recolor(color){
+ if(color===DEFAULT){
+  for(const rule of rules)rule.style.setProperty(rule.prop,rule.original,rule.priority);
+  root.style.removeProperty("--mr-theme-picked");root.classList.remove("mr-theme-custom");
+  return;
+ }
+ const [h,s,l]=toHsl(hexRgb(color));
+ for(const rule of rules){
+  rule.style.setProperty(rule.prop,rule.original.replace(hexPattern,v=>rotate(v,h,s,l)),rule.priority);
+ }
+ root.classList.add("mr-theme-custom");
+ root.style.setProperty("--mr-theme-picked",color);
+}
+const trigger=document.createElement("button");
+trigger.id="mr-theme-open";trigger.type="button";
+trigger.setAttribute("aria-label","Customize app colors");
+trigger.setAttribute("aria-haspopup","dialog");
+trigger.innerHTML='<span class="mr-theme-trigger-dot" aria-hidden="true"></span><span class="mr-theme-trigger-label">Colors</span>';
+actions.prepend(trigger);
+const dialog=document.createElement("dialog");
+dialog.id="mr-theme-dialog";dialog.setAttribute("aria-labelledby","mr-theme-heading");
+dialog.innerHTML=
+ '<div class="mr-theme-panel">'+
+ '<button id="mr-theme-close" type="button" aria-label="Close color picker">×</button>'+
+ '<div class="mr-theme-kicker">MAKE IT YOURS</div>'+
+ '<h2 id="mr-theme-heading">Choose your colors</h2>'+
+ '<p class="mr-theme-description">Change the green accents to a color that feels like you. Your choice stays on this device.</p>'+
+ '<div class="mr-theme-wheel-wrap"><div id="mr-theme-wheel" class="mr-theme-wheel" role="slider" tabindex="0" aria-label="Accent color hue" aria-valuemin="0" aria-valuemax="359" aria-valuenow="158" aria-valuetext="Green">'+
+ '<span id="mr-theme-thumb" class="mr-theme-wheel-thumb" aria-hidden="true"></span>'+
+ '<span class="mr-theme-wheel-center" aria-hidden="true"><span id="mr-theme-preview"></span><small>PREVIEW</small></span>'+
+ '</div></div>'+
+ '<div class="mr-theme-custom-row"><label for="mr-theme-native">Fine-tune color</label>'+
+ '<input id="mr-theme-native" type="color" value="'+DEFAULT+'" aria-label="Choose a precise accent color">'+
+ '<output id="mr-theme-hex" for="mr-theme-native">'+DEFAULT.toUpperCase()+'</output></div>'+
+ '<div class="mr-theme-preset-label">Quick colors</div>'+
+ '<div id="mr-theme-presets" class="mr-theme-presets" role="group" aria-label="Accent color presets">'+
+ '<button type="button" data-color="#25e39a" aria-label="Emerald green" title="Emerald" style="--swatch:#25e39a"></button>'+
+ '<button type="button" data-color="#4c9dff" aria-label="Ocean blue" title="Ocean" style="--swatch:#4c9dff"></button>'+
+ '<button type="button" data-color="#a778ff" aria-label="Violet purple" title="Violet" style="--swatch:#a778ff"></button>'+
+ '<button type="button" data-color="#ff68ac" aria-label="Pink rose" title="Rose" style="--swatch:#ff68ac"></button>'+
+ '<button type="button" data-color="#ff9a4d" aria-label="Sunset orange" title="Sunset" style="--swatch:#ff9a4d"></button>'+
+ '<button type="button" data-color="#f8c64e" aria-label="Golden yellow" title="Gold" style="--swatch:#f8c64e"></button>'+
+ '<button type="button" data-color="#46d8f0" aria-label="Sky cyan" title="Sky" style="--swatch:#46d8f0"></button>'+
+ '</div>'+
+ '<div class="mr-theme-footer"><span id="mr-theme-status" role="status" aria-live="polite">Original green theme</span>'+
+ '<button id="mr-theme-reset" type="button">Reset to green</button></div>'+
+ '</div>';
+document.body.append(dialog);
+const $=selector=>dialog.querySelector(selector);
+const wheel=$("#mr-theme-wheel"),thumb=$("#mr-theme-thumb"),native=$("#mr-theme-native"),hex=$("#mr-theme-hex"),status=$("#mr-theme-status");
+let current=DEFAULT,frame=null,pending=DEFAULT;
+function nameOf(h){
+ if(h<17||h>=347)return"Red";if(h<43)return"Orange";if(h<72)return"Yellow";
+ if(h<165)return"Green";if(h<193)return"Teal";if(h<208)return"Cyan";
+ if(h<257)return"Blue";if(h<290)return"Purple";if(h<326)return"Pink";return"Rose";
+}
+function updateUi(){
+ const h=toHsl(hexRgb(current))[0],r=h*Math.PI/180;
+ thumb.style.left=(50+42*Math.sin(r))+"%";thumb.style.top=(50-42*Math.cos(r))+"%";
+ wheel.setAttribute("aria-valuenow",String(Math.round(h)%360));
+ wheel.setAttribute("aria-valuetext",nameOf(h));
+ native.value=current;hex.textContent=current.toUpperCase();
+ $("#mr-theme-preview").style.background=current;
+ status.textContent=current===DEFAULT?"Original green theme":"Saved on this device · "+nameOf(h);
+ for(const button of $("#mr-theme-presets").querySelectorAll("[data-color]"))
+  button.setAttribute("aria-pressed",String(button.dataset.color===current));
+ trigger.title=current===DEFAULT?"Colors · Original green":"Colors · "+nameOf(h);
+ trigger.style.setProperty("--mr-trigger-color",current);
+}
+function apply(value){
+ if(!valid(value))return;
+ current=value.toLowerCase();pending=current;updateUi();
+ try{if(current===DEFAULT)localStorage.removeItem(KEY);else localStorage.setItem(KEY,current)}catch(_){}
+ if(frame===null)frame=requestAnimationFrame(()=>{frame=null;recolor(pending)});
+}
+function move(event){
+ const r=wheel.getBoundingClientRect(),x=event.clientX-r.left-r.width/2,y=event.clientY-r.top-r.height/2;
+ if(!Number.isFinite(x)||!Number.isFinite(y)||(!x&&!y))return;
+ const hue=(Math.atan2(x,-y)*180/Math.PI+360)%360;
+ apply(toHex(hue,0.86,0.59));
+}
+let dragging=false;
+wheel.addEventListener("pointerdown",event=>{
+ if(event.button!==0&&event.pointerType!=="touch")return;
+ event.preventDefault();dragging=true;
+ try{wheel.setPointerCapture(event.pointerId)}catch(_){}
+ move(event);
+});
+wheel.addEventListener("pointermove",event=>{if(dragging)move(event)});
+for(const type of ["pointerup","pointercancel","lostpointercapture"])wheel.addEventListener(type,()=>{dragging=false});
+wheel.addEventListener("keydown",event=>{
+ const h=toHsl(hexRgb(current))[0];
+ const speeds={ArrowUp:2,ArrowRight:2,ArrowDown:-2,ArrowLeft:-2,PageUp:15,PageDown:-15};
+ let next=Object.prototype.hasOwnProperty.call(speeds,event.key)?h+speeds[event.key]:null;
+ if(event.key==="Home")next=0;if(event.key==="End")next=359;
+ if(next===null)return;
+ event.preventDefault();apply(toHex((next+360)%360,0.86,0.59));
+});
+native.addEventListener("input",()=>apply(native.value));
+$("#mr-theme-presets").addEventListener("click",event=>{
+ const button=event.target.closest("button[data-color]");
+ if(button)apply(button.dataset.color);
+});
+$("#mr-theme-reset").addEventListener("click",()=>apply(DEFAULT));
+trigger.addEventListener("click",()=>{dialog.showModal();wheel.focus()});
+$("#mr-theme-close").addEventListener("click",()=>dialog.close());
+dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close()});
+let saved=null;try{saved=localStorage.getItem(KEY)}catch(_){}
+if(valid(saved)&&saved.toLowerCase()!==DEFAULT){current=saved.toLowerCase();pending=current;recolor(current)}
+updateUi();
+})();
