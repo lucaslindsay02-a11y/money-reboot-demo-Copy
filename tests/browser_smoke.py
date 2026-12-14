@@ -212,6 +212,21 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         }""")
         # ALL original emerald shades should recolor, including tinted
         # surfaces. Their brightness stays dark, and the wheel stays rainbow.
+        if original["pro"] == updated["pro"]:
+            details = self.page.evaluate("""() => {
+                const b=document.querySelector('#mr-pro-sidebar-card .pro-nav-button');
+                const s=b ? getComputedStyle(b) : null;
+                return {
+                    custom: document.documentElement.classList.contains('mr-theme-custom'),
+                    rootTheme: document.documentElement.style.getPropertyValue('--mr-theme-pro'),
+                    button: b?.outerHTML?.slice(0, 650),
+                    inline: b?.style?.cssText,
+                    matched: Boolean(b?.matches('body header>#mr-pro-sidebar-card>.pro-nav-button')),
+                    computed: s ? {background:s.background,backgroundColor:s.backgroundColor} : null,
+                    selected: localStorage.getItem('mr-accent-color-v1'),
+                };
+            }""")
+            print("PLUS_THEME_DIAGNOSTIC", details, flush=True)
         for key in ("body", "sidebar", "panel", "logo", "action", "pro", "login", "picker"):
             self.assertNotEqual(original[key], updated[key], key)
         self.assertEqual(original["rainbow"], updated["rainbow"])
