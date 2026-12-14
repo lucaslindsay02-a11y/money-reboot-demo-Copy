@@ -7,15 +7,18 @@
 | Money Reboot Basic | $9.99 | Manual transactions, monthly budgets, goals, debt and subscriptions tracking, net worth, spending insights, monthly review, and basic planners. |
 | Money Reboot Plus | $14.99 | All Basic tools **plus** Reboot AI guided insights, forecasts, advanced what-if scenarios, Money Momentum Score, avalanche/snowball planner, goal planner. |
 
-Sales tax is collected using Stripe Tax when applicable **once business/tax setup is complete**. Whether the advertised prices include tax (inclusive) or have tax added at checkout (exclusive) still requires the merchant's choice; don't create prices with unspecified behavior.
+Stripe sandbox prices now use **exclusive** tax behavior (tax added where applicable), but there are **no tax registrations**. Tax treatment must be confirmed under current Texas rules before charging real customers.
 
 ## Verified Stripe sandbox state
 
 - The connected account is **Money Reboot sandbox** (livemode=false). No products or prices existed at initial inspection.
-- Stripe Tax Settings returned status **pending**, missing **head_office**.
+- Stripe Tax Settings now report **active** after the merchant provided the head-office address. Avoid committing that private street address to this public repository.
 - Stripe Tax Registrations returned **no registrations**. Stripe Tax cannot collect tax in jurisdictions without an existing registration; a Stripe registration cannot substitute for government tax registration.
-- Product tax code search returned candidate **txcd_10103000 — SaaS, personal use (cloud software, no download)**. This is an unconfirmed recommendation, not a configured tax code.
-- No products, prices, checkout sessions, webhook receivers, customer charges or live subscriptions have been created.
+- Provisional sandbox product tax code **txcd_10103000 — SaaS, personal use (cloud software, no download)** is assigned to both products. Legal Texas tax treatment is **not yet established**; the code must be reviewed before production.
+- **Money Reboot Basic** sandbox product `prod_Vo2U1aGj90k1xI` / price `price_1UmQP33sMfEtaFyh6JNMRyit`, **$9.99 USD monthly**, `tax_behavior=exclusive`.
+- **Money Reboot Plus** sandbox product `prod_Vo2Uhu5OBQC4xJ` / price `price_1UmQP53sMfEtaFyhzLfYkktb`, **$14.99 USD monthly**, `tax_behavior=exclusive`.
+- Both prices are Stripe-verified test-mode monthly recurring prices; no Checkout endpoint, webhook receiver, live subscriptions or real customer charges exist.
+- IDs and fail-closed flags are recorded in `billing/stripe_sandbox_catalog.mjs`; regression checks are in `tests/stripe_sandbox_catalog.mjs`.
 
 ## Secure database tiers
 
@@ -44,10 +47,10 @@ Before activating checkout, implement a trusted endpoint that verifies the Supab
 
 ## Known launch blockers
 
-1. Merchant must confirm business head-office address and finish Stripe Tax account setup.
-2. Confirm which jurisdictions the merchant is **already tax registered** in; do not invent registrations.
-3. Confirm the personal-use SaaS tax code and inclusive vs. exclusive tax behavior.
-4. Create Basic and Plus products/prices in the **sandbox**, then verify tax calculations in a registered location.
+1. Confirm Money Reboot's legal/business setup, including any applicable assumed-name registration, before opening live Stripe onboarding.
+2. Obtain a formal Texas sales-tax classification, confirm whether a sales tax permit is required, and register only in jurisdictions for which the merchant actually holds an applicable registration.
+3. Revisit the provisional personal-use SaaS tax code once Texas classification is confirmed. Both sandbox price tax behaviors are already **exclusive**.
+4. **Completed:** create and verify Basic and Plus monthly prices in Stripe sandbox. A tax calculation without a registration returned `not_collecting` (as expected); repeat with registered jurisdiction once legally applicable.
 5. Implement/test secure checkout and server-side webhook processing. Do not rely on editable browser state for paid access.
 6. Protect the Basic application itself on the server before charging customers; the current static beta remains a prototype.
 7. Run browser, webhook, account isolation, refund, subscription-lifecycle, and privacy/security tests.
