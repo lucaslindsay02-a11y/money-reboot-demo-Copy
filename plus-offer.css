@@ -1,0 +1,76 @@
+/* Money Reboot Plus — read-only plan comparison, no premium controls. */
+main.mr-plus-marketing-open > :not(#pro-command-center):not(#mr-top-account-bar):not(h1) {
+  display:none!important;
+}
+main.mr-plus-marketing-open > h1{margin:5px 0 21px;letter-spacing:-.045em}
+#pro-command-center[hidden]{display:none!important}
+.mr-plus-offer{max-width:1260px;margin:0 auto 26px;color:#effff5}
+.mr-plus-offer *{box-sizing:border-box}
+.mr-plus-hero{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(225px,270px);
+  align-items:stretch;gap:24px;
+  border-radius:22px;border:1px solid #427d5c;
+  padding:clamp(23px,3vw,38px);
+  background:radial-gradient(ellipse at 100% 0,#27774e33,transparent 62%),linear-gradient(125deg,#13281d,#0e1f17 75%);
+  box-shadow:0 18px 55px #0003;
+}
+.mr-plus-hero-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0}
+.mr-plus-eyebrow{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:11px;font-weight:840;letter-spacing:.11em;color:#72efb1}
+.mr-plus-eyebrow>span:first-child{font-size:18px;line-height:1}
+.mr-plus-lock-label{display:inline-block;padding:5px 9px;font-size:10px;letter-spacing:0;border:1px solid #5d8670;border-radius:99px;background:#223b2d;color:#c2e8d0;font-weight:720}
+.mr-plus-hero h2{max-width:760px;margin:16px 0 14px;color:#f1fff5;line-height:1.08;letter-spacing:-.045em;font-size:clamp(28px,4vw,47px);font-weight:780}
+.mr-plus-hero-copy>p{max-width:660px;margin:0;color:#b5d5bf;font-size:14px;line-height:1.7}
+.mr-plus-hero .mr-plus-launch-note{margin:21px 0 0;padding:11px 14px;border:1px solid #4c765b;border-radius:11px;background:#193326;color:#d4f7dd;font-size:12px;line-height:1.65}
+.mr-plus-launch-note span{margin-right:6px}
+.mr-plus-price{display:flex;align-items:flex-start;flex-direction:column;justify-content:center;gap:6px;padding:24px 21px;border:1px solid #52906d;border-radius:18px;background:linear-gradient(140deg,#0c2418,#102b1d)}
+.mr-plus-price>span{font-size:11px;font-weight:780;color:#8bdfb2;letter-spacing:.105em}
+.mr-plus-price>strong{font-size:clamp(33px,3vw,43px);letter-spacing:-.055em;color:white;margin:4px 0 0;line-height:1.25}
+.mr-plus-price strong small{font-size:14px;color:#a4c8b2;font-weight:560;letter-spacing:0}
+.mr-plus-price p{color:#b2d5bf;margin:0 0 13px;font-size:12px}
+.mr-plus-not-available{width:100%;padding:12px 14px;background:#24412f;border:1px solid #57846a;border-radius:10px;text-align:center;color:#d6f5df;font-weight:760;font-size:12px}
+.mr-plus-comparison{margin-top:28px}
+.mr-plus-section-heading{margin:0 0 20px}
+.mr-plus-section-heading h2{margin:0 0 8px;font-size:clamp(23px,2.5vw,31px);line-height:1.2;color:#f0fff6;letter-spacing:-.03em}
+.mr-plus-section-heading p{margin:0;color:#b3d0bc;line-height:1.65;font-size:13px}
+.mr-plus-plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:18px}
+.mr-plus-plan{
+  display:flex;flex-direction:column;min-width:0;overflow:hidden;
+  border:1px solid #3c5e4a;border-radius:19px;
+  background:linear-gradient(146deg,#101f18,#0c1912);
+  box-shadow:0 8px 36px #0002;
+}
+.mr-plus-premium{border-color:#67a77e;background:linear-gradient(148deg,#173326,#102117 70%)}
+.mr-plus-plan-head{padding:27px 27px 17px}
+.mr-plus-plan-type{color:#a5cab3;font-size:10px;font-weight:830;letter-spacing:.13em}
+.mr-plus-premium .mr-plus-plan-type{color:#83f1b3}
+.mr-plus-plan-head h3{font-size:clamp(22px,2.1vw,28px);line-height:1.2;margin:9px 0 9px;color:#f4fff8;letter-spacing:-.035em}
+.mr-plus-plan-head h3 span{font-size:19px;vertical-align:1px}
+.mr-plus-plan-head p{font-size:12px;line-height:1.65;color:#aecfba;margin:0}
+.mr-plus-features{list-style:none;padding:0 26px;margin:0;flex:1}
+.mr-plus-features li{display:flex;align-items:flex-start;gap:11px;padding:17px 0;border-bottom:1px solid #31513c}
+.mr-plus-features li:last-child{border-bottom:0}
+.mr-plus-symbol{flex:0 0 24px;display:grid;place-items:center;width:24px;height:24px;border:1px solid #51765d;border-radius:8px;color:#94e9b5;background:#20412d;font-size:14px;font-weight:850}
+.mr-plus-premium .mr-plus-symbol{border-color:#5e9872;color:#78efab;background:#244e32}
+.mr-plus-features li>div{min-width:0}
+.mr-plus-features strong{display:block;color:#e7fff0;font-weight:750;font-size:13px;line-height:1.4}
+.mr-plus-features small{display:block;margin-top:4px;font-size:12px;color:#accbb7;line-height:1.5;overflow-wrap:anywhere}
+.mr-plus-plan-footer{border-top:1px solid #375842;padding:16px 24px;color:#b1d7bf;background:#17291d;font-size:12px;font-weight:740;line-height:1.5}
+.mr-plus-premium-footer{background:#22422e;color:#d3f7df}
+.mr-plus-difference{margin-top:21px;border:1px solid #3d654d;border-radius:16px;background:linear-gradient(120deg,#12261b,#101c16);padding:24px 28px}
+.mr-plus-difference h2{font-size:clamp(19px,2vw,24px);margin:0 0 12px;line-height:1.3;color:#ecfff3}
+.mr-plus-difference p{font-size:13px;line-height:1.7;color:#b9d8c5;margin:0}
+.mr-plus-difference p strong{color:#e9fff1}
+.mr-plus-difference .mr-plus-future{margin-top:13px;padding-top:13px;border-top:1px solid #365842}
+.mr-plus-legal{margin:18px 0 0;color:#a1bdaa;font-size:11px;line-height:1.7}
+@media(max-width:940px){
+  .mr-plus-hero{grid-template-columns:1fr}
+  .mr-plus-price{max-width:100%;align-items:flex-start}
+}
+@media(max-width:760px){
+  .mr-plus-plans{grid-template-columns:1fr;gap:15px}
+  .mr-plus-hero{padding:24px 19px}
+  .mr-plus-plan-head{padding:22px 19px 14px}
+  .mr-plus-features{padding:0 19px}
+  .mr-plus-difference{padding:21px 19px}
+}
+@media(prefers-reduced-motion:reduce){.mr-plus-offer{animation:none}}
