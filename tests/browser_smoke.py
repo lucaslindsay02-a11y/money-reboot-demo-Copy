@@ -248,7 +248,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         pro.click()
         expect(self.page.locator("#pro-command-center")).to_be_visible()
         expect(self.page.locator("main > h1")).to_have_text("Money Reboot Plus")
-        expect(self.page.locator(".pro-price")).to_contain_text("REBOOT PLUS")
+        expect(self.page.locator(".mr-plus-price")).to_contain_text("PLANNED PLUS PRICE")
         expect(self.page.locator("#mr-paycheck")).to_be_hidden()
         expect(pro).to_have_attribute("aria-current", "page")
         self.page.locator("#nav .mr5-review-tab").click()
@@ -270,7 +270,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(page).to_be_visible()
         expect(page.locator("#mr-plus-basic-title")).to_have_text("Your current tools")
         expect(page.locator("#mr-plus-premium-title")).to_contain_text("Your Plus upgrades")
-        expect(page).to_contain_text("$13.99")
+        expect(page).to_contain_text("$14.99")
         expect(page).to_contain_text("Subscriptions coming soon")
         expect(page).to_contain_text("What you're missing without Plus")
         # Public visitors can compare plans, but can't run premium features.
