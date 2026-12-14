@@ -133,6 +133,25 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("#mr-paycheck")).to_be_visible()
         self.assert_no_errors()
 
+    def test_06_account_dialog_and_recovery_controls(self):
+        # UI-only: do NOT submit credentials or create accounts in this smoke test.
+        login = self.page.locator("#mr-account-open")
+        expect(login).to_be_visible()
+        login.click()
+        dialog = self.page.locator("#mr-account-dialog")
+        expect(dialog).to_be_visible()
+        expect(dialog).to_contain_text("browser-only demo data")
+        self.page.locator('#mr-account-tabs [data-mode="signup"]').click()
+        expect(self.page.locator("#mr-account-confirm")).to_be_visible()
+        expect(self.page.locator("#mr-account-forgot")).to_be_hidden()
+        self.page.locator('#mr-account-tabs [data-mode="login"]').click()
+        self.page.locator("#mr-account-forgot").click()
+        expect(self.page.locator("#mr-account-input-password")).to_be_hidden()
+        expect(self.page.locator("#mr-account-back")).to_be_visible()
+        self.page.locator("#mr-account-close").click()
+        expect(dialog).to_be_hidden()
+        self.assert_no_errors()
+
     def test_05_backup_download_and_demo_notice(self):
         expect(self.page.locator(".mr-demo-banner")).to_contain_text("Demo")
         with self.page.expect_download() as download_info:
