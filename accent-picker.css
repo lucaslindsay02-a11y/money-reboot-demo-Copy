@@ -1,0 +1,122 @@
+/* Money Reboot personal accent picker: the wheel stays rainbow while the app theme changes. */
+#mr-theme-open{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  box-sizing:border-box;flex:0 0 auto;min-height:38px;padding:8px 12px;
+  border:1px solid #466356;border-radius:10px;background:#18281f;color:#dceee3;
+  font:750 12px/1.4 inherit;cursor:pointer;white-space:nowrap;
+}
+#mr-theme-open:hover{background:#253d30;border-color:#738b7b}
+#mr-theme-open:focus-visible,#mr-theme-dialog button:focus-visible,
+#mr-theme-wheel:focus-visible,#mr-theme-native:focus-visible{
+  outline:2px solid #f0f8ff;outline-offset:3px;
+}
+.mr-theme-trigger-dot{
+  box-sizing:border-box;width:17px;height:17px;display:inline-block;flex:none;
+  background:conic-gradient(#f9586a,#f9d95c,#61e995,#40cfe7,#6e8eff,#e77be5,#f9586a);
+  border:2px solid #ecfef5;border-radius:50%;
+  box-shadow:0 0 0 2px #18281f;
+}
+#mr-theme-dialog[open]{display:block}
+#mr-theme-dialog{
+  width:min(410px,calc(100vw - 22px));max-height:min(740px,calc(100dvh - 22px));
+  margin:auto;padding:0;overflow-y:auto;overflow-x:hidden;
+  border:1px solid #405d4f;border-radius:22px;
+  background:#101b16;color:#eafff1;box-shadow:0 28px 95px #000c;
+}
+#mr-theme-dialog::backdrop{background:#021009c7;backdrop-filter:blur(5px)}
+#mr-theme-dialog .mr-theme-panel{position:relative;padding:25px clamp(19px,4vw,30px) 23px}
+#mr-theme-close{
+  position:absolute;top:10px;right:11px;display:grid;place-items:center;
+  width:36px;height:36px;padding:0;border:0;border-radius:9px;
+  background:transparent;color:#bdd1c6;font-size:26px;
+}
+#mr-theme-close:hover{background:#283b31}
+.mr-theme-kicker{font-size:10px;letter-spacing:.16em;color:#a1c3b0;font-weight:840}
+#mr-theme-heading{
+  font-size:clamp(25px,6vw,31px);line-height:1.1;letter-spacing:-.04em;
+  font-weight:780;color:#f0fff5;margin:8px 0 9px;
+}
+.mr-theme-description{
+  font-size:12px;line-height:1.7;color:#b1cab9;margin:0 0 20px;
+}
+.mr-theme-wheel-wrap{display:flex;justify-content:center;padding:5px 0 18px}
+#mr-theme-wheel{
+  box-sizing:border-box;position:relative;display:grid;place-items:center;
+  width:214px;height:214px;max-width:100%;aspect-ratio:1;
+  border-radius:50%;
+  border:1px solid #c0d1c9;
+  background:conic-gradient(from 0deg,#fa5466 0deg,#ffe05b 60deg,#55e770 120deg,#36dde1 180deg,#578eff 240deg,#e66bf2 300deg,#fa5466 360deg);
+  box-shadow:0 10px 30px #0008,inset 0 0 3px #fff9;
+  touch-action:none;user-select:none;cursor:crosshair;
+}
+#mr-theme-wheel::before{
+  content:"";position:absolute;inset:29px;border-radius:50%;
+  background:radial-gradient(circle at 30% 25%,#202f28,#0a1711);
+  border:1px solid #718779;
+  box-shadow:inset 0 0 0 2px #09130e,0 0 0 2px #ffffff38;
+}
+.mr-theme-wheel-thumb{
+  position:absolute;z-index:2;width:22px;height:22px;left:50%;top:8%;
+  transform:translate(-50%,-50%);border-radius:50%;
+  border:3px solid white;background:#121919;
+  box-shadow:0 0 0 2px #00150c,0 3px 8px #000a;
+  pointer-events:none;
+}
+.mr-theme-wheel-center{
+  position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:8px;pointer-events:none;
+}
+#mr-theme-preview{
+  display:block;width:48px;height:48px;border-radius:50%;
+  border:3px solid #fff;box-shadow:0 0 0 3px #ffffff20,0 5px 16px #0008;
+  background:#25e39a;
+}
+.mr-theme-wheel-center small{
+  font-size:9px;letter-spacing:.13em;font-weight:850;color:#a7c9b5;
+}
+.mr-theme-custom-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border:1px solid #355545;border-radius:11px;padding:10px 12px;
+  background:#14251b;
+}
+.mr-theme-custom-row label{font-size:12px;color:#d6ecdd;font-weight:710}
+#mr-theme-native{
+  box-sizing:border-box;width:39px;min-width:39px;height:34px;padding:2px;
+  border:1px solid #6b8074;border-radius:8px;background:#0c1b13;
+  cursor:pointer;
+}
+#mr-theme-hex{font-size:11px;color:#b1cdbb;font-weight:730;letter-spacing:.055em}
+.mr-theme-preset-label{
+  margin:19px 0 10px;font-size:11px;font-weight:760;color:#bed7c8;
+}
+.mr-theme-presets{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;
+}
+.mr-theme-presets button{
+  display:block;justify-self:center;width:31px;height:31px;margin:0;padding:0;
+  border:3px solid #11221a;border-radius:50%;background:var(--swatch);
+  box-shadow:0 0 0 1px #a4bcac6b;cursor:pointer;
+}
+.mr-theme-presets button[aria-pressed="true"]{
+  box-shadow:0 0 0 2px white,0 0 0 4px #566f60;
+}
+.mr-theme-footer{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  margin-top:21px;padding-top:17px;border-top:1px solid #38503f;
+}
+#mr-theme-status{font-size:11px;color:#afcdb9;line-height:1.5}
+#mr-theme-reset{
+  min-height:35px;padding:8px 11px;border:1px solid #4e715b;border-radius:9px;
+  background:#1d3326;color:#d7efdf;font-size:11px;font-weight:760;cursor:pointer;
+}
+#mr-theme-reset:hover{background:#294735}
+@media(max-width:510px){
+  #mr-theme-open{min-height:36px;padding:7px 9px;gap:0}
+  #mr-theme-open .mr-theme-trigger-label{display:none}
+  #mr-theme-open .mr-theme-trigger-dot{width:19px;height:19px}
+  .mr-theme-presets{gap:5px}
+  .mr-theme-presets button{width:29px;height:29px}
+}
+@media(prefers-reduced-motion:reduce){
+  #mr-theme-dialog::backdrop{backdrop-filter:none}
+}
