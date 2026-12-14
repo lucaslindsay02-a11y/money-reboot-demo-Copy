@@ -139,18 +139,20 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("#mr-paycheck")).to_be_visible()
         self.assert_no_errors()
 
-    def test_11_sample_tools_are_collapsed_and_sidebar_is_clean(self):
-        # Users shouldn't see an outdated DEMO WORKSPACE banner.
+    def test_11_sidebar_has_no_demo_workspace_or_sample_tools(self):
+        # The sidebar is for navigation and the Plus footer card only.
         self.assertEqual(0, self.page.get_by_text("DEMO WORKSPACE", exact=True).count())
-        details = self.page.locator("header #mr-sample-tools")
-        expect(details).to_be_visible()
-        self.assertFalse(details.evaluate("(element) => element.open"))
-        expect(details.locator("summary")).to_have_text("Sample data tools")
-        expect(details.locator('button[onclick="demo()"]')).to_be_hidden()
-        details.locator("summary").click()
-        expect(details.locator('button[onclick="demo()"]')).to_be_visible()
-        expect(details.locator('button[onclick="clearData()"]')).to_be_visible()
+        self.assertEqual(0, self.page.locator("header #mr-sample-tools").count())
+        self.assertEqual(0, self.page.locator('header button[onclick="demo()"]').count())
         expect(self.page.locator("#mr-pro-sidebar-card .mr-pro-card-title")).to_have_text("Money Reboot Plus")
+        self.assert_no_errors()
+
+    def test_12_my_money_is_fictional_planning_beta(self):
+        # No account needed: this is static copy verification, not a credential test.
+        heading = self.page.locator("#mr-cloud-dialog #mr-cloud-heading")
+        expect(heading).to_have_text("My Money")
+        self.assertIn("fictional", self.page.locator("#mr-cloud-dialog").inner_text().lower())
+        self.assertEqual(0, self.page.get_by_text("Private Workspace", exact=True).count())
         self.assert_no_errors()
 
     def test_08_pro_footer_navigation_and_view_switching(self):
