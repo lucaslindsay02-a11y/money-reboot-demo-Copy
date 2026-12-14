@@ -141,7 +141,7 @@
     const result=read(),valid=!result.error;
     lastResult=valid?result:null;
     setInvalid(result.error||"");
-    $("#mrp-save-plan").disabled=!valid;
+    $("#mrp-save-plan").disabled=!valid||(valid&&result.left<0);
     $("#mrp-copy").disabled=!valid;
     $("#mrp-example").disabled=!valid;
     if(!valid){
@@ -177,13 +177,14 @@
     if(!lastResult)return;
     const available=Math.max(0,lastResult.pay-lastResult.billTotal);
     const exampleSpending=round(available*.6);
-    const exampleSavings=round(available*.25);
-    const exampleDebt=round(available-exampleSpending-exampleSavings);
+    const exampleSavings=round(available*.2);
+    const hasDebt=Array.isArray(data.debt)&&data.debt.some(d=>amount(d.balance)>0);
+    const exampleDebt=hasDebt?round(available*.1):0;
     $("#mrp-spend").value=exampleSpending.toFixed(2);
     $("#mrp-save").value=exampleSavings.toFixed(2);
     $("#mrp-debt").value=exampleDebt.toFixed(2);
     render();
-    text("#mrp-status","Illustrative split applied. Adjust it to fit your circumstances.");
+    text("#mrp-status","Illustrative split applied, with money left unassigned as a buffer. Adjust it to fit your circumstances.");
   }
   $("#mrp-example").addEventListener("click",chooseExample);
   $("#mrp-clear").addEventListener("click",()=>{
