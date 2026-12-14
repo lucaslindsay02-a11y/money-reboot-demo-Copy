@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {summarizeRebootData, answerRebootQuestion} from "../reboot-ai-core.mjs";
+
+const sample = {
+  tx: [
+    {date:"2026-12-01",type:"Income",name:"Sample paycheck",amount:5200,category:"Other"},
+    {date:"2026-12-02",type:"Expense",name:"Rent",amount:1450,category:"Housing"},
+    {date:"2026-12-03",type:"Expense",name:"Groceries",amount:420,category:"Food"},
+    {date:"2026-11-02",type:"Expense",name:"Old bill",amount:900,category:"Housing"},
+  ],
+  budget: {"2026-12":{Housing:1400,Food:600}},
+  sub: [{name:"Music",amount:12},{name:"Video",amount:16}],
+  goal: [{name:"Emergency fund",saved:4200,target:10000}],
+  debt: [{name:"Card",balance:2300,apr:21}],
+};
+const ask = question => answerRebootQuestion(question,sample,"2026-12");
+
+test("uses selected month and does not include other months",() => {
+  const s=summarizeRebootData(sample,"2026-12");
+  assert.equal(s.income,5200);
+  assert.equal(s.spending,1870);
+  assert.equal(s.net,3330);
+  assert.equal(s.sortedCategories[0][0],"Housing");
+  assert.equal(s.transactions,3);
+});
+
+test("spending answer includes category and supporting amount",() => {
+  const reply=ask("Where am I spending most?");
+  assert.match(reply,/Housing/);
+  assert.match(reply,/\$1,450/);
+  assert.match(reply,/tracked spending/);
+});
+
+test("budgets flag tracked amounts over a limit",() => {
+  const reply=ask("Am I over budget?");
+  assert.match(reply,/Housing is \$50/);
+  assert.doesNotMatch(reply,/Food is/);
+});
+
+test("subscriptions are separate rather than silently double counted",() => {
+  const reply=ask("How much are subscriptions?");
+  assert.match(reply,/\$28\.00 per month/);
+  assert.match(reply,/\$336\.00/);
+  assert.match(reply,/may overlap/);
+});
+
+test("what-if change uses explicit monthly difference and duration",() => {
+  const reply=ask("What if I earn $500 more for 6 months?");
+  assert.match(reply,/\+\$3,000\.00/);
+  assert.match(reply,/\$3,830\.00/);
+  assert.match(reply,/not a forecast/);
+});
+
+test("savings and debt only refer to entered sample records",() => {
+  assert.match(ask("How are my savings goals?"),/\$5,800\.00/);
+  assert.match(ask("What debt should I pay off?"),/21\.00%/);
+});
+
+test("missing financial data produces an explicit limitation",() => {
+  const empty={tx:[],budget:{},sub:[],goal:[],debt:[]};
+  assert.match(answerRebootQuestion("Can I save money?",empty,"2026-12"),/no sample income/i);
+  assert.match(answerRebootQuestion("Where do I spend most?",empty,"2026-12"),/don't see any recorded/i);
+});
+
+test("unknown questions cannot claim to be a live generative model",() => {
+  assert.match(ask("Tell me a joke"),/generative AI chat model isn't connected yet/);
+});
+
+test("non-finite or negative amounts don't inflate totals",() => {
+  const bad={...sample,tx:[{date:"2026-12-10",type:"Expense",category:"Food",amount:"Infinity"},{date:"2026-12-11",type:"Expense",category:"Food",amount:-500}]};
+  assert.equal(summarizeRebootData(bad,"2026-12").spending,0);
+});
