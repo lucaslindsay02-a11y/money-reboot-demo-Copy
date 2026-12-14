@@ -1,0 +1,37 @@
+/**
+ * Verified Stripe TEST-MODE catalog, 2026-12-13.
+ *
+ * Safe to commit: these are public-facing product/price identifiers, NOT secret
+ * API credentials. Never use them to identify a paid customer or grant access.
+ *
+ * The real backend must retrieve each price from Stripe with a TEST secret key,
+ * verify amount, currency, interval and tax behavior before opening Checkout.
+ * Texas tax classification is provisional; no tax registration exists yet.
+ * NO checkout or paid feature access is enabled by this file.
+ */
+export const STRIPE_SANDBOX_CATALOG = Object.freeze({
+  environment: "test",
+  accountMode: "sandbox",
+  checkoutEnabled: false,
+  taxRegistrationVerified: false,
+  proposedProductTaxCode: "txcd_10103000",
+  pricesIncludeTax: false,
+  plans: Object.freeze({
+    basic: Object.freeze({
+      productId: "prod_Vo2U1aGj90k1xI",
+      priceId: "price_1UmQP33sMfEtaFyh6JNMRyit",
+      amountCents: 999,
+      currency: "usd",
+      interval: "month",
+      taxBehavior: "exclusive",
+    }),
+    plus: Object.freeze({
+      productId: "prod_Vo2Uhu5OBQC4xJ",
+      priceId: "price_1UmQP53sMfEtaFyhzLfYkktb",
+      amountCents: 1499,
+      currency: "usd",
+      interval: "month",
+      taxBehavior: "exclusive",
+    }),
+  }),
+});
