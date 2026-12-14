@@ -64,6 +64,11 @@ function harness() {
   return {
     tick,$,files,window,app,
     get data(){return appData},
+    unload(){
+      const event={prevented:false,preventDefault(){this.prevented=true},returnValue:null};
+      events["beforeunload"]?.(event);
+      return {prevented:event.prevented,returnValue:event.returnValue};
+    },
     set user(value){userId=value;events["moneyreboot:auth"]({detail:{userId:value}})},
     set consent(value){consent=value},
     set fail(value){fail=value},
@@ -130,4 +135,23 @@ test("cloud save errors preserve unsaved drafts without changing remote data",as
   await h.tick();
   assert.equal(h.files.get("accountA").payload.tx[0].name,"Waiting");
   assert.doesNotMatch(h.$("mr-cloud-pill").textContent,/Not saved/);
+});
+
+test("warn before unloading an unsaved Future Planner draft, not a clean plan",async()=>{
+  const h=harness();
+  await h.tick();
+  assert.equal(h.unload().prevented,false);
+  await h.$("mr-cloud-start").click();
+  await h.tick();
+  assert.equal(h.unload().prevented,false);
+  h.edit("Draft only");
+  assert.equal(h.unload().prevented,true);
+  assert.equal(h.unload().returnValue,"");
+  await h.$("mr-cloud-save").click();
+  await h.tick();
+  assert.equal(h.unload().prevented,false);
+  h.edit("Unsaved again");
+  assert.equal(h.unload().prevented,true);
+  h.user=null;
+  assert.equal(h.unload().prevented,false);
 });
