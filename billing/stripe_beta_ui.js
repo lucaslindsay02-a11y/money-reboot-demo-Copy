@@ -8,6 +8,7 @@
  const api="https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-reboot-billing";
  const target=document.querySelector("#pro-command-center .mr-plus-price");
  if(!target || document.querySelector("#mr-billing-test-panel"))return;
+ const unavailable=target.querySelector(".mr-plus-not-available");
  const panel=document.createElement("div");
  panel.id="mr-billing-test-panel";
  panel.className="mr-billing-test-panel";
@@ -31,7 +32,7 @@
  target.append(panel);
  let sequence=0;
  let busy=false;
- const hide=()=>{panel.hidden=true;notice.textContent="";};
+ const hide=()=>{panel.hidden=true;notice.textContent="";if(unavailable)unavailable.hidden=false;};
  async function session(){
   const client=window.moneyRebootAuthClient;
   if(!client?.auth?.getSession || !client?.auth?.getUser)return null;
@@ -69,6 +70,7 @@
    if(current!==sequence)return;
    if(result.environment!=="test"||result.checkoutReady!==true){hide();return;}
    panel.hidden=false;
+   if(unavailable)unavailable.hidden=true;
    const subscribed=["basic","plus"].includes(result.membership);
    basic.hidden=subscribed;plus.hidden=subscribed;
    portal.hidden=!subscribed;
