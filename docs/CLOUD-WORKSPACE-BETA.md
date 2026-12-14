@@ -1,0 +1,58 @@
+# Money Reboot — Private Cloud Workspace Beta
+
+**Status:** Prototype, fictional-data only. Do not treat as production financial-data storage.
+
+## What was added
+
+A new **Private Workspace** control appears after a user signs in. It uses the existing Supabase Auth client and the existing RLS-protected `public.money_reboot_documents` table.
+
+1. **Signing in does not upload the browser demo.** The app checks whether the signed-in user already has a private workspace.
+2. **Existing account workspace:** the app loads the user's saved document into a separate active cloud-draft mode.
+3. **New account:** the user chooses explicitly:
+   - **Start with a blank workspace** (no browser information uploaded), or
+   - **Copy fictional browser demo** only after affirmatively checking a consent box and approving a confirmation dialog.
+4. **Editing cloud workspace:** editing an entry changes the in-memory draft. It **does not automatically store the data locally or in the cloud**.
+5. **Save to Cloud:** explicit manual action persists the snapshot under the authenticated user's UUID. A visible indicator remains "Not saved" until Supabase confirms success.
+6. **Unsaved edits:** an offline error, revision conflict, or invalid payload preserves the draft in memory and displays a warning. Saving after connectivity returns may require retrying or resolving a conflict.
+7. **Switch to local demo:** restores the browser demo as it existed before opening the cloud workspace. An unsaved-draft warning appears first.
+8. **Logout or account change:** private cloud information is immediately removed from the app's visible state; the local demo is restored. The login handler asks before discarding any unsaved draft during normal sign-out.
+9. **Reload cloud copy:** discards a pending draft only after user approval and retrieves the last saved account document.
+10. **Delete private workspace:** explicitly confirmed; deletes **only** that account's private document, **not** the account itself.
+11. **Restore JSON backup:** blocked while private workspace is active to avoid accidental replacement. Export remains available as a user-triggered action.
+
+## Security
+
+- Authentication handled by Supabase Auth. No passwords, private service keys, or bank tokens stored in application source.
+- User ownership is enforced by RLS in Postgres. Optimistic revision matching prevents silent multi-device overwrite.
+- A cloud document never goes into `localStorage['moneyreset-v1']` through the app's normal `save()` path.
+- No automatic migration of browser records; no bank integration; no background autosave.
+- No real-user customer financial information has been uploaded by development or testing.
+- Existing Supabase organization remains Free. No new provider or paid resource created here.
+
+## Targeted tests
+
+- **24 simulated interaction checks passed** for account A/B separation, explicit workspace creation, local demo preservation, save, failed-save warning, sign-out, cross-account switching, and draft cancellation.
+- **Automated repository regression tests** in `tests/cloud_workspace.mjs` exercise core flows using mocked identities and storage. Added to existing **manual-only** QA workflow.
+- Additional browser smoke checks now confirm the cloud workspace is inactive for unauthenticated visitors.
+- **Still outstanding:** real-browser test of latest build, direct live authenticated API test from two genuine user sessions, mobile/keyboard QA, reliable error recovery, account deletion flow, privacy and security review, and backup/restore validation.
+- Never assume that simulated RLS checks prove real-user JWT token isolation end-to-end.
+
+## Known limitations
+
+- Drafts are in memory only until saved. Closing the browser or reloading with unsaved edits may lose them.
+- If another device saves first, this device's next save detects a revision conflict and retains its unsaved draft.
+- When cloud mode is active, some older feature screens may use terms like "local demo" in static descriptive text. Verify and continue improving these labels.
+- The prototype is not yet approved for real financial information or paying customers.
+- Supabase Auth security advisor has warned that leaked-password protection is disabled; that managed feature requires a paid plan.
+
+## Verification checklist before full launch
+
+- [ ] Authenticate with two separate verified users and exercise the actual PostgREST Data API under their own JWTs.
+- [ ] Confirm anonymous requests cannot read or write financial documents.
+- [ ] Confirm each user can only read, create, change and delete their own document, including forged IDs.
+- [ ] Complete browser QA (Chromium, Firefox, WebKit, mobile Safari/Chrome), including signed-in cloud workspace actions.
+- [ ] Test a real network failure during save, stale revision conflicts, account switch during in-flight write, and failed delete.
+- [ ] Implement production account export and deletion with secure session revocation and verified backup retention.
+- [ ] Confirm legal and privacy obligations, security review, support operations and monitoring.
+- [ ] Upgrade email delivery configuration before inviting external users.
+- [ ] Only then authorize production real financial information and subscription billing.
