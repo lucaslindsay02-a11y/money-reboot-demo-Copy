@@ -150,12 +150,15 @@ window.view=function(id,btn){
 };
 // Pro, Bills Calendar, and Savings Coach have independent click handlers.
 // A capture handler closes the Review before those handlers display their pages.
-nav.addEventListener("click",event=>{
+const closeReviewForNavigation=event=>{
  const button=event.target.closest("button");
  if(!button||button===reviewTab)return;
  reviewActive=false;review.hidden=true;
  const split=$(".split");if(split)split.style.removeProperty("display");
-},true);
+};
+nav.addEventListener("click",closeReviewForNavigation,true);
+// The Pro button is later moved into its own sidebar footer card.
+nav.querySelector(".pro-nav-button")?.addEventListener("click",closeReviewForNavigation,true);
 $("#mr5-next-btn").addEventListener("click",()=>go(nextPage));
 $("#mr5-checklist").addEventListener("change",event=>{
  const box=event.target.closest("input[data-check]");
