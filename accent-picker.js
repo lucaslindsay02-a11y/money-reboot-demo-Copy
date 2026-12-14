@@ -154,7 +154,9 @@ function updateUi(){
 function apply(value){
  if(!valid(value))return;
  current=value.toLowerCase();pending=current;updateUi();
- try{if(current===DEFAULT)localStorage.removeItem(KEY);else localStorage.setItem(KEY,current)}catch(_){}
+ let storageAvailable=true;
+ try{if(current===DEFAULT)localStorage.removeItem(KEY);else localStorage.setItem(KEY,current)}catch(_){storageAvailable=false}
+ if(!storageAvailable)status.textContent="Preview only · This browser cannot save color preferences.";
  if(frame===null)frame=requestAnimationFrame(()=>{frame=null;recolor(pending)});
 }
 function move(event){
