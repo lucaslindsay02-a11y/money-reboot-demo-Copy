@@ -159,6 +159,39 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("#pro-command-center")).to_be_hidden()
         self.assert_no_errors()
 
+    def test_09_account_controls_top_right_not_sidebar(self):
+        # No authentication required: check the structural layout for signed-out users.
+        bar = self.page.locator("main > #mr-top-account-bar")
+        expect(bar).to_be_visible()
+        login = bar.locator("#mr-account-open")
+        expect(login).to_be_visible()
+        self.assertEqual(0, self.page.locator("header #mr-account-menu").count())
+        self.assertEqual(0, self.page.locator("header #mr-cloud-toolbar").count())
+        self.page.locator("#mr-cloud-toolbar").wait_for(state="attached", timeout=12000)
+        expect(self.page.locator("#mr-cloud-toolbar")).to_be_hidden()
+        bar_box = bar.bounding_box()
+        button_box = login.bounding_box()
+        self.assertIsNotNone(bar_box)
+        self.assertIsNotNone(button_box)
+        self.assertGreater(button_box["x"], bar_box["x"] + bar_box["width"] * .4)
+        self.assert_no_errors()
+
+    def test_10_account_controls_on_mobile_main_content(self):
+        self.context.close()
+        self.context = self.browser.new_context(
+            viewport={"width": 390, "height": 844}, is_mobile=True,
+            has_touch=True, locale="en-US", timezone_id="America/Chicago"
+        )
+        self.page = self.context.new_page()
+        self.javascript_errors = []
+        self.page.on("pageerror", lambda error: self.javascript_errors.append(str(error)))
+        self.page.goto(BASE_URL, wait_until="domcontentloaded", timeout=30000)
+        login = self.page.locator("main #mr-top-account-bar #mr-account-open")
+        expect(login).to_be_visible()
+        expect(self.page.locator("#mr-mobile-nav-toggle")).to_be_visible()
+        self.assertEqual(0, self.page.locator("header #mr-account-menu").count())
+        self.assert_no_errors()
+
     def test_06_account_dialog_and_recovery_controls(self):
         # UI-only: do NOT submit credentials or create accounts in this smoke test.
         login = self.page.locator("#mr-account-open")
