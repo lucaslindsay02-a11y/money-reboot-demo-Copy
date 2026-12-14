@@ -103,12 +103,12 @@
   const proButton=byKey.get("pro");
   const proCard=document.createElement("aside");
   proCard.id="mr-pro-sidebar-card";
-  proCard.setAttribute("aria-label","Money Reboot Pro");
+  proCard.setAttribute("aria-label","Money Reboot Plus");
   proCard.innerHTML='<div class="mr-pro-card-eyebrow">✦ PREMIUM PLANNING</div>'+
-    '<strong class="mr-pro-card-title">Money Reboot Pro</strong>'+
+    '<strong class="mr-pro-card-title">Money Reboot Plus</strong>'+
     '<p class="mr-pro-card-desc">More tools, only when you want them.</p>';
-  proButton.innerHTML='<span aria-hidden="true">✦</span> Explore Pro <span class="mr-pro-nav-arrow" aria-hidden="true">↗</span>';
-  proButton.setAttribute("aria-label","Explore Money Reboot Pro preview");
+  proButton.innerHTML='<span aria-hidden="true">✦</span> Explore Plus <span class="mr-pro-nav-arrow" aria-hidden="true">↗</span>';
+  proButton.setAttribute("aria-label","Explore Money Reboot Plus preview");
   proCard.append(proButton);
   header.append(proCard);
 
