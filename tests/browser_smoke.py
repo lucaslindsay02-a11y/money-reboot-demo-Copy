@@ -379,5 +379,24 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+    def test_16_debt_apr_is_escaped_when_rendering_untrusted_demo_payload(self):
+        # A copied or cloud-loaded fictional plan must not execute markup from
+        # its fields. HTML escaping is defense in depth beyond backup validation.
+        self.page.evaluate("""() => {
+            const plan = window.moneyRebootApp.snapshot();
+            plan.debt = [{
+                name: "Fictional credit card",
+                balance: 100,
+                apr: '<img src="bad-qa-url" onerror="window.__mr_injected = true">'
+            }];
+            window.moneyRebootApp.replaceDocument(plan);
+        }""")
+        self.assertEqual(0, self.page.locator("#debts img").count())
+        expect(self.page.locator("#debts")).to_contain_text("<img")
+        self.assertFalse(self.page.evaluate("Boolean(window.__mr_injected)"))
+        self.assert_no_errors()
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
