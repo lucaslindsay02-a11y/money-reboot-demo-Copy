@@ -39,38 +39,17 @@ function isGreen(token){
  const [h,s,l]=toHsl(data.rgb);
  return h>=72&&h<=198&&s>=0.045&&l>=0.018&&l<=0.992;
 }
-// Color the ACCENTS, not the canvas. The original version rotated every
-// green-tinted background gradient, including body and card surfaces.
+// A custom theme changes EVERY original emerald color, including muted mint,
+// green borders, green text, green-tinted cards, and green UI backgrounds.
+// Brightness is preserved so dark surfaces remain dark, never a solid bright color.
+// The only colors deliberately exempt are the rainbow wheel and its color swatches.
 const rules=[];
-function isAccentBackground(selector,prop,original){
- const name=prop.toLowerCase();
- if(!/^background(?:-|$)/.test(name))return true;
- // Dark page and panel surfaces must remain unchanged, regardless of hue.
+function shouldTheme(selector,prop) {
  const sel=String(selector||"").toLowerCase();
- const interactive=/(?:button|#brand-home|summary:hover|input:checked|\.primary\b|\.active\b|\.selected\b|\.checked\b|:hover|:focus|:checked|:selected|\.bar\s+i\b|\.mr-column\b|\.mr-chart-key\s+i\b|\.pro-score-ring\b|\.pro-nav-pill\b|\.mrp-dot\b|\.mrp-meter\b|\.mrp-segment\b|\.pro-example\b|\.badge\b|\.pill\b|\.tag\b|\.chip\b|\.highlight\b|\.progress\b|\.score-ring\b|\.status-dot\b|::selection|scrollbar-thumb|\.mrp-button|\.mr-btn\b|\.mr-nav-chevron)/.test(sel);
- if(interactive)return true;
- // A bright, saturated green fill is an accent even if it is not a button.
- // Deep green fills/gradients are treated as surfaces and never recolored.
- const tokens=original.match(hexPattern)||[];
- return tokens.some(token=>{
-  if(!isGreen(token))return false;
-  const [h,s,l]=toHsl(parseToken(token).rgb);
-  return s>0.38&&l>0.35;
- });
-}
-function shouldTheme(selector,prop,original){
- const name=prop.toLowerCase();
- // Keep base dark surfaces and backdrop variables unchanged.
- const sel=String(selector||"").toLowerCase();
- // Never recolor the rainbow wheel or color swatches themselves.
- if((sel.includes("#mr-theme-wheel")||sel.includes(".mr-theme-trigger-dot")||sel.includes(".mr-theme-presets button"))
-    && /^background(?:-|$)/.test(name))return false;
- if(/^(--bg|--panel|--surface|--background|--page-bg|--card-bg)$/.test(name))return false;
- if(name==="background"||name==="background-color"||name==="background-image"){
-  return isAccentBackground(selector,name,original);
- }
- // Recolor the other green accents: labels, logo, borders, icons, glows,
- // outlines, underlines, selection and custom accent variables.
+ const name=String(prop||"").toLowerCase();
+ if((sel.includes("#mr-theme-wheel")||sel.includes(".mr-theme-trigger-dot")||
+     sel.includes(".mr-theme-presets button")) &&
+     (/^background(?:-|$)/.test(name)||name==="--swatch"))return false;
  return true;
 }
 function scan(group){
@@ -78,7 +57,7 @@ function scan(group){
   if(rule.style)for(const prop of Array.from(rule.style)){
    const original=rule.style.getPropertyValue(prop);
    if((original.match(hexPattern)||[]).some(isGreen) &&
-      shouldTheme(rule.selectorText,prop,original))
+      shouldTheme(rule.selectorText,prop))
     rules.push({style:rule.style,prop,original,priority:rule.style.getPropertyPriority(prop)});
   }
   try{if(rule.cssRules)scan(rule.cssRules)}catch(_){}
