@@ -1,7 +1,8 @@
--- Money Reboot production DATA MODEL DRAFT (NOT APPLIED)
--- Do not run against any live customer database until security review and
--- a separate auth provider / environment have been explicitly approved.
--- Designed for Supabase Auth + Postgres with per-user RLS.
+-- Money Reboot versioned financial-document schema.
+-- Applied to the existing MoneyReboot Supabase project on 2026-12-13/14.
+-- No users or records were created; frontend remains an isolated demo.
+-- Design: Supabase Auth + PostgreSQL with per-user RLS.
+-- This file is retained as source history: do not reapply blindly.
 --
 -- This table stores a versioned snapshot during the prototype -> cloud
 -- migration. The authoritative auth.users table is controlled by Supabase.
