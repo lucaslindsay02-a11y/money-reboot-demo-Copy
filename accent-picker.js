@@ -191,6 +191,9 @@ $("#mr-theme-close").addEventListener("click",()=>dialog.close());
 dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close()});
 dialog.addEventListener("close",()=>{try{if(typeof window.render==="function")window.render()}catch(_){}});
 let saved=null;try{saved=localStorage.getItem(KEY)}catch(_){}
-if(valid(saved)&&saved.toLowerCase()!==DEFAULT){current=saved.toLowerCase();pending=current;recolor(current)}
+if(valid(saved)&&saved.toLowerCase()!==DEFAULT){
+ current=saved.toLowerCase();pending=current;recolor(current);
+ try{window.render?.()}catch(_){/* App remains usable if a chart cannot repaint. */}
+}
 updateUi();
 })();
