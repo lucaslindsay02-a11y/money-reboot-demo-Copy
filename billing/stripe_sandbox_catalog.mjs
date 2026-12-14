@@ -13,6 +13,7 @@ export const STRIPE_SANDBOX_CATALOG = Object.freeze({
   environment: "test",
   accountMode: "sandbox",
   checkoutEnabled: false,
+  portalConfigId: "bpc_1UmQQn3sMfEtaFyhU1v0KvOl",
   taxRegistrationVerified: false,
   proposedProductTaxCode: "txcd_10103000",
   pricesIncludeTax: false,
