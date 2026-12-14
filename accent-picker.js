@@ -43,6 +43,66 @@ function isGreen(token){
 // green borders, green text, green-tinted cards, and green UI backgrounds.
 // Brightness is preserved so dark surfaces remain dark, never a solid bright color.
 // The only colors deliberately exempt are the rainbow wheel and its color swatches.
+// Track chart and icon colors written directly into HTML/SVG by other screens.
+// CSS rules alone cannot recolor inline styles and SVG stroke/fill attributes.
+const inlineEntries=new Set(),inlineIndex=new WeakMap();
+const inlineAttrs=["style","fill","stroke","stop-color","color","bgcolor"];
+function inlineExcluded(el){
+ return !!(el?.closest?.("#mr-theme-wheel, #mr-theme-presets, .mr-theme-trigger-dot")
+   || el?.id==="mr-theme-preview" || el?.id==="mr-theme-native");
+}
+function hasGreen(value){
+ return typeof value==="string"&&(value.match(hexPattern)||[]).some(isGreen);
+}
+function collectInline(el){
+ if(!el||el.nodeType!==1||inlineExcluded(el)||!el.getAttribute)return;
+ let known=inlineIndex.get(el);
+ if(!known){known=new Map();inlineIndex.set(el,known)}
+ for(const attr of inlineAttrs){
+  const value=el.getAttribute(attr);
+  if(value===null)continue;
+  const record=known.get(attr);
+  if(!record){
+   if(hasGreen(value)){
+    const entry={el,attr,original:value,applied:value};
+    known.set(attr,entry);inlineEntries.add(entry);
+   }
+   continue;
+  }
+  if(value===record.applied||value===record.original)continue;
+  if(hasGreen(value)){
+   record.original=value;record.applied=value;
+  }else{
+   // E.g. a chart adjusts width but retains a previously themed inline color.
+   // Rebuild its untinted source from the last painted colors when possible.
+   const raw=(record.original.match(hexPattern)||[]);
+   const painted=(record.applied.match(hexPattern)||[]);
+   let reconstructed=value;
+   for(let j=0;j<Math.min(raw.length,painted.length);j++){
+    if(raw[j]!==painted[j])reconstructed=reconstructed.replace(painted[j],raw[j]);
+   }
+   if(hasGreen(reconstructed)){record.original=reconstructed;record.applied=value}
+   else{inlineEntries.delete(record);known.delete(attr)}
+  }
+ }
+}
+function collectInlineTree(node){
+ if(!node||node.nodeType!==1)return;
+ collectInline(node);
+ node.querySelectorAll?.('[style],[fill],[stroke],[stop-color],[color],[bgcolor]').forEach(collectInline);
+}
+function recolorInline(color){
+ const colorHsl=toHsl(hexRgb(color));
+ for(const record of inlineEntries){
+  if(record.el.isConnected===false){inlineEntries.delete(record);continue}
+  const actual=record.el.getAttribute(record.attr);
+  if(actual===null){inlineEntries.delete(record);continue}
+  const next=color===DEFAULT?record.original:
+    record.original.replace(hexPattern,v=>isGreen(v)?rotate(v,...colorHsl):v);
+  if(actual!==next)record.el.setAttribute(record.attr,next);
+  record.applied=next;
+ }
+}
 const rules=[];
 function shouldTheme(selector,prop) {
  const sel=String(selector||"").toLowerCase();
@@ -93,13 +153,15 @@ function rotate(token,hue,sat,light){
 function recolor(color){
  if(color===DEFAULT){
   for(const rule of rules)rule.style.setProperty(rule.prop,rule.original,rule.priority);
+  recolorInline(color);
   root.style.removeProperty("--mr-theme-picked");root.classList.remove("mr-theme-custom");
   return;
  }
  const [h,s,l]=toHsl(hexRgb(color));
  for(const rule of rules){
-  rule.style.setProperty(rule.prop,rule.original.replace(hexPattern,v=>rotate(v,h,s,l)),rule.priority);
+  rule.style.setProperty(rule.prop,rule.original.replace(hexPattern,v=>isGreen(v)?rotate(v,h,s,l):v),rule.priority);
  }
+ recolorInline(color);
  root.classList.add("mr-theme-custom");
  root.style.setProperty("--mr-theme-picked",color);
 }
@@ -147,6 +209,22 @@ document.body.append(dialog);
 const $=selector=>dialog.querySelector(selector);
 const wheel=$("#mr-theme-wheel"),thumb=$("#mr-theme-thumb"),native=$("#mr-theme-native"),hex=$("#mr-theme-hex"),status=$("#mr-theme-status");
 let current=DEFAULT,frame=null,pending=DEFAULT;
+if(typeof MutationObserver!=="undefined" && document.documentElement?.nodeType===1){
+ const observer=new MutationObserver(changes=>{
+  let fresh=false;
+  for(const change of changes){
+   if(change.type==="attributes"){collectInline(change.target);fresh=true}
+   else if(change.type==="childList"){
+    for(const node of change.addedNodes||[]){collectInlineTree(node);fresh=true}
+   }
+  }
+  if(fresh&&current!==DEFAULT)recolorInline(current);
+ });
+ observer.observe(document.documentElement,{
+  subtree:true,childList:true,attributes:true,attributeFilter:inlineAttrs
+ });
+}
+collectInlineTree(document.documentElement);
 function nameOf(h){
  if(h<17||h>=347)return"Red";if(h<43)return"Orange";if(h<72)return"Yellow";
  if(h<165)return"Green";if(h<193)return"Teal";if(h<208)return"Cyan";
@@ -171,7 +249,11 @@ function apply(value){
  let storageAvailable=true;
  try{if(current===DEFAULT)localStorage.removeItem(KEY);else localStorage.setItem(KEY,current)}catch(_){storageAvailable=false}
  if(!storageAvailable)status.textContent="Preview only · This browser cannot save color preferences.";
- if(frame===null)frame=requestAnimationFrame(()=>{frame=null;recolor(pending)});
+ if(frame===null)frame=requestAnimationFrame(()=>{
+  frame=null;recolor(pending);
+  // SVGs and charts redraw with the same palette before the picker closes.
+  try{window.render?.()}catch(_){}
+ });
 }
 function move(event){
  const r=wheel.getBoundingClientRect(),x=event.clientX-r.left-r.width/2,y=event.clientY-r.top-r.height/2;
