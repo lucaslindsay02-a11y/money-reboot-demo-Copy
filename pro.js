@@ -8,7 +8,7 @@
   const proTab = document.createElement("button");
   proTab.type = "button";
   proTab.className = "pro-nav-button";
-  proTab.innerHTML = '<span aria-hidden="true">✦</span> Money Reboot Plus <span class="pro-nav-pill">PLUS</span>';
+  proTab.innerHTML = '<span aria-hidden="true">✦</span> Money Reboot Plus <span class="pro-nav-pill">Plus</span>';
   proTab.setAttribute("aria-label", "Money Reboot Plus preview");
   $("#nav").insertBefore(proTab, $("#nav button:nth-child(2)") || null);
 
@@ -109,14 +109,14 @@
         <p class="pro-disclaimer">Simple target calculation, not automatic transfers or investment returns.</p>
       </section>
       <section class="pro-panel pro-protect" aria-labelledby="pro-first-title">
-        <div class="pro-panel-head"><div><div class="pro-eyebrow">THE ROAD TO REAL PLUS</div><h3 id="pro-first-title">What's next</h3><p>These future services require secure infrastructure before launch.</p></div></div>
+        <div class="pro-panel-head"><div><div class="pro-eyebrow">COMING TO MONEY REBOOT PLUS</div><h3 id="pro-first-title">What's next</h3><p>These future services require secure infrastructure before launch.</p></div></div>
         <div class="pro-coming"><span>✦</span><div><strong>Reboot AI assistant</strong><small>Explainable answers about your financial habits</small></div><b>Planned</b></div>
         <div class="pro-coming"><span>◷</span><div><strong>Smart bill reminders</strong><small>Real due dates and personalized alerts</small></div><b>Planned</b></div>
         <div class="pro-coming"><span>⚙</span><div><strong>Secure account syncing</strong><small>Encrypted customer records and bank connections</small></div><b>Planned</b></div>
         <div class="pro-coming"><span>◈</span><div><strong>Plus subscription billing</strong><small>$13.99/month once tested and approved</small></div><b>Not active</b></div>
       </section>
     </div>
-    <p class="pro-legal">Money Reboot Plus is a free feature preview using fictional data stored in your browser. No AI services, bank synchronization, authentication, automated billing or encryption are active.</p>`;
+    <p class="pro-legal">Money Reboot Plus is a free feature preview using fictional data stored in your browser. The Plus subscription, bank connections, and AI services are not active. Account features are in beta.</p>`;
   $("#metrics").before(panel);
 
   const safeString = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
