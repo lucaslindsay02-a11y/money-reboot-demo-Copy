@@ -62,7 +62,7 @@ async function userFromJWT(request){
  return user;
 }
 async function ownMembership(id){
- const data=await requestJson("/rest/v1/money_reboot_memberships?select=plan,status,current_period_end,stripe_customer_id,stripe_subscription_id&user_id=eq."+encodeURIComponent(id)+"&limit=1");
+ const data=await requestJson("/rest/v1/money_reboot_memberships?select=plan,status,billing_mode,current_period_end,stripe_customer_id,stripe_subscription_id&user_id=eq."+encodeURIComponent(id)+"&limit=1");
  return Array.isArray(data)?data[0]||null:null;
 }
 async function pending(id){
@@ -84,6 +84,7 @@ async function checkout(user,plan){
  if(!ready())return reply(503,{error:"Test checkout is not ready. No payment was started."});
  if(!user.email_confirmed_at)return reply(403,{error:"Confirm your account email before starting a test checkout."});
  const member=await ownMembership(user.id);
+ if(member?.billing_mode==="live")return reply(409,{error:"A live billing account cannot be managed in the test environment."});
  if(member?.status==="active" && Date.parse(member.current_period_end)>Date.now())
   return reply(409,{error:"You already have an active membership. Manage it from billing settings."});
  const claimed=await reserve(user.id,plan);
@@ -137,7 +138,7 @@ async function checkout(user,plan){
 async function portal(user){
  if(!ready())return reply(503,{error:"Test billing portal is not ready."});
  const member=await ownMembership(user.id);
- if(!member?.stripe_customer_id?.startsWith("cus_"))
+ if(member?.billing_mode!=="test"||!member?.stripe_customer_id?.startsWith("cus_"))
   return reply(404,{error:"No Stripe billing account linked to this login."});
  try{
   const config=await stripe("POST","/billing_portal/sessions",{
@@ -164,7 +165,7 @@ Deno.serve(async request=>{
   if(!body||typeof body!=="object"||Array.isArray(body))return reply(400,{error:"Invalid request"});
   if(body.action==="status"){
    const m=await ownMembership(user.id);
-   const permitted=m?.status==="active" && Date.parse(m.current_period_end)>Date.now();
+   const permitted=m?.billing_mode==="test" && m?.status==="active" && Date.parse(m.current_period_end)>Date.now();
    return reply(200,{environment:"test",checkoutReady:ready(),membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null});
   }
   if(body.action==="checkout")return await checkout(user,body.plan);
