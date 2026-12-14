@@ -19,6 +19,7 @@ Stripe sandbox prices now use **exclusive** tax behavior (tax added where applic
 - **Money Reboot Plus** sandbox product `prod_Vo2Uhu5OBQC4xJ` / price `price_1UmQP53sMfEtaFyhzLfYkktb`, **$14.99 USD monthly**, `tax_behavior=exclusive`.
 - Both prices are Stripe-verified test-mode monthly recurring prices; no Checkout endpoint, webhook receiver, live subscriptions or real customer charges exist.
 - IDs and fail-closed flags are recorded in `billing/stripe_sandbox_catalog.mjs`; regression checks are in `tests/stripe_sandbox_catalog.mjs`.
+- Stripe sandbox customer portal **`bpc_1UmQQn3sMfEtaFyhU1v0KvOl`** created. Invoice history, payment-method and contact updates, and cancel-at-period-end are enabled. Plan changes and public login remain disabled; no signed-in app flow links to it yet.
 
 ## Secure database tiers
 
