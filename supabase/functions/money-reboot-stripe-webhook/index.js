@@ -70,14 +70,54 @@ function subscriptionFromInvoice(invoice){
   invoice?.parent?.subscription_details?.subscription ||
   invoice?.lines?.data?.[0]?.parent?.subscription_item_details?.subscription || null;
 }
+// Reconcile refunds with the current paid invoice on EVERY subscription event.
+ // A charge.refunded event is not the only event that can arrive after a refund;
+ // later subscription.updated events must not re-grant access to a fully refunded invoice.
+async function hasUnrefundedPaidCardCharge(invoice,minimumCents){
+ if(!invoice?.id?.startsWith("in_"))return false;
+ const payments=await stripeGet("/invoice_payments?invoice="+encodeURIComponent(invoice.id)+"&limit=100");
+ if(!Array.isArray(payments.data))throw Error("Invalid invoice payments response");
+ let captured=0,remaining=0;
+ for(const item of payments.data){
+  if(item.invoice!==invoice.id || item.status!=="paid" ||
+   item.payment?.type!=="payment_intent")continue;
+  const pi=item.payment.payment_intent;
+  if(typeof pi!=="string"||!/^pi_[A-Za-z0-9]+$/.test(pi))continue;
+  const charges=await stripeGet("/charges?payment_intent="+encodeURIComponent(pi)+"&limit=100");
+  if(!Array.isArray(charges.data))throw Error("Invalid charge listing");
+  for(const charge of charges.data){
+   if(charge.livemode!==false||charge.payment_intent!==pi)
+    throw Error("Unexpected payment charge scope");
+   if(charge.paid!==true||charge.status!=="succeeded")continue;
+   const amount=Number(charge.amount),refunded=Number(charge.amount_refunded||0);
+   if(!Number.isSafeInteger(amount)||amount<=0 ||
+      !Number.isSafeInteger(refunded)||refunded<0||refunded>amount)
+    throw Error("Invalid Stripe charge amounts");
+   captured+=amount;
+   remaining+=amount-refunded;
+  }
+ }
+ // An adjustment/partial refund need not revoke the remaining paid term,
+ // but an entirely refunded invoice must never support active membership.
+ return captured>=minimumCents && remaining>0;
+}
 async function process(event){
  const obj=event.data?.object||{};
  let subscriptionId=null,refundInvoiceId=null;
  if(event.type.startsWith("customer.subscription."))subscriptionId=obj.id;
  else if(event.type.startsWith("checkout.session."))subscriptionId=obj.subscription;
  else if(event.type.startsWith("invoice."))subscriptionId=subscriptionFromInvoice(obj);
- else if(event.type==="charge.refunded" && Number(obj.amount_refunded)>0)
-  refundInvoiceId=obj.invoice;
+ else if(event.type==="charge.refunded" && Number(obj.amount_refunded)>0){
+  if(typeof obj.invoice==="string"&&obj.invoice.startsWith("in_"))
+   refundInvoiceId=obj.invoice;
+  else if(typeof obj.payment_intent==="string"&&obj.payment_intent.startsWith("pi_")){
+   // Modern Charge objects may omit 'invoice'. Resolve it through invoice_payments.
+   const linked=await stripeGet("/invoice_payments?payment%5Btype%5D=payment_intent&payment%5Bpayment_intent%5D="+encodeURIComponent(obj.payment_intent)+"&limit=20");
+   const hit=linked.data?.find(p=>p.payment?.type==="payment_intent"&&
+    p.payment?.payment_intent===obj.payment_intent&&typeof p.invoice==="string");
+   refundInvoiceId=hit?.invoice||null;
+  }
+ }
  if(refundInvoiceId){
   const refundInvoice=await stripeGet("/invoices/"+encodeURIComponent(refundInvoiceId));
   subscriptionId=subscriptionFromInvoice(refundInvoice);
@@ -111,12 +151,18 @@ async function process(event){
  if(typeof invoice==="string")invoice=await stripeGet("/invoices/"+encodeURIComponent(invoice));
  const period=Number(item.current_period_end??subscription.current_period_end);
  const until=Number.isSafeInteger(period)&&period>0?new Date(period*1000).toISOString():null;
- const paid=invoice?.status==="paid" && invoice?.paid===true;
+ // Modern Stripe invoices omit the former 'paid' boolean. Require the
+ // Stripe-verified invoice to be fully paid for the expected plan amount.
+ const paid=invoice?.livemode===false && invoice?.status==="paid" &&
+  invoice?.amount_remaining===0 &&
+  Number.isSafeInteger(invoice?.amount_paid) && invoice.amount_paid>=expected.cents &&
+  Number.isSafeInteger(invoice?.status_transitions?.paid_at) &&
+  await hasUnrefundedPaidCardCharge(invoice,expected.cents);
  const active=subscription.status==="active" && !subscription.pause_collection && paid &&
   period>Math.floor(Date.now()/1000);
  let status=active?"active":subscription.status==="canceled"?"canceled":
   ["past_due","unpaid"].includes(subscription.status)?"past_due":"inactive";
- if(refundInvoiceId && invoice?.id===refundInvoiceId)status="inactive";
+
  const applied=await applyState({
   p_event_id:event.id,p_event_timestamp:event.created,p_user_id:userId,
   p_plan:expected.plan,p_status:status,p_customer_id:customer,
@@ -125,6 +171,8 @@ async function process(event){
  return {processed:true,applied:applied===true};
 }
 Deno.serve(async req=>{
+ // Health check exposes only a yes/no readiness signal, never credentials.
+ if(req.method==="GET")return json(200,{mode:"test",ready:enabled()});
  if(req.method!=="POST")return json(405,{error:"POST only"});
  if(!enabled())return json(503,{error:"Test-mode webhook not configured"});
  if(Number(req.headers.get("content-length")||0)>2*1024*1024)
