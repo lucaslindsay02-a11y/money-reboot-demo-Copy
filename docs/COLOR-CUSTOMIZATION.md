@@ -12,7 +12,7 @@ The control opens a native modal with:
 - A one-click **Reset to green** action.
 - A live preview. The picker ring stays rainbow regardless of the selected theme.
 
-The chosen palette recolors **green accents** throughout the app: buttons, active navigation, logo lettering, highlights, borders, focus outlines, progress indicators, and chart accents. **The overall dark page, sidebar, card, and panel backgrounds do not change.** Dark or nearly white text stays neutral to preserve readability. Green-filled interactive controls change their color, but dark layout surfaces remain the same. A luminance adjustment helps blue and purple accents remain legible. Positive chart accents in the overview, Paycheck Planner, and Plus forecast also use the selected hue.
+The chosen palette replaces **all original emerald, teal, and mint colors** across the app with shades of the selected hue: buttons, active navigation, logo lettering, muted green text, borders, focus outlines, progress, and charts, **including green-tinted dark card and page surfaces**. Dark elements stay dark because the transformation preserves tonal depth; they do not turn into large bright blocks. The original primary emerald maps to the exact selected hex color; lighter and darker green shades map to matching tones. Only the rainbow spectrum and choice swatches intentionally retain their multicolored values. The theme also tracks dynamic inline SVG stroke/fill and color style attributes.
 
 ## Persistence and privacy
 
@@ -20,13 +20,14 @@ Theme choice is **device/browser-local** in `localStorage['mr-accent-color-v1']`
 
 The original green appearance is preserved exactly by restoring CSS declarations from their recorded originals. Resetting to green removes the local preference key.
 
-The new script `accent-picker.js` only changes presentation, and `accent-picker.css` remains excluded from color rotation so the wheel's colors never change.
+The new script `accent-picker.js` only changes presentation. It also recolors the **picker interface's own green accents**, but exempts the rainbow wheel gradient and preset swatches so users can still select any color.
 
 ## Verification
 
 - Source syntax and integration checks after commit.
-- 15 initial simulated UI tests passed for presets, persistence, reset, and controls. A separate 22-point simulated stylesheet test verified **unchanged body/sidebar/card backgrounds** with recolored buttons, navigation, logo, borders, and charts.
-- `tests/browser_smoke.py` contains `test_13_rainbow_color_picker_persists_and_resets`, now checking that backgrounds stay constant while logo and primary button colors change. Browser suite execution is a separate manual QA workflow; simulated checks do not substitute for a browser run.
+- The stylesheet mock audit found **732 green declarations recolored** across 12 CSS files and only **3 intentionally protected wheel-related color-spectrum declarations**. No other green style declarations in that audit remained unchanged.
+- A separate **11-of-11** simulated dynamic-inline/SVG test passed (green fills, strokes, charts added after load, color reset, and width changes).
+- `tests/browser_smoke.py` includes `test_13_rainbow_color_picker_persists_and_resets` with checks for recolored body/sidebar/card tints, brand text, buttons, and picker labels, while verifying the interface stays dark and the rainbow wheel remains intact. This actual-browser suite is still **not executed** in the current session.
 - No financial account, subscription, billing, or Supabase schema changes are required.
 
 ## Future polish
