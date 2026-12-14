@@ -60,3 +60,16 @@ Before activating checkout, implement a trusted endpoint that verifies the Supab
 **No checkout is active and no real customers have been charged.**
 
 Stripe Tax setup: https://docs.stripe.com/tax/set-up
+
+## Latest Stripe integration status — December 13, 2026
+
+This document originally described the pre-checkout foundation. A newer, fail-closed test billing implementation has since been committed and deployed to Supabase. The app is NOT collecting real money, and Stripe test checkout remains disabled until private sandbox keys and explicit enablement flags are set.
+
+- Supabase billing endpoint: https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-reboot-billing
+- Signed Stripe webhook endpoint: https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-reboot-stripe-webhook
+- The backend has checkout reservations, webhook signature verification and service-only entitlement writes.
+- Test subscription rows are explicitly billing_mode=test. The real access-check function only honors billing_mode=live.
+- Sandbox customer portal exists, but end-to-end customer flow is not verified.
+- Operational instructions and unresolved steps: docs/STRIPE-TEST-CHECKOUT-SETUP.md
+
+Do not follow the earlier uncompleted-items list as a current status report; use this section and the new handoff file.
