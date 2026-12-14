@@ -54,6 +54,23 @@ The Supabase function gateway has verify_jwt=false for both functions by design.
 - Stripe issued a *second* $9.99 invoice, `in_1UmRl03sMfEtaFyhvJdkLwyU`, with `billing_reason=subscription_cycle`, `status=paid`, and `amount_paid=999` cents. The isolated Basic subscription `sub_1UmRfB3sMfEtaFyhiHywUyDL` remained active and advanced its next period to **February 14, 2027 at 05:18:36 UTC**.
 - Supabase webhook logs recorded HTTP 200 responses during the simulated renewal. Because the clock customer is not tied to a Money Reboot Auth user, the webhook intentionally did not create or update a membership for it. This validates Stripe-side recurring billing and delivery receipt, but **not** an authenticated customer's renewed entitlement after recurring billing.
 
+## Failed-renewal test prepared (requires sandbox Dashboard card change)
+
+- **Isolation:** Use only synthetic test-clock customer `cus_Vo3mreYEzOnzPV` and Basic subscription `sub_1UmRfB3sMfEtaFyhiHywUyDL`. This is not the account owner's actual Plus test subscription.
+- The second invoice was paid at the last clock advance; the next renewal is scheduled for **February 14, 2027 at 05:18:36 UTC**.
+- Cleared the subscription's explicit `default_payment_method` so it falls back to its customer's default card. The customer currently has a successful sandbox Visa default.
+- **Manual Stripe sandbox setup needed:** In the customer record, add the attachable test card **4000 0000 0000 0341** and make it the default invoice payment method. This card attaches but declines when charged. The connected Stripe API does not currently expose the PaymentMethod attach operation, and legacy customer card tokens are disabled; do not bypass these restrictions by embedding Stripe secrets or creating a public temporary mutation endpoint.
+- After the test card is confirmed as the customer's default, advance the same test clock to **February 14, 2027 at 05:25 UTC** (February 13, 11:25 PM Central). Verify the renewal invoice is open/unpaid, event `invoice.payment_failed` was generated, Stripe shows the expected subscription status, and the webhook receives the signed event. This customer has no Supabase user metadata, so it must not create or alter user entitlements.
+- Restore the successful test card and retry the unpaid invoice if supported by the customer’s configuration, then verify `invoice.paid` and subscription recovery.
+- The legitimate Plus sandbox membership remains active and unaffected.
+
+## Security review
+
+- Verified `money_reboot_apply_stripe_event` and `money_reboot_reserve_checkout` are callable only by the Supabase `service_role`; customer roles cannot write Stripe entitlement records.
+- Verified `money_reboot_has_active_plan` uses authenticated user identity, server clock, active verified subscription status, and explicitly requires `billing_mode='live'`. Sandbox-only membership cannot activate production features.
+- Supabase security check currently reports **Leaked Password Protection Disabled**. Enable this using the Supabase Auth password security settings before allowing general signups. See https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection.
+- No live Stripe checkout or live membership entitlement is enabled.
+
 ## Still requiring end-to-end testing
 
 - Verify email confirmation and test-user auth; never enter genuine personal financial data in the static beta.
