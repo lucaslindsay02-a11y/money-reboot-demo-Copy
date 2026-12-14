@@ -241,11 +241,12 @@
     const line=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
     const fill=line+" L586 158 L14 158 Z";
     const neg=end<start;
+    const themed=hex=>window.moneyRebootAccentColor?.(hex)||hex;
     $("#pro-forecast-graph").innerHTML=`
-      <defs><linearGradient id="pro-area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${neg?"#e9a46f":"#23dd91"}" stop-opacity=".34"/><stop offset="1" stop-color="${neg?"#e9a46f":"#23dd91"}" stop-opacity="0"/></linearGradient></defs>
-      <path d="M14 41 H586 M14 89 H586 M14 137 H586" fill="none" stroke="#2b4739" stroke-dasharray="3 6" stroke-width="1"/>
-      <path d="${fill}" fill="url(#pro-area-fill)"/><path d="${line}" fill="none" stroke="${neg?"#e9a46f":"#29ed9d"}" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="${pts[6][0].toFixed(1)}" cy="${pts[6][1].toFixed(1)}" r="5" fill="${neg?"#e9a46f":"#29ed9d"}" stroke="#0d2217" stroke-width="3"/>
+      <defs><linearGradient id="pro-area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${neg?"#e9a46f":themed("#23dd91")}" stop-opacity=".34"/><stop offset="1" stop-color="${neg?"#e9a46f":themed("#23dd91")}" stop-opacity="0"/></linearGradient></defs>
+      <path d="M14 41 H586 M14 89 H586 M14 137 H586" fill="none" stroke="${themed("#2b4739")}" stroke-dasharray="3 6" stroke-width="1"/>
+      <path d="${fill}" fill="url(#pro-area-fill)"/><path d="${line}" fill="none" stroke="${neg?"#e9a46f":themed("#29ed9d")}" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${pts[6][0].toFixed(1)}" cy="${pts[6][1].toFixed(1)}" r="5" fill="${neg?"#e9a46f":themed("#29ed9d")}" stroke="${themed("#0d2217")}" stroke-width="3"/>
     `;
     setText("#pro-forecast-note",`Illustrative balance projection using ${base.periods?base.periods+" recorded month"+(base.periods===1?"":"s"):"no recorded months"} as the average. Not a real account balance. Exact bills, irregular income, fees, and subscription due dates are not forecast separately, avoiding double counting.`);
   }
