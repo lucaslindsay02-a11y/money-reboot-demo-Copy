@@ -68,6 +68,10 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assertGreaterEqual(sections.count(), 3)
         self.open_group("planning")
         expect(self.page.locator("#nav .mr-paycheck-tab")).to_be_visible()
+        expect(self.page.locator("#mr-pro-sidebar-card")).to_be_visible()
+        expect(self.page.locator("#mr-pro-sidebar-card .pro-nav-button")).to_be_visible()
+        self.assertEqual(0, self.page.locator("#nav .pro-nav-button").count(),
+                         "Pro should be a footer card, not a top-level tab")
         self.assert_no_errors()
 
     def test_02_quick_expense_and_monthly_review(self):
@@ -123,7 +127,9 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.page.goto(BASE_URL, wait_until="domcontentloaded", timeout=30000)
         button = self.page.locator("#mr-mobile-nav-toggle")
         expect(button).to_be_visible()
+        expect(self.page.locator("#mr-pro-sidebar-card")).to_be_hidden()
         button.click()
+        expect(self.page.locator("#mr-pro-sidebar-card")).to_be_visible()
         expect(button).to_have_attribute("aria-expanded", "true")
         group = self.page.locator('#nav details[data-section="planning"]')
         if not group.evaluate("(e) => e.open"):
@@ -131,6 +137,26 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.page.locator("#nav .mr-paycheck-tab").click()
         expect(button).to_have_attribute("aria-expanded", "false")
         expect(self.page.locator("#mr-paycheck")).to_be_visible()
+        self.assert_no_errors()
+
+    def test_08_pro_footer_navigation_and_view_switching(self):
+        self.open_group("planning")
+        self.page.locator("#nav .mr-paycheck-tab").click()
+        expect(self.page.locator("#mr-paycheck")).to_be_visible()
+        pro = self.page.locator("#mr-pro-sidebar-card .pro-nav-button")
+        pro.click()
+        expect(self.page.locator("#pro-command-center")).to_be_visible()
+        expect(self.page.locator("#mr-paycheck")).to_be_hidden()
+        expect(pro).to_have_attribute("aria-current", "page")
+        self.page.locator("#nav .mr5-review-tab").click()
+        expect(self.page.locator("#mr5-review")).to_be_visible()
+        expect(self.page.locator("#pro-command-center")).to_be_hidden()
+        pro.click()
+        expect(self.page.locator("#pro-command-center")).to_be_visible()
+        expect(self.page.locator("#mr5-review")).to_be_hidden()
+        self.open_group("tracking")
+        self.page.locator('#nav button[onclick*="transactions"]').click()
+        expect(self.page.locator("#pro-command-center")).to_be_hidden()
         self.assert_no_errors()
 
     def test_06_account_dialog_and_recovery_controls(self):
