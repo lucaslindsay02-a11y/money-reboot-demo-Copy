@@ -151,7 +151,8 @@ window.view=function(id,btn){
 // Pro, Bills Calendar, and Savings Coach have independent click handlers.
 // A capture handler closes the Review before those handlers display their pages.
 nav.addEventListener("click",event=>{
- if(event.target.closest("button")===reviewTab)return;
+ const button=event.target.closest("button");
+ if(!button||button===reviewTab)return;
  reviewActive=false;review.hidden=true;
  const split=$(".split");if(split)split.style.removeProperty("display");
 },true);
