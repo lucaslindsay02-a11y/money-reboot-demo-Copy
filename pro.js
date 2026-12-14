@@ -116,7 +116,7 @@
         <div class="pro-coming"><span>◈</span><div><strong>Plus subscription billing</strong><small>$13.99/month once tested and approved</small></div><b>Not active</b></div>
       </section>
     </div>
-    <p class="pro-legal">Money Reboot Plus is a free feature preview using fictional data stored in your browser. The Plus subscription, bank connections, and AI services are not active. Account features are in beta.</p>`;
+    <p class="pro-legal">Money Reboot Plus is a free feature preview using fictional planning data. My Money cloud saving is an early beta and requires manual action. Plus billing, bank connections, and AI services are not active.</p>`;
   $("#metrics").before(panel);
 
   const safeString = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
