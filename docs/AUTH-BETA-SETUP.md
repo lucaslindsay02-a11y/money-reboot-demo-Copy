@@ -38,11 +38,18 @@ The app still stores fictional demo entries in the local browser.
 
 ## QA performed
 
-- `auth.js` parses as JavaScript.
-- A mocked Auth client exercised the sign-up request and verified the redirect URL.
-- The code includes sign-in, password recovery and log-out handling with user-visible errors and status messages.
-- The deployed Render service reported **live** for the account interface commit `19070213dcea7e5d7b78d58cd524fd714ea41afb`.
-- **Real email delivery and Supabase Auth sign-up/login end-to-end tests have not been completed.**
-- `tests/browser_smoke.py` includes a new UI-only account dialog test; browser execution on this latest build is still pending.
+- `auth.js` and the application inline JavaScript parse without syntax errors.
+- Mocked, offline identity-flow tests passed **13 of 13 checks**: signup request, exact HTTPS callback URL, confirmation notice, login, account indicator, closing the dialog, logout, forgotten password request, reset callback URL, password update, recovery-session sign-out, return to login, and completion notice.
+- Password recovery now ends the recovery session before asking for a fresh login.
+- Error messages now explain Supabase's default email sender restrictions and rate limits.
+- No real Supabase test users, financial documents or bank connections were created by these mock tests.
+- **Actual email delivery and end-to-end Supabase Auth tests are still pending.**
+- `tests/browser_smoke.py` includes an account dialog test; full browser execution on the current site is still outstanding.
+
+### Email delivery limitation
+
+Supabase's built-in sender only delivers mail to members of the Supabase organization, and normally allows two emails per hour. For the initial email-confirmation test, use your **own organization-member email**. To let external customers sign up with other email addresses, configure your own verified SMTP service or Send Email hook; don't disable email confirmation as a shortcut.
+
+See https://supabase.com/docs/guides/auth/auth-smtp and https://supabase.com/docs/guides/auth/testing-auth-flows.
 
 Reference: https://supabase.com/docs/guides/auth/redirect-urls
