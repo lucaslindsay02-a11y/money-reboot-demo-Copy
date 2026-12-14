@@ -151,3 +151,14 @@ html.mr-theme-custom body #mr-top-account-actions #mr-account-menu button:not(#m
 html.mr-theme-custom #mr-theme-dialog .mr-theme-kicker{
   color:var(--mr-theme-kicker,#a1c3b0);
 }
+
+/* The read-only Plus comparison can remain mounted while hidden. Its hero
+   still adopts the selected accent so it is themed when opened later. */
+html.mr-theme-custom body .mr-plus-hero{
+  background-image:
+    radial-gradient(ellipse at 100% 0,
+      var(--mr-theme-plus-hero-glow,#27774e33),transparent 62%),
+    linear-gradient(125deg,
+      var(--mr-theme-plus-hero-top,#13281d),
+      var(--mr-theme-plus-hero-bottom,#0e1f17) 75%);
+}
