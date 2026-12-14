@@ -112,6 +112,9 @@ for(const [selector,[title,description]] of Object.entries(help)){
 }
 const original=window.render;
 window.render=function(...args){const out=original(...args);updateClarity();return out;};
+// Switching directly from a standard planning page to Pro should close that page.
+const proNav=$("#nav .pro-nav-button");
+proNav?.addEventListener("click",()=>{const essentials=$("#mr-essentials");if(essentials)essentials.hidden=true;});
 $("#month")?.addEventListener("change",updateClarity);
 updateClarity();
 })();
