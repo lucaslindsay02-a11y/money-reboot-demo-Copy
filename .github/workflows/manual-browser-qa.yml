@@ -1,0 +1,42 @@
+# Money Reboot browser/security QA: MANUAL trigger only.
+# Creating this file does NOT run jobs or incur compute. The owner must
+# explicitly run it from GitHub Actions and review any applicable usage.
+name: Money Reboot — Manual QA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    name: Chromium demo and cloud-adapter mock tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run local-only cloud adapter tests
+        run: node --test tests/cloud_store.mjs
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Chromium test dependency
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Launch isolated static demo and run browser tests
+        env:
+          MONEY_REBOOT_BASE_URL: http://127.0.0.1:8765
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 &
+          WEB_PID=$!
+          trap 'kill "$WEB_PID" 2>/dev/null || true' EXIT
+          sleep 2
+          python -m unittest -v tests.browser_smoke
