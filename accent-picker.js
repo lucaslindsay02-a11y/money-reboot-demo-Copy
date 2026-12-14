@@ -32,13 +32,12 @@ function luminance(rgb){
 }
 const originHue=toHsl(hexRgb(DEFAULT))[0];
 const hexPattern=/#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})(?![0-9a-f])/gi;
-// Keep near-white text neutral and nearly-black text dark. Only true green
-// accent hues are recolored; the readable layout and backgrounds stay stable.
+// Recognize emerald, teal, mint, subdued green text and dark green accents.
 function isGreen(token){
  const data=parseToken(token);
  if(!data)return false;
  const [h,s,l]=toHsl(data.rgb);
- return h>=90&&h<=191&&s>=0.16&&l>=0.10&&l<=0.92;
+ return h>=72&&h<=198&&s>=0.045&&l>=0.018&&l<=0.992;
 }
 // Color the ACCENTS, not the canvas. The original version rotated every
 // green-tinted background gradient, including body and card surfaces.
@@ -48,7 +47,7 @@ function isAccentBackground(selector,prop,original){
  if(!/^background(?:-|$)/.test(name))return true;
  // Dark page and panel surfaces must remain unchanged, regardless of hue.
  const sel=String(selector||"").toLowerCase();
- const interactive=/(?:button|\.primary\b|\.active\b|\.selected\b|\.checked\b|:hover|:focus|:checked|:selected|\.bar\s+i\b|\.mr-column\b|\.mr-chart-key\s+i\b|\.pro-score-ring\b|\.pro-nav-pill\b|\.mrp-dot\b|\.mrp-meter\b|\.mrp-segment\b|\.pro-example\b|::selection|scrollbar-thumb|\.mrp-button|\.mr-btn\b|\.mr-nav-chevron)/.test(sel);
+ const interactive=/(?:button|#brand-home|summary:hover|input:checked|\.primary\b|\.active\b|\.selected\b|\.checked\b|:hover|:focus|:checked|:selected|\.bar\s+i\b|\.mr-column\b|\.mr-chart-key\s+i\b|\.pro-score-ring\b|\.pro-nav-pill\b|\.mrp-dot\b|\.mrp-meter\b|\.mrp-segment\b|\.pro-example\b|\.badge\b|\.pill\b|\.tag\b|\.chip\b|\.highlight\b|\.progress\b|\.score-ring\b|\.status-dot\b|::selection|scrollbar-thumb|\.mrp-button|\.mr-btn\b|\.mr-nav-chevron)/.test(sel);
  if(interactive)return true;
  // A bright, saturated green fill is an accent even if it is not a button.
  // Deep green fills/gradients are treated as surfaces and never recolored.
@@ -56,12 +55,16 @@ function isAccentBackground(selector,prop,original){
  return tokens.some(token=>{
   if(!isGreen(token))return false;
   const [h,s,l]=toHsl(parseToken(token).rgb);
-  return s>0.40&&l>0.43;
+  return s>0.38&&l>0.35;
  });
 }
 function shouldTheme(selector,prop,original){
  const name=prop.toLowerCase();
  // Keep base dark surfaces and backdrop variables unchanged.
+ const sel=String(selector||"").toLowerCase();
+ // Never recolor the rainbow wheel or color swatches themselves.
+ if((sel.includes("#mr-theme-wheel")||sel.includes(".mr-theme-trigger-dot")||sel.includes(".mr-theme-presets button"))
+    && /^background(?:-|$)/.test(name))return false;
  if(/^(--bg|--panel|--surface|--background|--page-bg|--card-bg)$/.test(name))return false;
  if(name==="background"||name==="background-color"||name==="background-image"){
   return isAccentBackground(selector,name,original);
@@ -82,15 +85,15 @@ function scan(group){
  }
 }
 for(const sheet of Array.from(document.styleSheets)){
- if(sheet.href&&/\/accent-picker\.css(?:\?|$)/.test(sheet.href))continue;
+ // The picker chrome is themed too; only the rainbow spectrum is protected.
  try{scan(sheet.cssRules)}catch(_){}
 }
 function rotate(token,hue,sat,light){
  const source=parseToken(token);
  if(!source)return token;
  const [h,s,l]=toHsl(source.rgb);
- if(h<90||h>191||s<0.16||l<0.10||l>0.92)return token;
- const outH=(h+hue-originHue+360)%360;
+ if(h<72||h>198||s<0.045||l<0.018||l>0.992)return token;
+ const outH=hue; // All emerald shades inherit the exact selected hue.
  const outS=clamp(s*(sat/0.79),0.10,1);
  const delta=(light-0.56)*(l>0.26&&l<0.86?0.34:0.12);
  let outputL=clamp(l+delta,0.022,0.98);
