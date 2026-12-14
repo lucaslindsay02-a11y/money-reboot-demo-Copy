@@ -28,7 +28,7 @@ document.body.append(dialog);
 const email=$("#mr-account-input-email"),password=$("#mr-account-input-password"),confirmation=$("#mr-account-confirm"),
 submit=$("#mr-account-submit"),message=$("#mr-account-message");
 const openBtn=$("#mr-account-open"),logoutBtn=$("#mr-account-logout"),emailDisplay=$("#mr-account-email");
-let client=null,mode="login",busy=false,ready=false;
+let client=null,mode="login",busy=false,ready=false,lastAuthUserId=null;
 const meta={
 login:["Welcome back.","Sign in to your account.","Log In"],
 signup:["Create your account.","Use an email and a secure password.","Create Account"],
@@ -52,6 +52,10 @@ showMessage("");
 function show(next="login"){setMode(next);if(!dialog.open)dialog.showModal();(next==="recovery"?password:email).focus();}
 function hide(){if(busy)return;dialog.close();password.value="";confirmation.value="";}
 function userChanged(user){
+const id=user?.id||null;
+const changed=id!==lastAuthUserId;
+lastAuthUserId=id;
+if(changed)window.dispatchEvent(new CustomEvent("moneyreboot:auth",{detail:{userId:id}}));
 const authenticated=!!user?.id;openBtn.hidden=authenticated;logoutBtn.hidden=!authenticated;
 emailDisplay.hidden=!authenticated;emailDisplay.textContent=authenticated?String(user.email||""):"";
 if(authenticated&&dialog.open&&mode!=="recovery")hide();
@@ -111,7 +115,9 @@ showMessage(explanation,true);
 }finally{setBusy(false);if((mode==="login"||mode==="signup")&&openBtn.hidden&&dialog.open)hide();}
 });
 logoutBtn.addEventListener("click",async()=>{
-if(!client||busy)return;logoutBtn.disabled=true;
+if(!client||busy)return;
+if(window.moneyRebootCloud?.beforeSignOut && !window.moneyRebootCloud.beforeSignOut())return;
+logoutBtn.disabled=true;
 try{const r=await client.auth.signOut();if(r.error)throw r.error;userChanged(null);}
 catch(e){show("login");showMessage("Could not log out: "+String(e?.message||"Try again."),true);}
 finally{logoutBtn.disabled=false;}
@@ -120,6 +126,7 @@ async function initialize(){
 try{
 if(!window.supabase?.createClient)throw Error("Auth library failed to load.");
 client=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"implicit",storageKey:"money-reboot-auth-v1"}});
+window.moneyRebootAuthClient=client;
 ready=true;submit.disabled=false;
 client.auth.onAuthStateChange((event,session)=>{userChanged(session?.user||null);if(event==="PASSWORD_RECOVERY")show("recovery");});
 const r=await client.auth.getSession();if(r.error)throw r.error;userChanged(r.data?.session?.user||null);
