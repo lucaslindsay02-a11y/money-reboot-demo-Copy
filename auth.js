@@ -4,10 +4,21 @@
 const URL = "https://abgkkvkcslezrmbqxbht.supabase.co";
 const KEY = "sb_publishable_S2CfoBSG7_9rk4n4CmGbNw_Y98b38FK";
 const $ = selector => document.querySelector(selector);
+// Account controls live in the content area's top-right utility bar, not the left navigation.
+const utilityBar=document.createElement("div");
+utilityBar.id="mr-top-account-bar";
+utilityBar.setAttribute("role","group");
+utilityBar.setAttribute("aria-label","Account and private workspace controls");
+const utilityActions=document.createElement("div");
+utilityActions.id="mr-top-account-actions";
+utilityBar.append(utilityActions);
+const main=$("main");
+if (!main) return;
+main.prepend(utilityBar);
 const container=document.createElement("div");
 container.id="mr-account-menu";
 container.innerHTML='<button id="mr-account-open" type="button">Log In / Sign Up</button><span id="mr-account-email" hidden></span><button id="mr-account-logout" type="button" hidden>Log Out</button>';
-$("#nav").after(container);
+utilityActions.append(container);
 const dialog=document.createElement("dialog");
 dialog.id="mr-account-dialog";
 dialog.setAttribute("aria-labelledby","mr-account-title");
@@ -57,7 +68,7 @@ const changed=id!==lastAuthUserId;
 lastAuthUserId=id;
 if(changed)window.dispatchEvent(new CustomEvent("moneyreboot:auth",{detail:{userId:id}}));
 const authenticated=!!user?.id;openBtn.hidden=authenticated;logoutBtn.hidden=!authenticated;
-emailDisplay.hidden=!authenticated;emailDisplay.textContent=authenticated?String(user.email||""):"";
+emailDisplay.hidden=!authenticated;emailDisplay.textContent=authenticated?String(user.email||""):"";emailDisplay.title=authenticated?String(user.email||""):"";
 if(authenticated&&dialog.open&&mode!=="recovery")hide();
 }
 $("#mr-account-close").addEventListener("click",hide);
