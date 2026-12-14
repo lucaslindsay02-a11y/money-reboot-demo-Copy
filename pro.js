@@ -21,7 +21,7 @@
       <div class="pro-intro-copy">
         <div class="pro-overline">✦ PREMIUM PLANNING WORKSPACE <span class="pro-preview">LIVE DEMO PREVIEW</span></div>
         <h2>Make your next money move with confidence.</h2>
-        <p>Four powerful planning tools, working together with your sample financial data. Explore Plus before billing is available.</p>
+        <p>Explore planning tools and the new guided Reboot AI preview using fictional financial entries. Billing is not active.</p>
       </div>
       <div class="pro-price"><div>REBOOT PLUS</div><strong>$13.99<span>/month</span></strong><small>Planned price · $4 above Standard</small><em>No payment or signup active</em></div>
     </div>
@@ -110,13 +110,13 @@
       </section>
       <section class="pro-panel pro-protect" aria-labelledby="pro-first-title">
         <div class="pro-panel-head"><div><div class="pro-eyebrow">COMING TO MONEY REBOOT PLUS</div><h3 id="pro-first-title">What's next</h3><p>These future services require secure infrastructure before launch.</p></div></div>
-        <div class="pro-coming"><span>✦</span><div><strong>Reboot AI assistant</strong><small>Explainable answers about your financial habits</small></div><b>Planned</b></div>
+        <div class="pro-coming"><span>✦</span><div><strong>Generative Reboot AI chat</strong><small>Open-ended AI conversations after secure backend review</small></div><b>Planned</b></div>
         <div class="pro-coming"><span>◷</span><div><strong>Smart bill reminders</strong><small>Real due dates and personalized alerts</small></div><b>Planned</b></div>
         <div class="pro-coming"><span>⚙</span><div><strong>Secure account syncing</strong><small>Encrypted customer records and bank connections</small></div><b>Planned</b></div>
         <div class="pro-coming"><span>◈</span><div><strong>Plus subscription billing</strong><small>$13.99/month once tested and approved</small></div><b>Not active</b></div>
       </section>
     </div>
-    <p class="pro-legal">Money Reboot Plus is a free feature preview using fictional planning data. Future Planner is an early beta for hypothetical financial planning and requires manual cloud saves. Plus billing, bank connections, and AI services are not active.</p>`;
+    <p class="pro-legal">Money Reboot Plus is a free feature preview using fictional planning data. Reboot AI currently offers on-device guided calculations, not a live AI model. Future Planner is an early beta for hypothetical planning and requires manual cloud saves. Plus billing, bank connections, and generative AI services are not active.</p>`;
   $("#metrics").before(panel);
 
   const safeString = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
