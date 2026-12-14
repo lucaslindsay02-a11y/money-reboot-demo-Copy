@@ -1,0 +1,48 @@
+# Money Reboot — Account Beta Setup
+
+## Status
+
+Supabase Auth identity screens are integrated with the static Render demo.
+This is an **account beta**, NOT production-ready financial-data storage.
+No financial entries are uploaded, synced, or read from Supabase.
+The app still stores fictional demo entries in the local browser.
+
+**Website:** https://money-reboot-demo.onrender.com  
+**Supabase project:** `abgkkvkcslezrmbqxbht`  
+**Auth library:** `@supabase/supabase-js@2.117.1` pinned browser UMD build  
+**Client key:** the Supabase publishable key only. NEVER embed a secret/service-role key.
+
+## One required Supabase dashboard configuration
+
+1. Open https://supabase.com/dashboard/project/abgkkvkcslezrmbqxbht/auth/url-configuration
+2. Set **Site URL** to exactly `https://money-reboot-demo.onrender.com`.
+3. Add **Redirect URL** `https://money-reboot-demo.onrender.com/` (trailing slash).
+4. Save these settings.
+5. Open https://supabase.com/dashboard/project/abgkkvkcslezrmbqxbht/auth/providers and check the Email provider and **Confirm Email** setting. Email confirmation is recommended.
+6. Review Supabase's email send limits and SMTP before inviting more users. Default Supabase email delivery is not necessarily suitable for production.
+7. Test signup with an email address you control. Open the confirmation email and verify it returns to the website and establishes a session.
+8. Test Log Out, Log In, Forgot Password, the recovery-link callback, and setting a new password.
+9. Test refresh/session restoration and mobile Safari/Chrome. Test invalid passwords and unreachable-service messages.
+
+**Why the redirect matters:** Supabase may otherwise use the default Site URL (often localhost for new projects), which breaks email-confirmation and recovery links. The connector used here does not expose project-level URL configuration or email-provider management; these steps need to be completed in the dashboard.
+
+## Security boundaries / remaining launch gates
+
+- Auth accounts are identities only. Do not enter real financial details.
+- Browser-local demo data is NOT account-specific; no private cloud sync is enabled.
+- Never treat "logged in" as evidence of saved financial information.
+- Account deletion, export, consent to cloud migration and robust cross-account authorization tests are still not implemented in the website.
+- New financial-data cloud sync remains disconnected until security and privacy testing.
+- Before real users are invited: add Terms of Service, Privacy Policy, acceptable email delivery and recovery testing, rate limits/CAPTCHA as appropriate, accessibility QA, and incident/backup plan.
+- Avoid embedding production credentials in public GitHub source. The included publishable key is intentionally public and is restricted by Supabase Auth/RLS.
+
+## QA performed
+
+- `auth.js` parses as JavaScript.
+- A mocked Auth client exercised the sign-up request and verified the redirect URL.
+- The code includes sign-in, password recovery and log-out handling with user-visible errors and status messages.
+- The deployed Render service reported **live** for the account interface commit `19070213dcea7e5d7b78d58cd524fd714ea41afb`.
+- **Real email delivery and Supabase Auth sign-up/login end-to-end tests have not been completed.**
+- `tests/browser_smoke.py` includes a new UI-only account dialog test; browser execution on this latest build is still pending.
+
+Reference: https://supabase.com/docs/guides/auth/redirect-urls
