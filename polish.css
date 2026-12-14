@@ -1,0 +1,140 @@
+/* Money Reboot surface polish — subtly textured emerald scrollbars & navigation */
+:root{
+  color-scheme:dark;
+  accent-color:#2ee99c;
+  scrollbar-color:#286b4a #0b1912;
+  scrollbar-width:thin;
+}
+*{
+  scrollbar-color:#286b4a #0b1912;
+  scrollbar-width:thin;
+}
+::selection{background:#35bc804d;color:#effff5}
+:where(a,button,input,select,textarea,summary):focus-visible{
+  outline:2px solid #71ffc0;
+  outline-offset:3px;
+}
+header .brand-home{
+  display:block;
+  width:100%;
+  margin:0 0 12px;
+  padding:0 10px;
+  text-align:left;
+  border:0;
+  border-radius:11px;
+  background:transparent;
+  color:#ecfff5;
+  font:inherit;
+  font-size:26px;
+  font-weight:780;
+  line-height:1.25;
+  letter-spacing:-1.2px;
+  cursor:pointer;
+  white-space:normal;
+  transition:background-color .18s,box-shadow .18s;
+}
+header .brand-home:hover{
+  background:#17362670;
+  box-shadow:inset 0 0 0 1px #336a4938;
+  filter:none;
+}
+header .brand-home .green{color:#39eaa1}
+header nav{
+  overscroll-behavior:contain;
+  scroll-padding-top:12px;
+  scroll-padding-bottom:12px;
+  scrollbar-width:thin;
+  scrollbar-color:#2c855a #0b1c14;
+}
+header nav button{
+  min-height:38px;
+  scroll-margin:7px;
+}
+header nav button.active{
+  box-shadow:inset 3px 0 0 #4ee9a4;
+}
+header nav button:focus-visible{
+  outline:2px solid #56eaa4;
+  outline-offset:-2px;
+  background:#204d35;
+}
+#nav button.mr5-review-tab,
+#nav button.ess-nav,
+#nav button.pro-nav-button{
+  transition:background-color .16s,border-color .16s,box-shadow .16s;
+}
+:where(input,select,textarea){
+  accent-color:#2be99d;
+}
+:where(input[type=range],input[type=checkbox],input[type=radio]){
+  accent-color:#30e99f;
+}
+/* Chrome, Edge, Safari: tactile etching in an emerald thumb on a matte track. */
+@supports selector(::-webkit-scrollbar){
+  :root,*{
+    scrollbar-width:auto;
+    scrollbar-color:auto;
+  }
+  ::-webkit-scrollbar{
+    width:10px;
+    height:9px;
+    background:#091610;
+  }
+  ::-webkit-scrollbar-track{
+    background:linear-gradient(90deg,#0a1812 0%,#0d2118 50%,#0a1812 100%);
+    border-radius:12px;
+    box-shadow:inset 0 0 0 1px #1e392c;
+  }
+  ::-webkit-scrollbar-thumb{
+    background-color:#25774e;
+    background-image:
+      repeating-linear-gradient(135deg,transparent 0px,transparent 6px,#9effc522 6px,#9effc522 8px),
+      linear-gradient(90deg,#1c6443,#338e5e 50%,#1a593d);
+    border:2px solid #0b1912;
+    border-radius:999px;
+    background-clip:padding-box;
+    box-shadow:inset 0 0 0 1px #68ce9350;
+  }
+  ::-webkit-scrollbar-thumb:hover{
+    background-image:
+      repeating-linear-gradient(135deg,transparent 0px,transparent 6px,#d5ffe833 6px,#d5ffe833 8px),
+      linear-gradient(90deg,#2b9865,#41b67c 50%,#28875d);
+    border-color:#0b1912;
+  }
+  ::-webkit-scrollbar-thumb:active{
+    background-image:linear-gradient(90deg,#2baf75,#54d99c,#299c69);
+  }
+  ::-webkit-scrollbar-corner{background:#0b1912}
+  ::-webkit-scrollbar-button{display:none;width:0;height:0}
+  header nav::-webkit-scrollbar{width:7px;height:5px}
+  header nav::-webkit-scrollbar-track{background:#0b1c14}
+  header nav::-webkit-scrollbar-thumb{
+    background-image:
+      repeating-linear-gradient(135deg,transparent 0px,transparent 4px,#9effc522 4px,#9effc522 5px),
+      linear-gradient(90deg,#23583e,#3c9a68);
+    border:1px solid #0b1c14;
+  }
+  #mr5-expense-dialog::-webkit-scrollbar{width:7px}
+}
+@media(max-width:800px){
+  header .brand-home{
+    display:block;
+    width:auto;
+    font-size:20px;
+    margin:0 0 6px;
+    padding:1px 3px;
+  }
+  header nav{
+    scroll-padding-inline:12px;
+    overscroll-behavior-x:contain;
+  }
+  header nav button{min-height:38px}
+  @supports selector(::-webkit-scrollbar){
+    header nav::-webkit-scrollbar{height:4px}
+    header nav::-webkit-scrollbar-thumb{border:0;border-radius:20px}
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  header .brand-home,#nav button.mr5-review-tab,
+  #nav button.ess-nav,#nav button.pro-nav-button{transition:none}
+}
