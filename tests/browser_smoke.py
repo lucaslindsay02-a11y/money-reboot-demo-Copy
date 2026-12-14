@@ -290,6 +290,17 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("#transactions")).to_be_visible()
         self.assert_no_errors()
 
+    def test_15_plus_status_fails_closed_for_signed_out_visitors(self):
+        # Plus status is informational; signed-out users never unlock a tool.
+        self.page.locator("#mr-pro-sidebar-card .pro-nav-button").click()
+        status = self.page.locator("#mr-plus-membership")
+        expect(status).to_be_visible()
+        expect(status).not_to_have_text("")
+        self.assertNotIn("verified Plus membership record", status.inner_text())
+        self.assertEqual(0, self.page.locator("#pro-command-center button, #pro-command-center input").count())
+        self.assertEqual(0, self.page.locator("#mr-reboot-ai").count())
+        self.assert_no_errors()
+
     def test_09_account_controls_top_right_not_sidebar(self):
         # No authentication required: check the structural layout for signed-out users.
         bar = self.page.locator("main > #mr-top-account-bar")
