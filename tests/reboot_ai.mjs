@@ -71,3 +71,15 @@ test("non-finite or negative amounts don't inflate totals",() => {
   const bad={...sample,tx:[{date:"2026-12-10",type:"Expense",category:"Food",amount:"Infinity"},{date:"2026-12-11",type:"Expense",category:"Food",amount:-500}]};
   assert.equal(summarizeRebootData(bad,"2026-12").spending,0);
 });
+
+
+test("plural savings goals and natural future-income phrasing",() => {
+  assert.match(ask("How are my savings goals?"),/\$5,800\.00/);
+  assert.match(ask("What if I started making $2,000 more per month?"),/\+\$24,000\.00/);
+});
+
+test("hypothetical cash flow never claims to be a live bank balance",() => {
+  const response=ask("How much can I save?");
+  assert.match(response,/\$3,330\.00/);
+  assert.match(response,/not a live account balance/);
+});
