@@ -157,6 +157,21 @@ function rotate(token,hue,sat,light){
  }
  return toHex(outH,outS,outputL,source.alpha);
 }
+// Some browser engines do not propagate CSSOM stylesheet edits to all
+// already-computed themed surfaces. These explicit custom properties keep
+// primary visible surfaces synchronized while preserving dark contrast.
+const surfaceColors=Object.freeze({
+ "--mr-theme-sidebar-top":"#0d1916",
+ "--mr-theme-sidebar-bottom":"#08110e",
+ "--mr-theme-sidebar-mobile":"#0b1913",
+ "--mr-theme-panel-top":"#101b1c",
+ "--mr-theme-panel-bottom":"#0d1517",
+ "--mr-theme-logo":"#40ed9e",
+ "--mr-theme-action":"#21df94",
+ "--mr-theme-pro":"#24583b",
+ "--mr-theme-login":"#155436",
+ "--mr-theme-kicker":"#a1c3b0"
+});
 function recolor(color){
  if(color===DEFAULT){
   for(const rule of rules)rule.style.setProperty(rule.prop,rule.original,rule.priority);
@@ -164,6 +179,7 @@ function recolor(color){
   // Restore stylesheet defaults when the user resets the theme.
   root.style.removeProperty("--mr-theme-haze");
   root.style.removeProperty("--bg");
+  for (const name of Object.keys(surfaceColors)) root.style.removeProperty(name);
   root.style.removeProperty("--mr-theme-picked");root.classList.remove("mr-theme-custom");
   return;
  }
@@ -176,6 +192,9 @@ function recolor(color){
  // unavailable or deferred by a browser. Only dark surface shades rotate.
  root.style.setProperty("--mr-theme-haze",rotate("#103527",h,s,l));
  root.style.setProperty("--bg",rotate("#07100e",h,s,l));
+ for (const [name,original] of Object.entries(surfaceColors)) {
+   root.style.setProperty(name,rotate(original,h,s,l));
+ }
  root.classList.add("mr-theme-custom");
  root.style.setProperty("--mr-theme-picked",color);
 }
