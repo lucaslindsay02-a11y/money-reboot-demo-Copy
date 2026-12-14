@@ -35,7 +35,7 @@
   const main=document.createElement("div");
   main.className="mr-nav-main";
   main.setAttribute("aria-label","Main pages");
-  const mainOrder=["all","review","pro"];
+  const mainOrder=["all","review"];
   for(const key of mainOrder){
     const btn=byKey.get(key);
     if(btn)main.appendChild(btn);
@@ -77,7 +77,7 @@
     sections.push(details);
   }
   // Keep any future or unrecognized feature discoverable, rather than hiding it.
-  const accounted=new Set(mainOrder.concat(...definitions.map(d=>d.keys)));
+  const accounted=new Set(["pro",...mainOrder,...definitions.flatMap(d=>d.keys)]);
   const others=allButtons.filter(btn=>!accounted.has(identify(btn)));
   if(others.length){
     const more=document.createElement("details");
@@ -96,6 +96,21 @@
   start.className="mr-nav-eyebrow";
   start.textContent="WORKSPACE";
   nav.replaceChildren(start,main,...sections);
+
+  // Pro is a quiet, dedicated footer card instead of a competing top-level tab.
+  // Move the original button rather than duplicating it: its existing click
+  // handlers (and the planning pages' close handlers) stay intact.
+  const proButton=byKey.get("pro");
+  const proCard=document.createElement("aside");
+  proCard.id="mr-pro-sidebar-card";
+  proCard.setAttribute("aria-label","Money Reboot Pro");
+  proCard.innerHTML='<div class="mr-pro-card-eyebrow">✦ PREMIUM PLANNING</div>'+
+    '<strong class="mr-pro-card-title">Money Reboot Pro</strong>'+
+    '<p class="mr-pro-card-desc">More tools, only when you want them.</p>';
+  proButton.innerHTML='<span aria-hidden="true">✦</span> Explore Pro <span class="mr-pro-nav-arrow" aria-hidden="true">↗</span>';
+  proButton.setAttribute("aria-label","Explore Money Reboot Pro preview");
+  proCard.append(proButton);
+  header.append(proCard);
 
   const menu=document.createElement("button");
   menu.type="button";
@@ -133,6 +148,10 @@
     if(open)syncSelection();
   }
   menu.addEventListener("click",toggleMenu);
+  proButton.addEventListener("click",()=>{
+    syncSelection();
+    if(isMobile())closeMenu();
+  });
   for(const details of sections){
     details.addEventListener("toggle",()=>{
       if(details.open && isMobile()){
