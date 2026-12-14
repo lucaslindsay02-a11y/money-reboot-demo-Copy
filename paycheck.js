@@ -277,13 +277,15 @@
     $(".split").style.removeProperty("display");
     return oldView(id,btn);
   };
-  nav.addEventListener("click",event=>{
+  const closePaycheckForNavigation=event=>{
     const target=event.target.closest("button");
     if(!target||target===navButton)return;
     onPage=false;
     page.hidden=true;
     const split=$(".split");if(split)split.style.removeProperty("display");
-  },true);
+  };
+  nav.addEventListener("click",closePaycheckForNavigation,true);
+  nav.querySelector(".pro-nav-button")?.addEventListener("click",closePaycheckForNavigation,true);
   const oldRender=window.render;
   window.render=function(...args){const out=oldRender(...args);if(onPage){render();renderHistory();}return out};
   $("#mrp-open-bills").addEventListener("click",()=>{
