@@ -1,7 +1,7 @@
 /* Money Reboot personal accent picker: the wheel stays rainbow while the app theme changes. */
 #mr-theme-open{
-  display:inline-flex;align-items:center;justify-content:center;gap:8px;
-  box-sizing:border-box;flex:0 0 auto;min-height:38px;padding:8px 12px;
+  display:inline-flex;align-items:center;justify-content:center;gap:0;
+  box-sizing:border-box;flex:0 0 40px;order:99;width:40px;height:38px;min-height:38px;padding:7px;
   border:1px solid #466356;border-radius:10px;background:#18281f;color:#dceee3;
   font-family:inherit;font-weight:750;font-size:12px;line-height:1.4;cursor:pointer;white-space:nowrap;
 }
@@ -11,7 +11,7 @@
   outline:2px solid #f0f8ff;outline-offset:3px;
 }
 .mr-theme-trigger-dot{
-  box-sizing:border-box;width:17px;height:17px;display:inline-block;flex:none;
+  box-sizing:border-box;width:20px;height:20px;display:inline-block;flex:none;
   background:conic-gradient(#f9586a,#f9d95c,#61e995,#40cfe7,#6e8eff,#e77be5,#f9586a);
   border:2px solid #ecfef5;border-radius:50%;
   box-shadow:0 0 0 2px #18281f;
@@ -111,8 +111,7 @@
 }
 #mr-theme-reset:hover{background:#294735}
 @media(max-width:510px){
-  #mr-theme-open{min-height:36px;padding:7px 9px;gap:0}
-  #mr-theme-open .mr-theme-trigger-label{display:none}
+  #mr-theme-open{flex-basis:38px;width:38px;height:36px;min-height:36px;padding:7px}
   #mr-theme-open .mr-theme-trigger-dot{width:19px;height:19px}
   .mr-theme-presets{gap:5px}
   .mr-theme-presets button{width:29px;height:29px}
