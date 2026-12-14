@@ -1,0 +1,9 @@
+# Money Reboot sandbox-only Stripe integration.
+# Billing verifies Supabase user JWT with the Auth service in application code.
+# Webhook verifies Stripe's raw-body HMAC signature in application code.
+# The public function gateway does not authenticate either automatically.
+[functions.money-reboot-billing]
+verify_jwt = false
+
+[functions.money-reboot-stripe-webhook]
+verify_jwt = false
