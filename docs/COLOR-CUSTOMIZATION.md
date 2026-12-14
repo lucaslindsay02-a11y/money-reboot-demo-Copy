@@ -12,7 +12,7 @@ The control opens a native modal with:
 - A one-click **Reset to green** action.
 - A live preview. The picker ring stays rainbow regardless of the selected theme.
 
-The chosen palette recolors the app's original emerald hues in CSS (background tints, buttons, text, borders, active states and highlights), with a luminance adjustment to help blue and purple highlights stay readable. Positive chart accents in the overview, Paycheck Planner and Plus forecast also use the selected hue.
+The chosen palette recolors **green accents** throughout the app: buttons, active navigation, logo lettering, highlights, borders, focus outlines, progress indicators, and chart accents. **The overall dark page, sidebar, card, and panel backgrounds do not change.** Dark or nearly white text stays neutral to preserve readability. Green-filled interactive controls change their color, but dark layout surfaces remain the same. A luminance adjustment helps blue and purple accents remain legible. Positive chart accents in the overview, Paycheck Planner, and Plus forecast also use the selected hue.
 
 ## Persistence and privacy
 
@@ -25,8 +25,8 @@ The new script `accent-picker.js` only changes presentation, and `accent-picker.
 ## Verification
 
 - Source syntax and integration checks after commit.
-- 15 simulated UI and stylesheet checks passed, including preset selection, color rotation, unchanged non-green/error colors, intact rainbow wheel, custom color input, keyboard access, modal close and chart refresh, reset, and browser-local persistence.
-- `tests/browser_smoke.py` contains `test_13_rainbow_color_picker_persists_and_resets` to exercise actual browser behavior. Browser suite execution is a separate manual QA workflow; simulated checks do not substitute for a browser run.
+- 15 initial simulated UI tests passed for presets, persistence, reset, and controls. A separate 22-point simulated stylesheet test verified **unchanged body/sidebar/card backgrounds** with recolored buttons, navigation, logo, borders, and charts.
+- `tests/browser_smoke.py` contains `test_13_rainbow_color_picker_persists_and_resets`, now checking that backgrounds stay constant while logo and primary button colors change. Browser suite execution is a separate manual QA workflow; simulated checks do not substitute for a browser run.
 - No financial account, subscription, billing, or Supabase schema changes are required.
 
 ## Future polish
