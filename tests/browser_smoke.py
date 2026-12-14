@@ -165,8 +165,13 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
                 body: css('body').backgroundImage,
                 sidebar: css('header').backgroundImage,
                 panel: css('section').backgroundImage,
+                darkBase: css('body').backgroundColor,
                 logo: css('header #brand-home .brand-word-reboot').color,
-                action: css('main button.primary').backgroundColor
+                action: css('main button.primary').backgroundColor,
+                pro: css('#mr-pro-sidebar-card .pro-nav-button').backgroundColor,
+                login: css('#mr-account-open').backgroundColor,
+                picker: css('#mr-theme-dialog .mr-theme-kicker').color,
+                rainbow: css('#mr-theme-wheel').backgroundImage
             };
         }""")
         colors.click()
@@ -187,15 +192,25 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
                 body: css('body').backgroundImage,
                 sidebar: css('header').backgroundImage,
                 panel: css('section').backgroundImage,
+                darkBase: css('body').backgroundColor,
                 logo: css('header #brand-home .brand-word-reboot').color,
-                action: css('main button.primary').backgroundColor
+                action: css('main button.primary').backgroundColor,
+                pro: css('#mr-pro-sidebar-card .pro-nav-button').backgroundColor,
+                login: css('#mr-account-open').backgroundColor,
+                picker: css('#mr-theme-dialog .mr-theme-kicker').color,
+                rainbow: css('#mr-theme-wheel').backgroundImage
             };
         }""")
-        self.assertEqual(original["body"], updated["body"])
-        self.assertEqual(original["sidebar"], updated["sidebar"])
-        self.assertEqual(original["panel"], updated["panel"])
-        self.assertNotEqual(original["logo"], updated["logo"])
-        self.assertNotEqual(original["action"], updated["action"])
+        # ALL original emerald shades should recolor, including tinted
+        # surfaces. Their brightness stays dark, and the wheel stays rainbow.
+        for key in ("body", "sidebar", "panel", "logo", "action", "pro", "login", "picker"):
+            self.assertNotEqual(original[key], updated[key], key)
+        self.assertEqual(original["rainbow"], updated["rainbow"])
+        self.assertNotEqual(original["darkBase"], updated["darkBase"])
+        import re
+        rgb = [int(v) for v in re.findall(r"\\d+", updated["darkBase"])[:3]]
+        self.assertTrue(rgb and max(rgb) < 80,
+                        "Accent customization must not brighten the dark canvas")
         dialog.locator("#mr-theme-close").click()
         self.page.reload(wait_until="domcontentloaded")
         expect(self.page.locator("main #mr-theme-open")).to_be_visible()
