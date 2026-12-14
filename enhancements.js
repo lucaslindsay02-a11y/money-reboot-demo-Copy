@@ -265,13 +265,13 @@
     const date=(value)=>{if(typeof value!=='string'||!/^(\d{4})-(\d{2})-(\d{2})$/.test(value))throw Error('Invalid date');const [year,month,day]=value.split('-').map(Number);const daysInMonth=new Date(year,month,0).getDate();if(year<1900||year>2200||month<1||month>12||day<1||day>daysInMonth)throw Error('Invalid calendar date');return value;};
     const tx=arr('tx').map(t=>({date:date(t.date),name:str(t.name),type:['Income','Expense'].includes(t.type)?t.type:(()=>{throw Error('Invalid transaction type')})(),category:categories.includes(t.category)?t.category:'Other',amount:amt(t.amount)}));
     const goal=arr('goal').map(g=>({name:str(g.name),target:amt(g.target),saved:amt(g.saved)}));
-    const debt=arr('debt').map(d=>({name:str(d.name),balance:amt(d.balance),apr:amt(d.apr)}));
+    const debt=arr('debt').map(d=>{const apr=amt(d.apr);if(apr>100)throw Error('Debt APR cannot exceed 100%');return {name:str(d.name),balance:amt(d.balance),apr};});
     const sub=arr('sub').map(s=>({name:str(s.name),amount:amt(s.amount)}));
     const assets=(Array.isArray(raw.assets)?arr('assets'):[]).map(a=>({name:str(a.name),amount:amt(a.amount)}));
     if(!raw.budget||typeof raw.budget!=='object'||Array.isArray(raw.budget))throw Error('Invalid budgets');
     const budget={};
     for(const [m,cats] of Object.entries(raw.budget)){
-      if(!/^\d{4}-\d{2}$/.test(m)||!cats||typeof cats!=='object'||Array.isArray(cats))throw Error('Invalid budget month');
+      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||!cats||typeof cats!=='object'||Array.isArray(cats))throw Error('Invalid budget month');
       budget[m]={};for(const [cat,value] of Object.entries(cats)){if(!categories.includes(cat))continue;budget[m][cat]=amt(value);}
     }
     // Preserve and validate bill-calendar entries when restoring demo backups.
@@ -307,7 +307,24 @@
         }
       }
     }
-    return {tx,goal,debt,sub,assets,budget,bills,billPaid,review};
+
+    // Preserve validated paycheck plans in backups. These are manual plans,
+    // not transactions or executable transfers.
+    const paycheckPlans=raw.paycheckPlans===undefined?[]:(()=>{
+      if(!Array.isArray(raw.paycheckPlans)||raw.paycheckPlans.length>100)throw Error('Invalid paycheck plans');
+      return raw.paycheckPlans.map(plan=>{
+        if(!plan||typeof plan!=='object')throw Error('Invalid paycheck plan');
+        const from=date(plan.from),to=date(plan.to);
+        const days=(Date.UTC(+to.slice(0,4),+to.slice(5,7)-1,+to.slice(8))-
+          Date.UTC(+from.slice(0,4),+from.slice(5,7)-1,+from.slice(8)))/86400000;
+        if(!(days>0&&days<=62))throw Error('Invalid paycheck date range');
+        const pay=amt(plan.pay),spend=amt(plan.spend),savings=amt(plan.savings),debtAmount=amt(plan.debt);
+        if(pay<=0||pay>100000000||[spend,savings,debtAmount].some(v=>v>100000000))throw Error('Invalid paycheck amounts');
+        return {id:from+'@'+to,from,to,pay,spend,savings,debt:debtAmount};
+      });
+    })();
+    return {tx,goal,debt,sub,assets,budget,bills,billPaid,review,paycheckPlans};
+
 
   }
 
