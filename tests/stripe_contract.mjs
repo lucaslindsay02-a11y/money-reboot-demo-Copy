@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createHmac} from "node:crypto";
+import {
+  PLUS_MONTHLY_CENTS,
+  matchesPlusPrice,
+  buildPlusCheckoutParams,
+  verifyStripeWebhook,
+  eligiblePlusSubscription
+} from "../billing/stripe_contract.mjs";
+
+const userId="11111111-1111-4111-8111-111111111111";
+const priceId="price_moneyreboot1499";
+const verifiedPrice={
+  id:priceId,active:true,currency:"usd",unit_amount:1499,
+  recurring:{interval:"month",interval_count:1}
+};
+const nowSec=1765683000;
+const validSubscription={
+  status:"active",
+  current_period_end:nowSec+86400*30,
+  items:{data:[{price:verifiedPrice,current_period_end:nowSec+86400*30}]}
+};
+const body=JSON.stringify({
+  id:"evt_money_reboot_test_only",
+  object:"event",type:"customer.subscription.updated",
+  data:{object:{id:"sub_testing_only",status:"active"}}
+});
+const webhookSecret="whsec_fake_webhook_secret_for_unit_testing";
+function sign(raw,{timestamp=nowSec,secret=webhookSecret}={}){
+  const payload=String(timestamp)+"."+raw;
+  const signature=createHmac("sha256",secret).update(payload).digest("hex");
+  return "t="+timestamp+",v1="+signature;
+}
+
+test("Plus planned price is exactly 1499 cents, active USD monthly",()=>{
+  assert.equal(PLUS_MONTHLY_CENTS,1499);
+  assert.equal(matchesPlusPrice(verifiedPrice,priceId),true);
+  for(const bad of [
+    {...verifiedPrice,unit_amount:1399},
+    {...verifiedPrice,active:false},
+    {...verifiedPrice,currency:"eur"},
+    {...verifiedPrice,recurring:{interval:"year",interval_count:1}},
+    {...verifiedPrice,recurring:{interval:"month",interval_count:3}},
+    {...verifiedPrice,id:"price_some_other_price"}
+  ])assert.equal(matchesPlusPrice(bad,priceId),false);
+});
+
+test("checkout descriptor always ties subscription to supplied verified user",()=>{
+  const result=buildPlusCheckoutParams({
+    userId,configuredPriceId:priceId,verifiedPrice,
+    successUrl:"https://money-reboot-demo.onrender.com/?checkout=success",
+    cancelUrl:"https://money-reboot-demo.onrender.com/?checkout=cancel"
+  });
+  assert.equal(result.mode,"subscription");
+  assert.equal(result.client_reference_id,userId);
+  assert.equal(result.subscription_data.metadata.money_reboot_user_id,userId);
+  assert.deepEqual(result.line_items,[{price:priceId,quantity:1}]);
+});
+
+test("invalid identity and an unverified price fail closed",()=>{
+  assert.throws(()=>buildPlusCheckoutParams({
+    userId:"customer_override",configuredPriceId:priceId,verifiedPrice,
+    successUrl:"https://money-reboot-demo.onrender.com/",
+    cancelUrl:"https://money-reboot-demo.onrender.com/"
+  }),/Verified Supabase user ID/);
+  assert.throws(()=>buildPlusCheckoutParams({
+    userId,configuredPriceId:priceId,verifiedPrice:{...verifiedPrice,unit_amount:1},
+    successUrl:"https://money-reboot-demo.onrender.com/",
+    cancelUrl:"https://money-reboot-demo.onrender.com/"
+  }),/Stripe Price/);
+});
+
+test("insecure checkout redirects are rejected",()=>{
+  assert.throws(()=>buildPlusCheckoutParams({
+    userId,configuredPriceId:priceId,verifiedPrice,
+    successUrl:"http://unsafe.example.com",cancelUrl:"https://money-reboot-demo.onrender.com"
+  }),/Trusted HTTPS/);
+});
+
+test("valid signed raw webhook is verified before parsed",()=>{
+  const event=verifyStripeWebhook(Buffer.from(body),sign(body),webhookSecret,{nowMs:nowSec*1000});
+  assert.equal(event.id,"evt_money_reboot_test_only");
+  assert.equal(event.type,"customer.subscription.updated");
+});
+
+test("forged, modified, stale and unsigned webhooks are rejected",()=>{
+  const header=sign(body);
+  assert.throws(()=>verifyStripeWebhook(body.replace("active","canceled"),header,webhookSecret,{nowMs:nowSec*1000}),/signature mismatch/);
+  assert.throws(()=>verifyStripeWebhook(body,sign(body,{secret:"whsec_wrong"}),webhookSecret,{nowMs:nowSec*1000}),/signature mismatch/);
+  assert.throws(()=>verifyStripeWebhook(body,sign(body,{timestamp:nowSec-600}),webhookSecret,{nowMs:nowSec*1000}),/timestamp outside/);
+  assert.throws(()=>verifyStripeWebhook(body,"t="+nowSec+",v1=malformed",webhookSecret,{nowMs:nowSec*1000}),/valid Stripe v1/);
+  assert.throws(()=>verifyStripeWebhook(body,"",webhookSecret,{nowMs:nowSec*1000}),/missing/);
+});
+
+test("subscription eligibility fails closed for canceled paused expired or wrong price",()=>{
+  assert.equal(eligiblePlusSubscription(validSubscription,priceId,nowSec),true);
+  assert.equal(eligiblePlusSubscription({...validSubscription,status:"canceled"},priceId,nowSec),false);
+  assert.equal(eligiblePlusSubscription({...validSubscription,pause_collection:{behavior:"void"}},priceId,nowSec),false);
+  assert.equal(eligiblePlusSubscription({...validSubscription,current_period_end:nowSec-1,items:{data:[{price:verifiedPrice,current_period_end:nowSec-1}]}},priceId,nowSec),false);
+  assert.equal(eligiblePlusSubscription({...validSubscription,items:{data:[{price:{...verifiedPrice,unit_amount:1399},current_period_end:nowSec+4000}]}},priceId,nowSec),false);
+  assert.equal(eligiblePlusSubscription({...validSubscription,items:{data:[]}},priceId,nowSec),false);
+});
