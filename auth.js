@@ -90,11 +90,19 @@ password.value="";confirmation.value="";
 if(result?.data?.session)userChanged(result.data.user);
 showMessage(result?.data?.session?"Account created. Financial tracking is still demo-only.":"Check your email for confirmation. Supabase must allow this website as a redirect URL.");
 }else if(mode==="forgot")showMessage("If that email has an account, a recovery link will be sent.");
-else{password.value="";confirmation.value="";setMode("login");showMessage("Password updated. You can now sign in.");}
+else{
+password.value="";confirmation.value="";
+const ended=await client.auth.signOut();
+if(ended?.error)throw Error("Password was changed, but your recovery session could not be signed out. Please use Log Out and try signing in again.");
+setBusy(false);
+setMode("login");
+userChanged(null);
+showMessage("Password updated successfully. Sign in with your new password.");
+}
 }catch(error){
 const detail=String(error?.message||"Request failed");
 showMessage(detail==="Failed to fetch"?"Cannot reach Supabase. Check your connection.":detail.slice(0,220),true);
-}finally{setBusy(false);if(mode==="login"&&openBtn.hidden&&dialog.open)hide();}
+}finally{setBusy(false);if((mode==="login"||mode==="signup")&&openBtn.hidden&&dialog.open)hide();}
 });
 logoutBtn.addEventListener("click",async()=>{
 if(!client||busy)return;logoutBtn.disabled=true;
