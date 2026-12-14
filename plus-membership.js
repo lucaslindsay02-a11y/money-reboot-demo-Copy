@@ -44,7 +44,13 @@
       // potentially stale or locally editable cached session object.
       const identity=await client.auth.getUser();
       if(attempt!==sequence)return;
-      if(identity.error)throw identity.error;
+      if(identity.error){
+        // Supabase returns AuthSessionMissingError for ordinary signed-out
+        // visitors. That is not a backend outage and never grants access.
+        const message=String(identity.error.name||"")+" "+String(identity.error.code||"")+" "+String(identity.error.message||"");
+        if(/AuthSessionMissingError|session_not_found|Auth session missing/i.test(message)){signedOut();return;}
+        throw identity.error;
+      }
       const user=identity.data?.user;
       if(!user?.id){signedOut();return;}
       const result=await client.from("money_reboot_plus_memberships")
