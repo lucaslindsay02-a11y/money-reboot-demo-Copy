@@ -1,0 +1,115 @@
+/* Money Reboot account beta: identity only; never uploads demo financial data. */
+(() => {
+"use strict";
+const URL = "https://abgkkvkcslezrmbqxbht.supabase.co";
+const KEY = "sb_publishable_S2CfoBSG7_9rk4n4CmGbNw_Y98b38FK";
+const $ = selector => document.querySelector(selector);
+const container=document.createElement("div");
+container.id="mr-account-menu";
+container.innerHTML='<button id="mr-account-open" type="button">Log In / Sign Up</button><span id="mr-account-email" hidden></span><button id="mr-account-logout" type="button" hidden>Log Out</button>';
+$("#nav").after(container);
+const dialog=document.createElement("dialog");
+dialog.id="mr-account-dialog";
+dialog.setAttribute("aria-labelledby","mr-account-title");
+dialog.innerHTML='<div class="mr-account-card">'
++'<button id="mr-account-close" type="button" aria-label="Close account window">×</button>'
++'<div class="mr-account-symbol" aria-hidden="true">◈</div><small class="mr-account-kicker">MONEY REBOOT · ACCOUNT BETA</small>'
++'<h2 id="mr-account-title">Welcome back.</h2><p id="mr-account-description">Sign in to your account.</p>'
++'<div id="mr-account-tabs"><button data-mode="login" type="button">Log In</button><button data-mode="signup" type="button">Create Account</button></div>'
++'<form id="mr-account-form" novalidate><label for="mr-account-input-email">Email address</label><input type="email" id="mr-account-input-email" autocomplete="email" maxlength="254" required placeholder="you@example.com">'
++'<label for="mr-account-input-password" id="mr-account-password-label">Password</label><div id="mr-account-password-wrap"><input type="password" id="mr-account-input-password" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="At least 8 characters"><button type="button" id="mr-account-toggle">Show</button></div>'
++'<label for="mr-account-confirm" id="mr-account-confirm-label" hidden>Confirm password</label><input type="password" id="mr-account-confirm" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Repeat password" hidden>'
++'<button type="submit" id="mr-account-submit" class="mr-account-primary">Log In</button>'
++'<button type="button" id="mr-account-forgot">Forgot password?</button><button type="button" id="mr-account-back" hidden>Back to Log In</button>'
++'<p role="status" aria-live="polite" id="mr-account-message"></p></form>'
++'<div class="mr-account-note"><strong>Account beta:</strong> Your identity can be saved, but finance entries are still fictional, browser-only demo data. Never enter real financial information yet.</div>'
++'</div>';
+document.body.append(dialog);
+const email=$("#mr-account-input-email"),password=$("#mr-account-input-password"),confirmation=$("#mr-account-confirm"),
+submit=$("#mr-account-submit"),message=$("#mr-account-message");
+const openBtn=$("#mr-account-open"),logoutBtn=$("#mr-account-logout"),emailDisplay=$("#mr-account-email");
+let client=null,mode="login",busy=false,ready=false;
+const meta={
+login:["Welcome back.","Sign in to your account.","Log In"],
+signup:["Create your account.","Use an email and a secure password.","Create Account"],
+forgot:["Reset your password.","Enter your email to request a recovery link.","Send Reset Link"],
+recovery:["Set a new password.","Enter your new password below.","Update Password"]
+};
+function showMessage(value,isError=false){message.textContent=value;message.classList.toggle("mr-account-error",isError);}
+function setMode(next){
+if(busy)return;mode=next;
+$("#mr-account-title").textContent=meta[mode][0];$("#mr-account-description").textContent=meta[mode][1];
+submit.textContent=meta[mode][2];$("#mr-account-tabs").hidden=mode==="forgot"||mode==="recovery";
+$("#mr-account-tabs").querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.mode===mode)));
+const needsPassword=mode!=="forgot",needsConfirm=mode==="signup"||mode==="recovery";
+$("#mr-account-password-wrap").hidden=!needsPassword;$("#mr-account-password-label").hidden=!needsPassword;
+password.required=needsPassword;password.autocomplete=mode==="login"?"current-password":"new-password";
+confirmation.hidden=!needsConfirm;$("#mr-account-confirm-label").hidden=!needsConfirm;confirmation.required=needsConfirm;
+email.hidden=mode==="recovery";$("#mr-account-input-email").previousElementSibling.hidden=mode==="recovery";
+email.required=mode!=="recovery";$("#mr-account-forgot").hidden=mode!=="login";$("#mr-account-back").hidden=mode==="login"||mode==="signup";
+showMessage("");
+}
+function show(next="login"){setMode(next);if(!dialog.open)dialog.showModal();(next==="recovery"?password:email).focus();}
+function hide(){if(busy)return;dialog.close();password.value="";confirmation.value="";}
+function userChanged(user){
+const authenticated=!!user?.id;openBtn.hidden=authenticated;logoutBtn.hidden=!authenticated;
+emailDisplay.hidden=!authenticated;emailDisplay.textContent=authenticated?String(user.email||""):"";
+if(authenticated&&dialog.open&&mode!=="recovery")hide();
+}
+$("#mr-account-close").addEventListener("click",hide);
+dialog.addEventListener("click",e=>{if(e.target===dialog)hide();});
+dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+openBtn.addEventListener("click",()=>show());
+$("#mr-account-tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-mode]");if(b)setMode(b.dataset.mode);});
+$("#mr-account-forgot").addEventListener("click",()=>setMode("forgot"));
+$("#mr-account-back").addEventListener("click",()=>setMode("login"));
+$("#mr-account-toggle").addEventListener("click",()=>{
+const visible=password.type==="text";password.type=visible?"password":"text";
+$("#mr-account-toggle").textContent=visible?"Show":"Hide";
+$("#mr-account-toggle").setAttribute("aria-pressed",String(!visible));
+});
+function setBusy(value){busy=value;submit.disabled=value||!ready;email.disabled=value;password.disabled=value;confirmation.disabled=value;submit.textContent=value?"Working…":meta[mode][2];}
+$("#mr-account-form").addEventListener("submit",async e=>{
+e.preventDefault();if(busy)return;
+if(!client){showMessage("Account service isn't ready. Reload the page.",true);return;}
+const address=email.value.trim(),secret=password.value;
+if(mode!=="recovery"&&!email.checkValidity()){showMessage("Enter a valid email address.",true);email.focus();return;}
+if(mode!=="forgot"&&(secret.length<8||secret.length>128)){showMessage("Use a password with at least 8 characters.",true);password.focus();return;}
+if((mode==="signup"||mode==="recovery")&&secret!==confirmation.value){showMessage("Passwords don't match.",true);confirmation.focus();return;}
+setBusy(true);
+try{
+let result;const redirect=window.location.origin+window.location.pathname;
+if(mode==="login")result=await client.auth.signInWithPassword({email:address,password:secret});
+else if(mode==="signup")result=await client.auth.signUp({email:address,password:secret,options:{emailRedirectTo:redirect}});
+else if(mode==="forgot")result=await client.auth.resetPasswordForEmail(address,{redirectTo:redirect});
+else result=await client.auth.updateUser({password:secret});
+if(result?.error)throw result.error;
+if(mode==="login"){userChanged(result?.data?.user);showMessage("Signed in.");}
+else if(mode==="signup"){
+password.value="";confirmation.value="";
+if(result?.data?.session)userChanged(result.data.user);
+showMessage(result?.data?.session?"Account created. Financial tracking is still demo-only.":"Check your email for confirmation. Supabase must allow this website as a redirect URL.");
+}else if(mode==="forgot")showMessage("If that email has an account, a recovery link will be sent.");
+else{password.value="";confirmation.value="";setMode("login");showMessage("Password updated. You can now sign in.");}
+}catch(error){
+const detail=String(error?.message||"Request failed");
+showMessage(detail==="Failed to fetch"?"Cannot reach Supabase. Check your connection.":detail.slice(0,220),true);
+}finally{setBusy(false);}
+});
+logoutBtn.addEventListener("click",async()=>{
+if(!client||busy)return;logoutBtn.disabled=true;
+try{const r=await client.auth.signOut();if(r.error)throw r.error;userChanged(null);}
+catch(e){show("login");showMessage("Could not log out: "+String(e?.message||"Try again."),true);}
+finally{logoutBtn.disabled=false;}
+});
+async function initialize(){
+try{
+if(!window.supabase?.createClient)throw Error("Auth library failed to load.");
+client=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"implicit",storageKey:"money-reboot-auth-v1"}});
+ready=true;submit.disabled=false;
+client.auth.onAuthStateChange((event,session)=>{userChanged(session?.user||null);if(event==="PASSWORD_RECOVERY")show("recovery");});
+const r=await client.auth.getSession();if(r.error)throw r.error;userChanged(r.data?.session?.user||null);
+}catch(error){ready=false;openBtn.textContent="Account unavailable";openBtn.disabled=true;console.warn("Money Reboot account service unavailable:",error?.message||"unknown");}
+}
+initialize();
+})();
