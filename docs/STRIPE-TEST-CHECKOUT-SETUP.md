@@ -70,6 +70,9 @@ The Supabase function gateway has verify_jwt=false for both functions by design.
 - Verified `money_reboot_has_active_plan` uses authenticated user identity, server clock, active verified subscription status, and explicitly requires `billing_mode='live'`. Sandbox-only membership cannot activate production features.
 - Supabase security check currently reports **Leaked Password Protection Disabled**. Enable this using the Supabase Auth password security settings before allowing general signups. See https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection.
 - No live Stripe checkout or live membership entitlement is enabled.
+- Verified the Stripe test-mode customer portal configuration `bpc_1UmQQn3sMfEtaFyhU1v0KvOl`: invoice history, card/address/contact updates, and cancel-at-period-end are enabled; plan switching is disabled.
+- Stripe created test-mode billing portal sessions for the owner's existing sandbox customer with the approved Money Reboot return URL. This verifies the Stripe portal endpoint and configuration but does **not** yet verify a logged-in browser's `Test billing portal` button and return navigation.
+- **Launch blocker:** The portal business profile currently has `privacy_policy_url=null` and `terms_of_service_url=null`. Publish legally reviewed policies that reflect actual Money Reboot data handling and subscription terms, then configure both URLs before enabling production customer subscriptions.
 
 ## Still requiring end-to-end testing
 
