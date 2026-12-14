@@ -26,6 +26,10 @@ function parseToken(token){
  const expanded=raw.length<=4?raw.split("").map(v=>v+v).join(""):raw;
  return {rgb:hexRgb("#"+expanded.slice(0,6)),alpha:expanded.length===8?expanded.slice(6):""};
 }
+function luminance(rgb){
+ return rgb.map(v=>{const n=v/255;return n<=0.04045?n/12.92:Math.pow((n+0.055)/1.055,2.4)})
+  .reduce((sum,v,i)=>sum+v*[0.2126,0.7152,0.0722][i],0);
+}
 const originHue=toHsl(hexRgb(DEFAULT))[0];
 const hexPattern=/#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})(?![0-9a-f])/gi;
 function isGreen(token){
@@ -57,7 +61,20 @@ function rotate(token,hue,sat,light){
  const outH=(h+hue-originHue+360)%360;
  const outS=clamp(s*(sat/0.79),0.10,1);
  const delta=(light-0.56)*(l>0.26&&l<0.86?0.34:0.12);
- return toHex(outH,outS,clamp(l+delta,0.022,0.98),source.alpha);
+ let outputL=clamp(l+delta,0.022,0.98);
+ // Blues and purples are much dimmer than greens at the same HSL lightness.
+ // Preserve luminance on readable accents so buttons/labels do not become dark.
+ const sourceLum=luminance(source.rgb);
+ if(sourceLum>0.07 && luminance(hexRgb(toHex(outH,outS,outputL)))<sourceLum*0.83){
+   let lo=outputL,hi=0.98;
+   for(let step=0;step<11;step++){
+     const mid=(lo+hi)/2;
+     if(luminance(hexRgb(toHex(outH,outS,mid)))<sourceLum*0.91)lo=mid;
+     else hi=mid;
+   }
+   outputL=hi;
+ }
+ return toHex(outH,outS,outputL,source.alpha);
 }
 function recolor(color){
  if(color===DEFAULT){
