@@ -279,7 +279,7 @@
   };
   nav.addEventListener("click",event=>{
     const target=event.target.closest("button");
-    if(target===navButton)return;
+    if(!target||target===navButton)return;
     onPage=false;
     page.hidden=true;
     const split=$(".split");if(split)split.style.removeProperty("display");
