@@ -208,7 +208,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assertEqual(original["rainbow"], updated["rainbow"])
         self.assertNotEqual(original["darkBase"], updated["darkBase"])
         import re
-        rgb = [int(v) for v in re.findall(r"\\d+", updated["darkBase"])[:3]]
+        rgb = [int(v) for v in re.findall(r"\d+", updated["darkBase"])[:3]]
         self.assertTrue(rgb and max(rgb) < 80,
                         "Accent customization must not brighten the dark canvas")
         dialog.locator("#mr-theme-close").click()
