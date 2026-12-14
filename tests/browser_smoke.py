@@ -155,6 +155,40 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assertEqual(0, self.page.get_by_text("Private Workspace", exact=True).count())
         self.assert_no_errors()
 
+    def test_13_rainbow_color_picker_persists_and_resets(self):
+        # Theme controls must not require authentication or touch account data.
+        colors = self.page.locator("main #mr-theme-open")
+        expect(colors).to_be_visible()
+        colors.click()
+        dialog = self.page.locator("#mr-theme-dialog")
+        expect(dialog).to_be_visible()
+        expect(dialog.locator("#mr-theme-wheel")).to_be_visible()
+        dialog.locator('#mr-theme-presets button[data-color="#4c9dff"]').click()
+        expect(dialog.locator("#mr-theme-hex")).to_have_text("#4C9DFF")
+        self.page.wait_for_function(
+            "document.documentElement.classList.contains('mr-theme-custom')"
+        )
+        self.assertEqual("#4c9dff", self.page.evaluate(
+            "() => localStorage.getItem('mr-accent-color-v1')"
+        ))
+        dialog.locator("#mr-theme-close").click()
+        self.page.reload(wait_until="domcontentloaded")
+        expect(self.page.locator("main #mr-theme-open")).to_be_visible()
+        self.page.wait_for_function(
+            "document.documentElement.style.getPropertyValue('--mr-theme-picked').trim() === '#4c9dff'"
+        )
+        self.page.locator("#mr-theme-open").click()
+        dialog = self.page.locator("#mr-theme-dialog")
+        dialog.locator("#mr-theme-reset").click()
+        expect(dialog.locator("#mr-theme-hex")).to_have_text("#25E39A")
+        self.page.wait_for_function(
+            "!document.documentElement.classList.contains('mr-theme-custom')"
+        )
+        self.assertIsNone(self.page.evaluate(
+            "() => localStorage.getItem('mr-accent-color-v1')"
+        ))
+        self.assert_no_errors()
+
     def test_08_pro_footer_navigation_and_view_switching(self):
         self.open_group("planning")
         self.page.locator("#nav .mr-paycheck-tab").click()
