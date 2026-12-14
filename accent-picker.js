@@ -70,19 +70,22 @@ function collectInline(el){
    continue;
   }
   if(value===record.applied||value===record.original)continue;
-  if(hasGreen(value)){
+  // Restore our original green color tokens before treating a change to
+  // unrelated properties (e.g. chart width) as a new author-defined color.
+  // This also works when the selected hue is teal/green and still meets the
+  // emerald detector; reset must always restore the real originals.
+  const raw=(record.original.match(hexPattern)||[]);
+  const painted=(record.applied.match(hexPattern)||[]);
+  let reconstructed=value;
+  for(let j=0;j<Math.min(raw.length,painted.length);j++){
+   if(raw[j]!==painted[j])reconstructed=reconstructed.replace(painted[j],raw[j]);
+  }
+  if(reconstructed!==value&&hasGreen(reconstructed)){
+   record.original=reconstructed;record.applied=value;
+  }else if(hasGreen(value)){
    record.original=value;record.applied=value;
   }else{
-   // E.g. a chart adjusts width but retains a previously themed inline color.
-   // Rebuild its untinted source from the last painted colors when possible.
-   const raw=(record.original.match(hexPattern)||[]);
-   const painted=(record.applied.match(hexPattern)||[]);
-   let reconstructed=value;
-   for(let j=0;j<Math.min(raw.length,painted.length);j++){
-    if(raw[j]!==painted[j])reconstructed=reconstructed.replace(painted[j],raw[j]);
-   }
-   if(hasGreen(reconstructed)){record.original=reconstructed;record.applied=value}
-   else{inlineEntries.delete(record);known.delete(attr)}
+   inlineEntries.delete(record);known.delete(attr);
   }
  }
 }
@@ -184,7 +187,7 @@ dialog.innerHTML=
  '<button id="mr-theme-close" type="button" aria-label="Close color picker">×</button>'+
  '<div class="mr-theme-kicker">MAKE IT YOURS</div>'+
  '<h2 id="mr-theme-heading">Choose your colors</h2>'+
- '<p class="mr-theme-description">Keep the dark background. Change the green buttons, highlights, borders, logo details and charts to your chosen color. Saved on this device.</p>'+
+ '<p class="mr-theme-description">Change every emerald shade—buttons, text, borders, charts and green-tinted surfaces—to your chosen color. Dark areas stay dark. Saved on this device.</p>'+
  '<div class="mr-theme-wheel-wrap"><div id="mr-theme-wheel" class="mr-theme-wheel" role="slider" tabindex="0" aria-label="Accent color hue" aria-valuemin="0" aria-valuemax="359" aria-valuenow="158" aria-valuetext="Green">'+
  '<span id="mr-theme-thumb" class="mr-theme-wheel-thumb" aria-hidden="true"></span>'+
  '<span class="mr-theme-wheel-center" aria-hidden="true"><span id="mr-theme-preview"></span><small>PREVIEW</small></span>'+
