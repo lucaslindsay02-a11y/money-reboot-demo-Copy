@@ -135,6 +135,10 @@ function rotate(token,hue,sat,light){
  if(!source)return token;
  const [h,s,l]=toHsl(source.rgb);
  if(h<72||h>198||s<0.045||l<0.018||l>0.992)return token;
+ // The original primary emerald maps to the EXACT user-selected color.
+ // All other emerald values become lighter/darker tones of that same hue.
+ if(source.rgb.every((v,i)=>v===hexRgb(DEFAULT)[i]))
+   return toHex(hue,sat,light,source.alpha);
  const outH=hue; // All emerald shades inherit the exact selected hue.
  const outS=clamp(s*(sat/0.79),0.10,1);
  const delta=(light-0.56)*(l>0.26&&l<0.86?0.34:0.12);
