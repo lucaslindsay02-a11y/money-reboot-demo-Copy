@@ -167,7 +167,8 @@
     text("#mrp-plain-result",over?
       `You've planned ${fmt(total)} from a ${fmt(pay)} paycheck. Reduce your allocations by at least ${fmt(-left)} to bring the plan back into balance.`:
       `After the ${fmt(billTotal)} in listed bills and your other allocations, you still have ${fmt(left)} to assign or keep as a buffer.`);
-    const rows=[...segments.map(([label,key,color])=>({label,val:result[key],color})),{label:"Unassigned",val:Math.max(0,left),color:"#365c49"}];
+    const themed=hex=>window.moneyRebootAccentColor?.(hex)||hex;
+    const rows=[...segments.map(([label,key,color])=>({label,val:result[key],color:themed(color)})),{label:"Unassigned",val:Math.max(0,left),color:themed("#365c49")}];
     $("#mrp-breakdown").innerHTML=rows.map(r=>`<div class="mrp-row"><span class="mrp-dot" style="background:${r.color}"></span><span>${r.label}</span><strong>${fmt(r.val)}</strong></div>`).join("");
     const scale=Math.max(pay,total,.01);
     $("#mrp-meter").innerHTML=rows.map(r=>r.val>0?`<span style="width:${Math.max(0,Math.min(100,r.val/scale*100))}%;background:${r.color}" title="${esc(r.label)}: ${fmt(r.val)}"></span>`:"").join("");
