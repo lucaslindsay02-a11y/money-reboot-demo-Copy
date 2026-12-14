@@ -94,7 +94,7 @@ else{password.value="";confirmation.value="";setMode("login");showMessage("Passw
 }catch(error){
 const detail=String(error?.message||"Request failed");
 showMessage(detail==="Failed to fetch"?"Cannot reach Supabase. Check your connection.":detail.slice(0,220),true);
-}finally{setBusy(false);}
+}finally{setBusy(false);if(mode==="login"&&openBtn.hidden&&dialog.open)hide();}
 });
 logoutBtn.addEventListener("click",async()=>{
 if(!client||busy)return;logoutBtn.disabled=true;
