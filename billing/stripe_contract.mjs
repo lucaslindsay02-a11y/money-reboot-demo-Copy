@@ -1,54 +1,72 @@
 /**
- * Stripe billing validation helpers for Money Reboot Plus.
- *
- * Pre-launch code only: NOT a payment endpoint and NOT loaded in the browser.
- * No checkout sessions are created and no entitlements are granted here.
- * All Stripe secrets must remain on a trusted server.
+ * Money Reboot subscription contract (server-only, pre-launch).
+ * This module is NOT a checkout endpoint and does NOT activate payment or memberships.
+ * Stripe API keys and webhook secrets must remain on a trusted server.
  */
 import {createHmac,timingSafeEqual} from "node:crypto";
-
+export const BASIC_MONTHLY_CENTS=999;
 export const PLUS_MONTHLY_CENTS=1499;
-const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const MONTHLY_PLANS=Object.freeze({basic:BASIC_MONTHLY_CENTS,plus:PLUS_MONTHLY_CENTS});
 
-function safeHttpsUrl(input){
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const trustedOrigin="https://money-reboot-demo.onrender.com";
+function safeCheckoutUrl(input){
   const url=new URL(input);
-  if(url.protocol!=="https:" || url.username || url.password || url.hash)
-    throw new Error("Trusted HTTPS redirect URL required");
+  if(url.origin!==trustedOrigin||url.username||url.password||url.hash)
+    throw new Error("Checkout redirect must use the approved Money Reboot HTTPS origin");
   return url.toString();
 }
 
-export function matchesPlusPrice(price,configuredPriceId){
-  return Boolean(
+/* Tax behavior must be explicitly confirmed before Stripe Price creation.
+ * Both 'exclusive' and 'inclusive' can be calculated by Stripe Tax; unspecified
+ * without an account default can prevent automatic tax checkout from working.
+ */
+export function matchesPlanPrice(price,configuredPriceId,plan){
+  const amount=MONTHLY_PLANS[plan];
+  return Boolean(amount &&
     price?.id===configuredPriceId &&
     /^price_[A-Za-z0-9_]+$/.test(String(configuredPriceId)) &&
     price?.active===true &&
     price?.currency==="usd" &&
-    price?.unit_amount===PLUS_MONTHLY_CENTS &&
+    price?.unit_amount===amount &&
     price?.recurring?.interval==="month" &&
-    price?.recurring?.interval_count===1
+    price?.recurring?.interval_count===1 &&
+    ["exclusive","inclusive"].includes(price?.tax_behavior)
   );
 }
 
-export function buildPlusCheckoutParams({userId,configuredPriceId,verifiedPrice,successUrl,cancelUrl}){
+export function matchesPlusPrice(price,priceId){
+  return matchesPlanPrice(price,priceId,"plus");
+}
+
+/**
+ * Parameters prepared for a server-side Stripe Checkout Session create call.
+ * User ID MUST come from a verified Supabase JWT, not an untrusted JSON body.
+ * The price MUST be freshly retrieved from Stripe by the server.
+ * No checkout is currently exposed to the app.
+ */
+export function buildCheckoutParams({plan,userId,configuredPriceId,verifiedPrice,successUrl,cancelUrl}){
   if(!uuid.test(String(userId)))throw new Error("Verified Supabase user ID is required");
-  if(!matchesPlusPrice(verifiedPrice,configuredPriceId))
-    throw new Error("Plus Stripe Price must be active, monthly USD $14.99");
+  if(!matchesPlanPrice(verifiedPrice,configuredPriceId,plan))
+    throw new Error("Stripe Price must match a verified Basic $9.99 or Plus $14.99 USD monthly product and tax behavior");
   return {
     mode:"subscription",
     line_items:[{price:configuredPriceId,quantity:1}],
     client_reference_id:userId,
-    subscription_data:{metadata:{money_reboot_user_id:userId}},
-    success_url:safeHttpsUrl(successUrl),
-    cancel_url:safeHttpsUrl(cancelUrl),
+    subscription_data:{metadata:{money_reboot_user_id:userId,money_reboot_plan:plan}},
+    success_url:safeCheckoutUrl(successUrl),
+    cancel_url:safeCheckoutUrl(cancelUrl),
+    automatic_tax:{enabled:true},
+    billing_address_collection:"required",
     allow_promotion_codes:false
   };
 }
 
-/**
- * Verify Stripe's signature BEFORE parsing event JSON.
- * Implements documented HMAC SHA-256 of "timestamp.rawBody", with bounded age.
- * Never use this in browser code or trust an event without verification.
- */
+export function buildPlusCheckoutParams(options){
+  return buildCheckoutParams({...options,plan:"plus"});
+}
+
+/** Verify Stripe v1 HMAC signature of the exact raw payload BEFORE parsing JSON. */
 export function verifyStripeWebhook(rawBody,signatureHeader,webhookSecret,opts={}){
   const nowMs=Number.isFinite(opts.nowMs)?opts.nowMs:Date.now();
   const toleranceSeconds=Number.isFinite(opts.toleranceSeconds)?opts.toleranceSeconds:300;
@@ -76,18 +94,24 @@ export function verifyStripeWebhook(rawBody,signatureHeader,webhookSecret,opts={
 }
 
 /**
- * Conservative entitlement predicate. A webhook processor must also:
- * 1) verify the event, 2) retrieve the CURRENT subscription from Stripe,
- * 3) ensure the customer maps to a verified Supabase account and has paid,
- * 4) store provider event ids for replay/idempotency protection,
- * 5) update membership through a trusted server role (never browser code).
+ * The latest paid invoice must be retrieved/expanded from Stripe by a trusted
+ * webhook handler. This predicate alone NEVER grants membership. Handler must
+ * independently verify webhook, exact account/subscription mapping, current
+ * Stripe subscription, idempotency, and the verified payment state.
  */
-export function eligiblePlusSubscription(subscription,configuredPriceId,nowSeconds=Math.floor(Date.now()/1000)){
+export function eligibleSubscription(subscription,configuredPriceId,plan,nowSeconds=Math.floor(Date.now()/1000)){
   const items=Array.isArray(subscription?.items?.data)?subscription.items.data:[];
   const matching=items.filter(item=>item?.price?.id===configuredPriceId);
-  if(subscription?.status!=="active" || subscription?.pause_collection || matching.length!==1 || items.length!==1)
+  const invoice=subscription?.latest_invoice;
+  if(subscription?.status!=="active" || subscription?.pause_collection ||
+    matching.length!==1 || items.length!==1 ||
+    !invoice || typeof invoice!=="object" || invoice.status!=="paid")
     return false;
   const periodEnd=Number(matching[0].current_period_end ?? subscription.current_period_end);
-  return Number.isFinite(periodEnd) && periodEnd>nowSeconds &&
-    matchesPlusPrice(matching[0].price,configuredPriceId);
+  return Number.isFinite(periodEnd)&&periodEnd>nowSeconds &&
+    matchesPlanPrice(matching[0].price,configuredPriceId,plan);
+}
+
+export function eligiblePlusSubscription(subscription,priceId,nowSeconds){
+  return eligibleSubscription(subscription,priceId,"plus",nowSeconds);
 }
