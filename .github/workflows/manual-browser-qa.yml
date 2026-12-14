@@ -1,6 +1,6 @@
 # Money Reboot browser/security QA: MANUAL trigger only.
-# Creating this file does NOT run jobs or incur compute. The owner must
-# explicitly run it from GitHub Actions and review any applicable usage.
+# No live billing, bank access, credentials or real financial data are used.
+# Unit and browser jobs are independent so one failure does not hide the other.
 name: Money Reboot — Manual QA
 
 on:
@@ -10,10 +10,10 @@ permissions:
   contents: read
 
 jobs:
-  qa:
-    name: Chromium demo and cloud-adapter mock tests
+  unit:
+    name: Node cloud, membership, AI and Stripe contract tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -21,8 +21,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run local-only cloud adapter tests
+      - name: Run local-only adapter and contract tests
         run: node --test tests/cloud_store.mjs tests/cloud_workspace.mjs tests/reboot_ai.mjs tests/plus_membership.mjs tests/stripe_contract.mjs
+
+  browser:
+    name: Chromium local demo browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
