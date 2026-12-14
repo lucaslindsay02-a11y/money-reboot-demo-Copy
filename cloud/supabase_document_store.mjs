@@ -107,10 +107,22 @@ export function createCloudDocumentStore(supabase) {
     if (!initialized || pinnedUser !== userId) {
       throw new Error("Load this user's data before deleting a document.");
     }
+    if (!Number.isSafeInteger(revision) || revision < 1) {
+      throw new Error("No saved document is loaded for deletion.");
+    }
+    // Check the revision atomically so a stale tab cannot silently delete a
+    // newer version saved from another device. DELETE returning no rows is
+    // not a success in PostgREST, even if the request itself has no error.
     const response = await supabase.from("money_reboot_documents")
       .delete()
-      .eq("user_id", userId);
-    if (response.error) throw new Error("Could not remove cloud financial data.");
+      .eq("user_id", userId)
+      .eq("revision", revision)
+      .select("revision")
+      .maybeSingle();
+    if (response.error || !response.data ||
+        response.data.revision !== revision) {
+      throw new Error("Cloud delete failed or another session changed this data. Reload before deleting.");
+    }
     revision = null;
     return { removed: true };
   }
