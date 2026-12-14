@@ -53,7 +53,13 @@
         .maybeSingle();
       if(attempt!==sequence)return;
       if(result.error)throw result.error;
-      if(activeRecord(result.data)){
+      // A canonical active/inactive decision is computed in PostgreSQL
+      // using the caller's verified user ID and the DATABASE clock.
+      const permission=await client.rpc("money_reboot_has_active_plus");
+      if(attempt!==sequence)return;
+      if(permission.error)throw permission.error;
+      const verified=permission.data===true && activeRecord(result.data);
+      if(verified){
         const expiry=new Date(result.data.current_period_end).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});
         text("A verified Plus membership record exists through "+expiry+". Premium tools remain unavailable until the paid launch is completed.");
       }else{
