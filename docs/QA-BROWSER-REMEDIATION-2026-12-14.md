@@ -1,0 +1,29 @@
+# Money Reboot — browser QA remediation (2026-12-14)
+
+## Actual QA result (before changes below)
+
+GitHub Actions run [49342188449](https://github.com/lucaslindsay02-a11y/money-reboot-demo-Copy/actions/runs/49342188449), on commit `9856064e3751182f4fb7ea5ef6adf138e1722d37`:
+
+- Node unit/contract job: **40 passed, 0 failed**.
+- Browser smoke job: **15 executed, 12 passed, 3 failed**.
+- Browser failures:
+  - `test_13_rainbow_color_picker_persists_and_resets`: the page body's radial gradient was unchanged after selecting blue.
+  - `test_14_plus_shows_read_only_comparison_without_a_subscription`: an assertion counted three hidden Stripe **test-only** buttons in the DOM rather than checking visible controls.
+  - `test_15_plus_status_fails_closed_for_signed_out_visitors`: the same mistaken assumption that hidden test-only buttons would not exist in the DOM.
+
+Previous run [49341513664](https://github.com/lucaslindsay02-a11y/money-reboot-demo-Copy/actions/runs/49341513664) stopped at the webhook contract test (39/40); the contract test assertion was corrected, and the next run passed all 40 Node tests.
+
+## Changes in source, not yet full-suite verified
+
+- `enhancements.css`: body radial gradient uses `--mr-theme-haze` with original #103527 fallback.
+- `accent-picker.js`: selected themes set the dark canvas custom properties `--mr-theme-haze` and `--bg`; Reset removes these overrides. The rest of the CSSOM/inline recolor feature remains in place.
+- `index.html`: cache-bust updated accent assets; debt APR display is HTML-escaped before insertion into `innerHTML`.
+- `tests/browser_smoke.py`: the Plus read-only checks count **visible** controls, while explicitly requiring the three test-only checkout controls to stay hidden when signed out. A new test injects a malicious fictional debt APR into a snapshot and checks that it does not create HTML.
+- Browser mechanism for CSS custom-property gradient/color was independently verified in local Chromium using an isolated HTML fixture; this is **not** a substitute for the full deployed app QA run.
+
+## Required verification
+
+1. Start a **new** manual QA workflow on the latest main branch to run all 40 Node tests and all 16 browser smoke tests. Do not mark passed until both jobs are green.
+2. If the new browser test fails, inspect logs and fix the actual issue; avoid weakening access-control assertions.
+3. Publish the latest reviewed GitHub commit to Render and confirm the live deployment SHA matches GitHub.
+4. Keep Stripe in sandbox and real financial entry disabled until full production security, privacy, tax and paid-entitlement gating reviews are done.
