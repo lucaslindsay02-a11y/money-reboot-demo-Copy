@@ -111,9 +111,9 @@ $("#mr5-expense-form").addEventListener("submit",event=>{
  if(!Array.isArray(data.tx))data.tx=[];
  data.tx.push(record);
  if($("#month").value!==date.slice(0,7))$("#month").value=date.slice(0,7);
- save();
+ const persisted=save();
  const more=event.submitter?.dataset.keepOpen==="1";
- notify(`Added ${usd(record.amount)} expense: ${name}`);
+ notify(persisted?`Added ${usd(record.amount)} expense: ${name}`:"Expense added for this session, but browser storage failed. Export a backup.");
  if(more){$("#mr5-amount").value="";$("#mr5-description").value="";$("#mr5-amount").focus();}
  else{closeQuick();form.reset();}
 });
