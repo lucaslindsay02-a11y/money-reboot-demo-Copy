@@ -1,5 +1,5 @@
 /**
- * Money Reboot Plus membership status — information only.
+ * Money Reboot Basic and Plus subscription status — information only.
  *
  * Entitlements are server-managed (Supabase Postgres RLS: SELECT own row,
  * no INSERT/UPDATE/DELETE permissions for signed-in customers).
@@ -19,16 +19,16 @@
   status.className="mr-plus-membership";
   status.setAttribute("role","status");
   status.setAttribute("aria-live","polite");
-  status.textContent="Sign in to check your Plus membership. No subscriptions are being sold yet.";
+  status.textContent="Sign in to check your Basic or Plus membership. Subscriptions are not being sold yet.";
   intro.append(status);
 
   let sequence=0;
   const text=value=>{status.textContent=value;};
-  const signedOut=()=>text("No Plus membership is active in this browser. Sign in to check your account. Subscriptions are coming soon.");
-  const pending=()=>text("Checking Plus membership securely…");
-  const unavailable=()=>text("Unable to verify membership right now. Plus access remains locked; please try again later.");
+  const signedOut=()=>text("No paid membership is active in this browser. Sign in to check your account. Subscriptions are coming soon.");
+  const pending=()=>text("Checking subscription membership securely…");
+  const unavailable=()=>text("Unable to verify membership right now. Paid features remain locked; please try again later.");
   const activeRecord=record=>{
-    if(!record || record.plan!=="plus" || record.status!=="active" || typeof record.verified_at!=="string")return false;
+    if(!record || !["basic","plus"].includes(record.plan) || record.status!=="active" || typeof record.verified_at!=="string")return false;
     const expiration=Date.parse(record.current_period_end);
     const verification=Date.parse(record.verified_at);
     return Number.isFinite(expiration)&&Number.isFinite(verification)&&expiration>Date.now();
@@ -53,7 +53,7 @@
       }
       const user=identity.data?.user;
       if(!user?.id){signedOut();return;}
-      const result=await client.from("money_reboot_plus_memberships")
+      const result=await client.from("money_reboot_memberships")
         .select("plan,status,current_period_end,verified_at")
         .eq("user_id",user.id)
         .maybeSingle();
@@ -61,15 +61,21 @@
       if(result.error)throw result.error;
       // A canonical active/inactive decision is computed in PostgreSQL
       // using the caller's verified user ID and the DATABASE clock.
-      const permission=await client.rpc("money_reboot_has_active_plus");
+      const [basePermission,plusPermission]=await Promise.all([
+        client.rpc("money_reboot_has_active_plan",{required_plan:"basic"}),
+        client.rpc("money_reboot_has_active_plan",{required_plan:"plus"})
+      ]);
       if(attempt!==sequence)return;
-      if(permission.error)throw permission.error;
-      const verified=permission.data===true && activeRecord(result.data);
-      if(verified){
+      if(basePermission.error || plusPermission.error)throw (basePermission.error||plusPermission.error);
+      const verified=activeRecord(result.data);
+      const basicActive=verified&&basePermission.data===true;
+      const plusActive=basicActive&&result.data.plan==="plus"&&plusPermission.data===true;
+      if(basicActive){
         const expiry=new Date(result.data.current_period_end).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});
-        text("A verified Plus membership record exists through "+expiry+". Premium tools remain unavailable until the paid launch is completed.");
+        const tier=plusActive?"Plus":"Basic";
+        text("Your verified Money Reboot "+tier+" membership record is active through "+expiry+". Paid app features remain in prelaunch lockout until secure checkout and full app access are ready.");
       }else{
-        text("Plus is not active on this account. You can compare features here; checkout and premium access are not available yet.");
+        text("No active Basic or Plus subscription was verified for this account. You can compare the two plans here; checkout and paid app access are not available yet.");
       }
     }catch(_){
       if(attempt===sequence)unavailable();
