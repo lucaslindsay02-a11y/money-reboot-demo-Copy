@@ -247,6 +247,7 @@
   $q('main > footer').before(bottomTools);
   importBtn.addEventListener('click',()=>input.click());
   input.addEventListener('change',async()=>{
+    if(window.moneyRebootCloud?.isActive()){window.alert('Switch to Local Demo before importing a JSON backup. Cloud drafts require an explicit Save to Cloud.');input.value='';return;}
     const file=input.files?.[0]; if(!file)return;
     try {
       if(file.size>2*1024*1024) throw Error('Backup exceeds 2 MB');
