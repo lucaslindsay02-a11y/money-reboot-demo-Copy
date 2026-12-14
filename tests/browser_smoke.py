@@ -150,7 +150,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
     def test_12_my_money_is_fictional_planning_beta(self):
         # No account needed: this is static copy verification, not a credential test.
         heading = self.page.locator("#mr-cloud-dialog #mr-cloud-heading")
-        expect(heading).to_have_text("My Money")
+        expect(heading).to_have_text("Future Planner")
         self.assertIn("fictional", self.page.locator("#mr-cloud-dialog").text_content().lower())
         self.assertEqual(0, self.page.get_by_text("Private Workspace", exact=True).count())
         self.assert_no_errors()
