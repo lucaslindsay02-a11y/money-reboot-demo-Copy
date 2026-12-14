@@ -27,7 +27,13 @@
 #mr-cloud-delete-wrap{border-top:1px solid #34523e;margin-top:16px;padding-top:13px}
 #mr-cloud-dialog #mr-cloud-delete{background:#2b211c;border-color:#7e4d3e;color:#ffcfb8}
 .mr-cloud-small{border-top:1px solid #314c3a;padding-top:15px;margin:20px 0 0;color:#91b8a3!important;font-size:11px!important}
+@media(min-width:801px){
+  header{min-height:0;overflow:hidden}
+  header nav#nav{flex:1 1 auto;max-height:none;min-height:95px;overflow-y:auto;margin:10px 0}
+  header>#mr-account-menu,header>#mr-cloud-toolbar{flex:0 0 auto}
+}
 @media(max-width:800px){
+  body.mr-nav-ready header{overflow:visible}
   body.mr-nav-ready header>#mr-cloud-toolbar{grid-column:1/-1;grid-row:4;width:100%;display:flex;justify-content:center;gap:8px;padding:0;margin:0}
   body.mr-nav-ready header>#mr-cloud-toolbar[hidden]{display:none}
   body.mr-nav-ready #mr-cloud-manage{width:auto;min-height:32px;padding:6px 11px}
