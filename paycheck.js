@@ -215,7 +215,7 @@
     else data.paycheckPlans.push(saved);
     if(data.paycheckPlans.length>100)data.paycheckPlans=data.paycheckPlans.slice(-100);
     const persisted=save();
-    text("#mrp-status",persisted?"Demo plan saved locally. No money was moved.":"Plan is available this session, but browser storage failed. Export a JSON backup.");
+    text("#mrp-status",window.moneyRebootCloud?.isActive()?"Plan added to unsaved cloud draft. Select Save to Cloud before leaving.":(persisted?"Demo plan saved locally. No money was moved.":"Plan is available this session, but browser storage failed. Export a JSON backup."));
   }
   $("#mrp-save-plan").addEventListener("click",savePlan);
   function renderHistory(){
