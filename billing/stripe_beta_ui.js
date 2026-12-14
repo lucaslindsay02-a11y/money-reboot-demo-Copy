@@ -76,7 +76,16 @@
    const result=await request("status");
    if(current!==sequence)return;
    if(result.environment!=="test"){hide("Unable to verify the Stripe sandbox environment. No checkout is available.");return;}
-   if(result.checkoutReady!==true){hide("Test checkout is not ready on the server. Confirm the Supabase sandbox secrets are saved, then sign out and back in.");return;}
+   if(result.checkoutReady!==true){
+    const reason={
+     checkout_flag_off:"Supabase setting MONEY_REBOOT_TEST_CHECKOUT_ENABLED is missing or is not exactly true. Open Edge Function Secrets, set the value to true, and save.",
+     test_key_missing:"Supabase cannot find MONEY_REBOOT_STRIPE_TEST_KEY. Check that exact secret name in Edge Function Secrets; use a Stripe sandbox secret key, not the webhook signing secret.",
+     test_key_invalid_format:"MONEY_REBOOT_STRIPE_TEST_KEY is present but is not a valid-looking Stripe sandbox secret key. It must begin with sk_test_ and contain no spaces or quotation marks.",
+     supabase_credentials_missing:"The Edge Function is missing a required Supabase system credential. Check your project's function configuration."
+    }[result.checkoutSetupIssue];
+    hide(reason||"Sandbox checkout is not ready. Open Supabase Edge Function Secrets and verify the Stripe sandbox key and the checkout enable flag.");
+    return;
+   }
    panel.hidden=false;
    if(unavailable)unavailable.hidden=true;
    const subscribed=["basic","plus"].includes(result.membership);
