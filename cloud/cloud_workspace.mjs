@@ -297,6 +297,13 @@ window.moneyRebootCloud = {
     return true;
   }
 };
+// Protect manually edited cloud drafts from accidental tab close or refresh.
+// Browsers show their standard confirmation wording; this never auto-uploads.
+window.addEventListener("beforeunload",event=>{
+  if (!active || !dirty) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
 window.addEventListener("moneyreboot:auth",event=>changeIdentity(event.detail?.userId||null));
 if (window.moneyRebootAuthClient) {
   void window.moneyRebootAuthClient.auth.getUser().then(({data,error})=>{
