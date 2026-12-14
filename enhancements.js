@@ -273,7 +273,23 @@
       if(!/^\d{4}-\d{2}$/.test(m)||!cats||typeof cats!=='object'||Array.isArray(cats))throw Error('Invalid budget month');
       budget[m]={};for(const [cat,value] of Object.entries(cats)){if(!categories.includes(cat))continue;budget[m][cat]=amt(value);}
     }
-    return {tx,goal,debt,sub,assets,budget};
+    // Preserve and validate bill-calendar entries when restoring demo backups.
+    const bills=Array.isArray(raw.bills)?raw.bills.slice(0,500).map((b,i)=>{
+      if(!b||typeof b!=='object')throw Error('Invalid bill entry');
+      const recurrence=b.recurrence==='once'?'once':b.recurrence==='monthly'?'monthly':(()=>{throw Error('Invalid bill recurrence')})();
+      const id=typeof b.id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(b.id)?b.id:'imported-'+i;
+      const day=Number(b.day);
+      if(recurrence==='monthly'&&(!Number.isInteger(day)||day<1||day>31))throw Error('Invalid bill due day');
+      return {id,name:str(b.name,80),amount:amt(b.amount),recurrence,day:recurrence==='monthly'?day:1,date:recurrence==='once'?date(b.date):null};
+    }):raw.bills===undefined?[]:(()=>{throw Error('Invalid bills format')})();
+    const billPaid=Object.create(null);
+    if(raw.billPaid!==undefined){
+      if(!raw.billPaid||typeof raw.billPaid!=='object'||Array.isArray(raw.billPaid))throw Error('Invalid paid-bill history');
+      for(const [key,value] of Object.entries(raw.billPaid).slice(0,12000)){
+        if(/^[a-zA-Z0-9_-]{1,100}@\d{4}-\d{2}$/.test(key)&&typeof value==='boolean')billPaid[key]=value;
+      }
+    }
+    return {tx,goal,debt,sub,assets,budget,bills,billPaid};
   }
 
   $all('section form input,section form select').forEach(el=>{
