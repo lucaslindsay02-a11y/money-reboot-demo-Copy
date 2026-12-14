@@ -46,8 +46,10 @@ function createFakeBackend() {
             return { data: { revision }, error: null };
           }
           if (this.mode === "delete") {
+            if (!existing || existing.revision !== this.filters.revision)
+              return { data: null, error: null };
             rows.delete(userId);
-            return { data: null, error: null };
+            return { data: { revision: existing.revision }, error: null };
           }
           throw Error("Unsupported mock operation");
         },
@@ -121,4 +123,36 @@ test("delete only removes the current account's document", async () => {
   assert.equal((await store.removeDocument()).removed, true);
   assert.equal(rows.has("tenant-b"), false);
   assert.equal(rows.has("tenant-a"), true);
+});
+
+test("delete refuses to erase a newer revision saved by another device", async () => {
+  const { client, rows } = createFakeBackend();
+  const first = createCloudDocumentStore(client);
+  const second = createCloudDocumentStore(client);
+  await first.load();
+  await first.save(emptyCloudDocument());
+  await second.load();
+  const changed = emptyCloudDocument();
+  changed.tx.push({ name: "Must survive", amount: 12, type: "Expense", category: "Other", date: "2026-12-14" });
+  assert.equal((await first.save(changed)).revision, 2);
+  await assert.rejects(second.removeDocument(), /another session changed/);
+  assert.equal(rows.get("tenant-a").payload.tx[0].name, "Must survive");
+  assert.equal(second.getRevision(), 1);
+  await second.load();
+  assert.equal((await second.removeDocument()).removed, true);
+  assert.equal(rows.has("tenant-a"), false);
+});
+
+test("deleting a missing record never reports success", async () => {
+  const { client, rows } = createFakeBackend();
+  const first = createCloudDocumentStore(client);
+  const second = createCloudDocumentStore(client);
+  await first.load();
+  await assert.rejects(first.removeDocument(), /No saved document/);
+  await first.save(emptyCloudDocument());
+  await second.load();
+  await first.removeDocument();
+  assert.equal(rows.size, 0);
+  await assert.rejects(second.removeDocument(), /another session changed/);
+  assert.equal(second.getRevision(), 1);
 });
