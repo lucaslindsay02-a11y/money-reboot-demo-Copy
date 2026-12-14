@@ -16,7 +16,7 @@ toolbar.id = "mr-cloud-toolbar";
 toolbar.hidden = true;
 toolbar.innerHTML =
   '<span id="mr-cloud-pill">Local demo</span>' +
-  '<button id="mr-cloud-manage" type="button" title="Fictional planning space — not a bank account" aria-label="My Money, fictional planning beta">My Money</button>';
+  '<button id="mr-cloud-manage" type="button" title="Try hypothetical future income, expenses, savings, and debt" aria-label="Future Planner, hypothetical money planning beta">Future Planner</button>';
 $("#mr-account-menu").after(toolbar);
 
 const dialog = document.createElement("dialog");
@@ -24,21 +24,21 @@ dialog.id = "mr-cloud-dialog";
 dialog.setAttribute("aria-labelledby","mr-cloud-heading");
 dialog.innerHTML =
   '<div class="mr-cloud-content">' +
-  '<button id="mr-cloud-close" type="button" aria-label="Close My Money">×</button>' +
-  '<div class="mr-cloud-eyebrow">MY MONEY · CLOUD BETA</div>' +
-  '<h2 id="mr-cloud-heading">My Money</h2>' +
-  '<p class="mr-cloud-lead">A separate, account-owned place for fictional financial planning entries. The local demo stays on this device.</p>' +
+  '<button id="mr-cloud-close" type="button" aria-label="Close Future Planner">×</button>' +
+  '<div class="mr-cloud-eyebrow">FUTURE PLANNER · CLOUD BETA</div>' +
+  '<h2 id="mr-cloud-heading">Future Planner</h2>' +
+  '<p class="mr-cloud-lead">Explore possible future income, expenses, savings, and debt with hypothetical numbers. This is a planning sandbox, not real money or a bank account. Your local demo stays on this device.</p>' +
   '<div id="mr-cloud-state" class="mr-cloud-state" role="status" aria-live="polite">Checking account storage…</div>' +
   '<div id="mr-cloud-create" hidden>' +
-  '<h3>Set up My Money</h3>' +
+  '<h3>Create a future plan</h3>' +
   '<p>Start blank to keep your demo entries on this browser. Nothing is uploaded until you choose.</p>' +
-  '<button id="mr-cloud-start" class="mr-cloud-primary" type="button">Start with a blank plan</button>' +
+  '<button id="mr-cloud-start" class="mr-cloud-primary" type="button">Start a future plan</button>' +
   '<div class="mr-cloud-divider">OR</div>' +
-  '<label class="mr-cloud-consent"><input id="mr-cloud-consent" type="checkbox"><span>I confirm my current browser entries are <strong>fictional test data</strong>, and I agree to upload a copy to My Money.</span></label>' +
+  '<label class="mr-cloud-consent"><input id="mr-cloud-consent" type="checkbox"><span>I confirm my current browser entries are <strong>fictional test data</strong>, and I agree to upload a copy to Future Planner.</span></label>' +
   '<button id="mr-cloud-copy" type="button" disabled>Copy fictional browser demo to cloud</button>' +
   '</div>' +
   '<div id="mr-cloud-workspace" hidden>' +
-  '<h3>My Money controls</h3>' +
+  '<h3>Future planning controls</h3>' +
   '<p class="mr-cloud-explain">Edits are drafts until you choose Save to Cloud. They never go into this browser’s shared demo storage.</p>' +
   '<div class="mr-cloud-buttons">' +
   '<button id="mr-cloud-save" class="mr-cloud-primary" type="button">Save to Cloud</button>' +
@@ -49,7 +49,7 @@ dialog.innerHTML =
   '<div id="mr-cloud-saved" hidden>' +
   '<h3>Your saved plan is ready</h3>' +
   '<p>Reopen it from this account. Your current browser demo will be preserved separately.</p>' +
-  '<button id="mr-cloud-open" class="mr-cloud-primary" type="button">Open My Money</button>' +
+  '<button id="mr-cloud-open" class="mr-cloud-primary" type="button">Open Future Planner</button>' +
   '</div>' +
   '<div id="mr-cloud-delete-wrap" hidden><button id="mr-cloud-delete" type="button">Delete saved plan</button></div>' +
   '<p class="mr-cloud-small">Beta limitation: This is not yet approved for real financial information. No bank access or money movement. Keep an exported copy of any demo test work.</p>' +
@@ -98,13 +98,13 @@ function renderState() {
   $("#mr-cloud-manage").disabled = busy;
   if (!accountId) return;
   const pill = $("#mr-cloud-pill");
-  pill.textContent = active ? (dirty ? "Cloud draft · Not saved" : "My Money · Saved") :
+  pill.textContent = active ? (dirty ? "Cloud draft · Not saved" : "Future Planner · Saved") :
     ready ? (exists ? "Cloud ready · Local demo" : "Cloud not started") : "Checking cloud…";
   pill.classList.toggle("mr-cloud-pill-warning", active && dirty);
   const headline = busy ? "Checking your saved plan…" :
     currentMessage || (active ? dirty ?
       "Unsaved changes. Select Save to Cloud before switching accounts or leaving." :
-      "My Money is open. Changes are saved only after you select Save to Cloud." :
+      "Future Planner is open. Changes are saved only after you select Save to Cloud." :
       !ready ? "Checking your account storage…" :
       exists ? "Your saved plan is ready, but you're viewing the local browser demo." :
       "No saved plan yet. Choose how to start; signing in never uploads browser data.");
@@ -124,14 +124,14 @@ function renderState() {
 function updateDemoNotices() {
   if (banner) {
     if (active) {
-      banner.innerHTML = '<strong>My Money beta · fictional test data only.</strong> ' +
+      banner.innerHTML = '<strong>Future Planner beta · fictional test data only.</strong> ' +
         'Entries are separate from local demo data. Changes are not uploaded until you select Save to Cloud. ' +
         'Do not enter real financial information until security and privacy testing is complete.';
     } else if (demoBannerMarkup !== null) banner.innerHTML = demoBannerMarkup;
   }
   if (footerWarning) {
     footerWarning.textContent = active ?
-      "My Money draft · Manual save required · No bank connections" : footerWarningText;
+      "Future plan draft · Manual save required · No bank connections" : footerWarningText;
   }
   if (quickExpenseNote) quickExpenseNote.textContent = active ?
     "This adds a fictional expense to your planning draft. Select Save to Cloud to store it." :
@@ -156,7 +156,7 @@ function enterCloud(documentData) {
   version = 0;
   app.replaceDocument(clean);
   updateDemoNotices();
-  status("My Money opened. Edits need a manual Save to Cloud.");
+  status("Future Planner opened. Edits need a manual Save to Cloud.");
 }
 function changeIdentity(id) {
   if (id === accountId) return;
@@ -196,7 +196,7 @@ async function loadForAccount(id,attempt) {
 async function createWorkspace(copyDemo) {
   if (!ready || !store || exists || active || busy) return;
   if (copyDemo && !consent.checked) return;
-  if (copyDemo && !window.confirm("Upload a copy of your fictional browser demo records to My Money? Real financial information is not permitted in this beta.")) return;
+  if (copyDemo && !window.confirm("Upload a copy of your fictional browser demo records to Future Planner? Real financial information is not permitted in this beta.")) return;
   const candidate = copyDemo ? normalized(app.snapshot()) : emptyCloudDocument();
   const attempt=epoch;
   busy=true;status("Creating your saved plan…");
@@ -204,7 +204,7 @@ async function createWorkspace(copyDemo) {
     await store.save(candidate);
     if (attempt!==epoch) return;
     enterCloud(candidate);
-    status(copyDemo ? "Fictional demo copied to My Money.":"Blank saved plan created. Your local demo is preserved.");
+    status(copyDemo ? "Fictional demo copied to Future Planner.":"Blank saved plan created. Your local demo is preserved.");
   } catch(_) {
     if (attempt===epoch) status("Could not create workspace. Nothing from this browser was uploaded successfully. Reload and try again.");
   } finally {if (attempt===epoch){busy=false;renderState();}}
@@ -221,7 +221,7 @@ async function saveCloud() {
     if (attempt!==epoch) return;
     dirty=version!==editedVersion;
     status(dirty ? "An edit happened during saving. Select Save to Cloud again." :
-      "Your My Money changes are saved to your account.");
+      "Your future-planning changes are saved to your account.");
   } catch (_) {
     if (attempt===epoch) status("Cloud save failed or conflicted with another device. Your unsaved draft is still here. Export a backup before leaving.");
   } finally {if(attempt===epoch){busy=false;renderState();}}
@@ -244,7 +244,7 @@ async function reloadCloud() {
 async function openCloud() {
   if (!ready || !store || !exists || active || busy) return;
   const attempt=epoch;
-  busy=true;status("Opening My Money…");
+  busy=true;status("Opening Future Planner…");
   try {
     const result=await store.load();
     if (attempt!==epoch) return;
@@ -262,7 +262,7 @@ function leaveCloud() {
 }
 async function deleteCloud() {
   if (!ready || !store || !exists || busy) return;
-  if (!window.confirm("Permanently delete your saved My Money plan? This cannot be undone. Your browser demo remains unchanged.")) return;
+  if (!window.confirm("Permanently delete your saved Future Planner plan? This cannot be undone. Your browser demo remains unchanged.")) return;
   if (dirty && !window.confirm("Your current draft has unsaved changes that will be lost. Delete the saved plan anyway?")) return;
   const attempt=epoch;
   busy=true;status("Deleting your saved plan…");
@@ -290,10 +290,10 @@ $("#mr-cloud-delete").addEventListener("click",()=>{void deleteCloud();});
 
 window.moneyRebootCloud = {
   isActive: () => active,
-  markDirty() {if(!active)return;dirty=true;version++;status("Unsaved changes. Open My Money and select Save to Cloud.");},
+  markDirty() {if(!active)return;dirty=true;version++;status("Unsaved changes. Open Future Planner and select Save to Cloud.");},
   beforeSignOut() {
     if (busy) {window.alert("A cloud operation is in progress. Complete it before signing out.");return false;}
-    if (dirty && !window.confirm("My Money has unsaved edits. Sign out and discard those edits?"))return false;
+    if (dirty && !window.confirm("Future Planner has unsaved edits. Sign out and discard those edits?"))return false;
     return true;
   }
 };
