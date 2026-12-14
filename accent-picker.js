@@ -161,6 +161,9 @@ function recolor(color){
  if(color===DEFAULT){
   for(const rule of rules)rule.style.setProperty(rule.prop,rule.original,rule.priority);
   recolorInline(color);
+  // Restore stylesheet defaults when the user resets the theme.
+  root.style.removeProperty("--mr-theme-haze");
+  root.style.removeProperty("--bg");
   root.style.removeProperty("--mr-theme-picked");root.classList.remove("mr-theme-custom");
   return;
  }
@@ -169,6 +172,10 @@ function recolor(color){
   rule.style.setProperty(rule.prop,rule.original.replace(hexPattern,v=>isGreen(v)?rotate(v,h,s,l):v),rule.priority);
  }
  recolorInline(color);
+ // Keep the page-level dark canvas in sync even when CSSOM rule editing is
+ // unavailable or deferred by a browser. Only dark surface shades rotate.
+ root.style.setProperty("--mr-theme-haze",rotate("#103527",h,s,l));
+ root.style.setProperty("--bg",rotate("#07100e",h,s,l));
  root.classList.add("mr-theme-custom");
  root.style.setProperty("--mr-theme-picked",color);
 }
