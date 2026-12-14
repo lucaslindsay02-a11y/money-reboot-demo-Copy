@@ -1,0 +1,10 @@
+/* Stripe sandbox billing controls appear only after an authenticated server readiness check. */
+.mr-billing-test-panel{width:100%;padding:15px 0 0;border-top:1px solid #5b9371;color:#e4f9e9}
+.mr-billing-test-panel[hidden]{display:none!important}
+.mr-billing-test-panel strong{font-size:13px}
+.mr-billing-test-panel p{font-size:12px;line-height:1.5;margin:5px 0;color:#c1dcc9}
+.mr-billing-test-controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.mr-billing-test-controls button{background:#00df83;border:0;color:#10251d;font-weight:700;font-size:12px;padding:11px;flex:1 1 120px}
+.mr-billing-test-controls button[hidden]{display:none!important}
+.mr-billing-test-controls button:disabled{cursor:wait;opacity:.6}
+.mr-billing-return-notice{margin:12px 0;padding:12px 15px;border:1px solid #3d7152;border-radius:9px;background:#183526;color:#d7f5df;font-size:13px}
