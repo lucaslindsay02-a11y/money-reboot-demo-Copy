@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run local-only cloud adapter tests
-        run: node --test tests/cloud_store.mjs tests/cloud_workspace.mjs tests/reboot_ai.mjs tests/plus_membership.mjs
+        run: node --test tests/cloud_store.mjs tests/cloud_workspace.mjs tests/reboot_ai.mjs tests/plus_membership.mjs tests/stripe_contract.mjs
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
