@@ -26,7 +26,7 @@ All database mutations are service-role-only. Stripe events use a unique event l
 ## Missing private configuration (owner must complete in dashboards)
 
 1. In Money Reboot's Stripe sandbox, obtain the TEST secret key beginning sk_test_. Never share it through chat, a repository, or frontend JavaScript.
-2. Create a Stripe sandbox webhook destination at the exact webhook URL above for these events: checkout.session.completed, checkout.session.async_payment_succeeded, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, customer.subscription.paused, customer.subscription.resumed, invoice.paid, invoice.payment_failed, invoice.voided, invoice.marked_uncollectible, and charge.refunded.
+2. COMPLETED: Created and enabled Stripe sandbox webhook destination named Money Reboot Sandbox Subscriptions (ID we_1UmQht3sMfEtaFyhFfLMDQGU) targeting the exact webhook URL above and subscribed to the listed payment/subscription events. Do not create a duplicate destination; open this existing destination in the sandbox Stripe Dashboard to reveal its endpoint signing secret.
 3. Copy the endpoint-specific signing secret beginning whsec_.
 4. Open the Supabase Dashboard for project abgkkvkcslezrmbqxbht. Under Edge Functions secrets, save MONEY_REBOOT_STRIPE_TEST_KEY as the Stripe test key and MONEY_REBOOT_STRIPE_TEST_WEBHOOK_SECRET as the webhook signing secret. Do not publish either.
 5. When both secrets exist and have been verified, explicitly set MONEY_REBOOT_TEST_CHECKOUT_ENABLED=true and MONEY_REBOOT_TEST_WEBHOOK_ENABLED=true in Supabase secrets. Until these flags are set, test checkout and webhook processing fail closed.
