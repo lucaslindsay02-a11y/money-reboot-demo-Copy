@@ -1,9 +1,13 @@
-# Money Reboot browser/security QA: MANUAL trigger only.
-# No live billing, bank access, credentials or real financial data are used.
-# Unit and browser jobs are independent so one failure does not hide the other.
-name: Money Reboot — Manual QA
+# Money Reboot QA: runs on source changes and supports manual retesting.
+# Tests use a local static demo with no live billing, credentials or personal data.
+# A test run never deploys code or modifies customer subscriptions.
+name: Money Reboot — CI and Manual QA
 
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
