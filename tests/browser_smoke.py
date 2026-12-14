@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Money Reboot browser QA. No banking credentials, payments or real data.
+Run against a locally served checkout or an explicitly authorized demo URL:
+  python -m pip install playwright
+  python -m playwright install chromium
+  MONEY_REBOOT_BASE_URL=http://127.0.0.1:8765 python -m unittest -v tests.browser_smoke
+The suite uses a fresh browser context for each test, so saved demo data is isolated.
+"""
+import os
+import unittest
+
+from playwright.sync_api import sync_playwright, expect
+
+BASE_URL = os.environ.get("MONEY_REBOOT_BASE_URL", "http://127.0.0.1:8765")
+CHROMIUM_PATH = os.environ.get("CHROMIUM_PATH")  # optional system installation
+
+
+class MoneyRebootBrowserSmoke(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.runtime = sync_playwright().start()
+        launch = {"headless": True, "args": ["--no-sandbox"]}
+        if CHROMIUM_PATH:
+            launch["executable_path"] = CHROMIUM_PATH
+        cls.browser = cls.runtime.chromium.launch(**launch)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.runtime.stop()
+
+    def setUp(self):
+        self.context = self.browser.new_context(
+            viewport={"width": 1365, "height": 900}, locale="en-US",
+            timezone_id="America/Chicago", accept_downloads=True
+        )
+        self.page = self.context.new_page()
+        self.javascript_errors = []
+        self.page.on("pageerror", lambda error: self.javascript_errors.append(str(error)))
+        self.page.goto(BASE_URL, wait_until="domcontentloaded", timeout=30000)
+        self.page.locator("#nav").wait_for(timeout=15000)
+
+    def tearDown(self):
+        self.context.close()
+
+    def assert_no_errors(self):
+        self.assertEqual([], self.javascript_errors, "Uncaught browser JavaScript errors")
+
+    def open_group(self, name):
+        section = self.page.locator(f'#nav details[data-section="{name}"]')
+        self.assertEqual(section.count(), 1, f"Missing {name} navigation group")
+        if not section.evaluate("(e) => e.open"):
+            section.locator("summary").click()
+        expect(section).to_have_attribute("open", "")
+
+    def test_01_brand_and_navigation(self):
+        money = self.page.locator("#brand-home .brand-word-money")
+        reboot = self.page.locator("#brand-home .brand-word-reboot")
+        expect(money).to_be_visible()
+        expect(reboot).to_be_visible()
+        a = money.bounding_box()
+        b = reboot.bounding_box()
+        self.assertIsNotNone(a)
+        self.assertIsNotNone(b)
+        self.assertLess(abs(a["y"] - b["y"]), 9, "Logo should be one horizontal row")
+        self.assertLess(a["x"], b["x"], "Money should precede reboot.")
+        sections = self.page.locator('#nav details[data-section]')
+        self.assertGreaterEqual(sections.count(), 3)
+        self.open_group("planning")
+        expect(self.page.locator("#nav .mr-paycheck-tab")).to_be_visible()
+        self.assert_no_errors()
+
+    def test_02_quick_expense_and_monthly_review(self):
+        self.page.locator("#mr5-quick").click()
+        expect(self.page.locator("#mr5-expense-dialog")).to_be_visible()
+        self.page.locator("#mr5-amount").fill("42.75")
+        self.page.locator("#mr5-description").fill("QA Sample Groceries")
+        self.page.locator("#mr5-category").select_option("Food")
+        self.page.locator("#mr5-date").fill("2026-12-10")
+        self.page.locator('#mr5-expense-form button[type="submit"][value="save"]').click()
+        expect(self.page.locator("#mr5-expense-dialog")).to_be_hidden()
+        self.assertEqual(self.page.locator("#month").input_value(), "2026-12")
+        self.open_group("tracking")
+        self.page.locator('#nav button[onclick*="transactions"]').click()
+        expect(self.page.locator("#transactions")).to_contain_text("QA Sample Groceries")
+        self.page.locator("#nav .mr5-review-tab").click()
+        expect(self.page.locator("#mr5-review")).to_be_visible()
+        expect(self.page.locator("#mr5-expenses")).not_to_have_text("$0.00")
+        self.assert_no_errors()
+
+    def test_03_paycheck_planner_balances_and_navigation(self):
+        self.open_group("planning")
+        self.page.locator("#nav .mr-paycheck-tab").click()
+        expect(self.page.locator("#mr-paycheck")).to_be_visible()
+        self.page.locator("#mrp-date").fill("2026-12-13")
+        self.page.locator("#mrp-next").fill("2026-12-27")
+        self.page.locator("#mrp-pay").fill("2000")
+        self.page.locator("#mrp-spend").fill("500")
+        self.page.locator("#mrp-save").fill("250")
+        self.page.locator("#mrp-debt").fill("100")
+        expect(self.page.locator("#mrp-bills-total")).not_to_have_text("—")
+        self.page.locator("#mrp-spend").fill("999999")
+        expect(self.page.locator("#mrp-save-plan")).to_be_disabled()
+        expect(self.page.locator("#mrp-shortfall")).to_be_visible()
+        self.page.locator("#mrp-spend").fill("300")
+        expect(self.page.locator("#mrp-save-plan")).to_be_enabled()
+        self.page.locator("#mrp-save-plan").click()
+        expect(self.page.locator("#mrp-status")).to_contain_text("saved locally")
+        self.page.locator("#nav .pro-nav-button").click()
+        expect(self.page.locator("#pro-command-center")).to_be_visible()
+        expect(self.page.locator("#mr-paycheck")).to_be_hidden()
+        self.assert_no_errors()
+
+    def test_04_mobile_menu_accessibility(self):
+        self.context.close()
+        self.context = self.browser.new_context(
+            viewport={"width": 390, "height": 844}, is_mobile=True,
+            has_touch=True, locale="en-US", timezone_id="America/Chicago"
+        )
+        self.page = self.context.new_page()
+        self.javascript_errors = []
+        self.page.on("pageerror", lambda error: self.javascript_errors.append(str(error)))
+        self.page.goto(BASE_URL, wait_until="domcontentloaded", timeout=30000)
+        button = self.page.locator("#mr-mobile-nav-toggle")
+        expect(button).to_be_visible()
+        button.click()
+        expect(button).to_have_attribute("aria-expanded", "true")
+        group = self.page.locator('#nav details[data-section="planning"]')
+        if not group.evaluate("(e) => e.open"):
+            group.locator("summary").click()
+        self.page.locator("#nav .mr-paycheck-tab").click()
+        expect(button).to_have_attribute("aria-expanded", "false")
+        expect(self.page.locator("#mr-paycheck")).to_be_visible()
+        self.assert_no_errors()
+
+    def test_05_backup_download_and_demo_notice(self):
+        expect(self.page.locator(".mr-demo-banner")).to_contain_text("Demo")
+        with self.page.expect_download() as download_info:
+            self.page.locator('button[onclick="exportData()"]').click()
+        download = download_info.value
+        self.assertTrue(download.suggested_filename.endswith(".json"))
+        self.assert_no_errors()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
