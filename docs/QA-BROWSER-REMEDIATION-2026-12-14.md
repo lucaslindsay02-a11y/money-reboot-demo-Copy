@@ -43,3 +43,15 @@ Remediation now committed:
 - Tested the gradient custom-property mechanism (change and reset) using an isolated local Chromium page; validated matching JS/CSS properties and JS syntax. This is not a full app QA pass.
 
 **Next:** rerun the manual QA workflow on latest main. Do not deploy to the public site as a final verified release until both jobs pass.
+
+## Third manual QA run and Plus hero theme fix
+
+Run [49391327017](https://github.com/lucaslindsay02-a11y/money-reboot-demo-Copy/actions/runs/49391327017), commit `8120aa9f4a35b64c8d417088b703301bfc5479d4`:
+- Node: **40 passed, 0 failed**.
+- Chromium: **15 of 16 browser tests passed**.
+- The previously failing sidebar and dark-canvas checks passed.
+- One failure remains: `test_13_rainbow_color_picker_persists_and_resets` checks the first (mounted but hidden) `section`, which is a separately styled Plus hero; its radial background did not recolor.
+
+The revised theme now defines explicit CSS custom properties for the Plus hero's glow and two dark gradient stops. `accent-picker.css` applies them using a customized-theme selector, and `index.html` refreshes CSS/JS cache keys. The JavaScript parses successfully and a source-level property/selector/reset consistency check passed.
+
+**Not yet fully revalidated:** start a new manual GitHub Actions QA on the current main branch. Keep the live Render website on the last deployed commit until the Node and Chromium jobs both pass.
