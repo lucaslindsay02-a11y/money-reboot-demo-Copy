@@ -1,0 +1,73 @@
+
+/* Money Reboot — 2 minute monthly review / quick expense */
+#mr5-review[hidden],#mr5-expense-dialog:not([open]){display:none!important}
+#nav .mr5-review-tab{display:block;text-align:left;white-space:nowrap;font-weight:710;color:#c4eeda}
+#nav .mr5-review-tab.active{background:linear-gradient(100deg,#15583b,#123a29);color:#edfff5;box-shadow:inset 3px 0 0 #44e89c}
+.mr5-review-root{margin:12px 0 30px;display:grid;gap:16px;color:#eafff3}
+.mr5-intro{border:1px solid #367955;border-radius:19px;background:radial-gradient(ellipse at 100% 0,#205e394d,transparent 52%),linear-gradient(125deg,#142d20,#0e2119);display:flex;justify-content:space-between;align-items:center;gap:20px;padding:28px 29px}
+.mr5-eyebrow{font-size:10px;letter-spacing:.17em;font-weight:840;color:#69efab;text-transform:uppercase}
+.mr5-intro h2{color:#edfff5;font-size:clamp(25px,2.9vw,37px);letter-spacing:-.045em;margin:8px 0 9px;line-height:1.17}
+.mr5-intro p{max-width:660px;font-size:14px;color:#afcdb9;line-height:1.65;margin:0}
+.mr5-chip{font-size:11px;font-weight:650;color:#b9edcc;padding:8px 11px;border-radius:99px;border:1px solid #3e7755;background:#173b29;white-space:nowrap}
+.mr5-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.mr5-stats>div{background:linear-gradient(150deg,#142a1e,#0c1d15);border:1px solid #2e573e;border-radius:15px;padding:21px;min-width:0}
+.mr5-stats small{color:#bad8c4;display:block;font-size:12px;font-weight:630}
+.mr5-stats strong{color:#74f3af;display:block;font-size:clamp(21px,2.5vw,31px);line-height:1.3;letter-spacing:-.04em;margin:10px 0 5px;overflow-wrap:anywhere}
+.mr5-stats strong.mr5-negative{color:#ffba98}
+.mr5-stats span{display:block;color:#8fb9a1;font-size:11px;line-height:1.4}
+.mr5-dual{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.mr5-review-root .mr5-panel{border:1px solid #2f5a43;border-radius:17px;background:linear-gradient(150deg,#10271b,#0d1d15);padding:24px;min-width:0;box-shadow:0 10px 40px #0000001c;margin:0}
+.mr5-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:19px}
+.mr5-heading h3{font-size:21px;color:#e8fff1;margin:7px 0;letter-spacing:-.025em}
+.mr5-heading p{font-size:12px;color:#9fbeab;line-height:1.55;margin:0;max-width:370px}
+.mr5-count{white-space:nowrap;font-size:11px;font-weight:700;color:#b7f1d1;border-radius:99px;padding:6px 9px;background:#163b2a;border:1px solid #306346}
+.mr5-alerts{display:grid;gap:9px}
+.mr5-alert{border-radius:12px;background:#142d20;border:1px solid #2a6546;padding:15px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.mr5-alert.high{background:#30251b;border-color:#865c38}
+.mr5-alert.near{background:#2a291d;border-color:#6f6b3d}
+.mr5-alert strong{color:#e9fff4;font-size:13px;display:block;line-height:1.45}
+.mr5-alert.high strong{color:#ffe0c1}
+.mr5-alert.near strong{color:#f6edbb}
+.mr5-alert p{font-size:12px;color:#bad2bf;line-height:1.55;margin:5px 0 0}
+.mr5-alert button,.mr5-check-row button{border:1px solid #387651;background:#1e4630;color:#c9fbe0;font-size:11px;font-weight:680;border-radius:9px;padding:9px 10px;min-height:35px;cursor:pointer;white-space:nowrap}
+.mr5-alert button:hover,.mr5-check-row button:hover{background:#236642}
+.mr5-no-alert{padding:15px 16px;background:#143322;border:1px solid #327250;border-radius:11px;font-size:13px;color:#b8ebcd;line-height:1.6;margin-bottom:11px}
+.mr5-no-alert strong{color:#d6ffe4}.mr5-no-alert p{margin:5px 0 0;font-size:12px;color:#a9c9b6}
+.mr5-check-row{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:14px 0;border-bottom:1px solid #28513b}
+.mr5-check-row:last-child{border-bottom:0}
+.mr5-check-row label{display:flex;align-items:flex-start;gap:12px;cursor:pointer;min-width:0;flex:1}
+.mr5-check-row input{accent-color:#23e395;min-width:18px;width:18px;height:18px;margin:2px 0 0;cursor:pointer}
+.mr5-check-row label strong{font-size:13px;display:block;color:#e2fff0;line-height:1.4}
+.mr5-check-row label small{color:#a2bdab;font-size:11px;display:block;margin-top:4px;line-height:1.55}
+.mr5-check-row button{flex:0 0 auto}
+.mr5-explainer{font-size:11px;color:#87ac96;line-height:1.65;margin:13px 0 0}
+.mr5-story{font-size:16px!important;color:#d9f5e4!important;line-height:1.8!important;margin:4px 0 17px!important}
+.mr5-calm{background:#132f20;border-left:3px solid #377c55;padding:13px 15px;font-size:12px!important;line-height:1.7!important;color:#a2cdb6!important;margin:0!important}
+.mr5-next-summary{background:#123721;border:1px solid #36764e;border-radius:11px;padding:17px;color:#d1f5dd;font-size:14px;line-height:1.75;margin-bottom:16px}
+.mr5-secondary,.mr5-primary{cursor:pointer;min-height:43px;border-radius:10px;padding:11px 15px;font-size:12px;font-weight:750;white-space:nowrap}
+.mr5-secondary{color:#caefda;background:#193a2a;border:1px solid #3c7053}
+.mr5-primary{color:#062519;background:#29e698;border:1px solid #29e698}
+.mr5-secondary:hover,.mr5-primary:hover{filter:brightness(1.08)}
+.mr5-secondary:focus-visible,.mr5-primary:focus-visible,#mr5-quick:focus-visible{outline:2px solid #53efa4;outline-offset:3px}
+.mr5-disclaimer{font-size:12px;color:#92b49f;line-height:1.6;padding:5px}
+#mr5-quick{position:fixed;right:23px;bottom:22px;z-index:37;display:flex;align-items:center;justify-content:center;gap:9px;border:1px solid #5cf5aa;border-radius:99px;background:#21df92;color:#06301f;box-shadow:0 12px 46px #0008,0 0 15px #16d38940;padding:14px 19px;min-height:52px;font-size:14px;font-weight:850;cursor:pointer;transition:transform .14s ease,background .14s ease}
+#mr5-quick:hover{background:#51f2a9;transform:translateY(-2px)}
+#mr5-quick span{font-size:20px;line-height:1}
+#mr5-expense-dialog{width:min(92vw,495px);max-height:min(94vh,740px);overflow-y:auto;margin:auto;padding:27px 29px;border:1px solid #4b8c61;border-radius:20px;background:linear-gradient(150deg,#132c20,#0a1812);color:#edfff4;box-shadow:0 24px 100px #000c}
+#mr5-expense-dialog::backdrop{background:#000b;backdrop-filter:blur(4px)}
+.mr5-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:21px}
+.mr5-dialog-head h2{font-size:29px;color:#f0fff5;letter-spacing:-.04em;margin:7px 0}
+.mr5-dialog-head p{font-size:13px;color:#a7cbb5;margin:0}
+#mr5-close{display:flex;justify-content:center;align-items:center;width:33px;height:33px;min-width:33px;border-radius:10px;border:1px solid #376e4b;background:#19412b;color:#cffbdf;font-size:22px;cursor:pointer}
+#mr5-expense-form label{display:block;font-size:13px;font-weight:700;color:#c6ebd4;margin-top:14px}
+#mr5-expense-form input,#mr5-expense-form select{display:block;margin-top:7px;width:100%;min-height:51px;padding:13px 15px;font-size:15px;border:1px solid #377d52;background:#0a1d13;color:#f0fff6;border-radius:11px}
+#mr5-expense-form input:focus-visible,#mr5-expense-form select:focus-visible{outline:2px solid #5cf5a9;outline-offset:2px}
+#mr5-expense-form input::placeholder{color:#829e8e}
+.mr5-form-note{color:#99b6a6;font-size:11px;line-height:1.6;margin:15px 0}
+.mr5-form-buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:17px}
+#mr5-toast{position:fixed;bottom:89px;right:21px;z-index:45;visibility:hidden;opacity:0;pointer-events:none;max-width:min(90vw,420px);background:#193f2c;border:1px solid #47d995;border-radius:11px;color:#eafff1;padding:12px 16px;font-size:13px;font-weight:700;box-shadow:0 8px 35px #0008;transition:opacity .2s}
+#mr5-toast.shown{visibility:visible;opacity:1}
+@media(max-width:1160px){.mr5-dual{grid-template-columns:1fr}.mr5-intro{flex-wrap:wrap}}
+@media(max-width:740px){.mr5-intro{padding:21px 19px}.mr5-stats{gap:8px}.mr5-stats>div{padding:13px}.mr5-stats strong{font-size:clamp(17px,3.8vw,25px)}.mr5-stats small,.mr5-stats span{font-size:10px}.mr5-review-root .mr5-panel{padding:20px 17px}#mr5-quick{right:13px;bottom:12px;min-height:49px;padding:11px 15px;font-size:13px}.mr5-review-root{padding-bottom:65px}}
+@media(max-width:510px){.mr5-stats{grid-template-columns:1fr 1fr}.mr5-stats>div:last-child{grid-column:1/-1}.mr5-alert{flex-direction:column;align-items:flex-start}.mr5-check-row{align-items:flex-start;flex-direction:column;gap:8px}.mr5-check-row button{align-self:flex-end}.mr5-dialog-head h2{font-size:26px}#mr5-expense-dialog{padding:23px 19px}.mr5-form-buttons{flex-direction:column}.mr5-form-buttons button{width:100%}}
+@media(prefers-reduced-motion:reduce){#mr5-quick,#mr5-toast{transition:none}}
