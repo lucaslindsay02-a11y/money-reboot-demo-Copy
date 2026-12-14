@@ -45,6 +45,14 @@ The Supabase function gateway has verify_jwt=false for both functions by design.
 - **Database transition tests:** Isolated SQL tests validated past_due, successful extension on renewal, cancellation, expired-membership rejection, duplicate-event deduplication, and stale-event ordering. Synthetic transitions were rolled back.
 - Both synthetic QA subscriptions were closed/expired in Stripe test mode; the original Plus sandbox subscription remains active. No live customer charges and no personal finance data were used.
 
+## Ready-to-advance recurring renewal fixture
+
+- A separate sandbox **test clock** named **Money Reboot QA — Monthly Renewal** is attached to a synthetic Basic subscriber.
+- The first $9.99 invoice is paid and the isolated subscription is active. No Supabase Auth ID is attached, so events from this test subscription cannot change a real membership.
+- Frozen clock date: **December 14, 2026 at 05:18:36 UTC**. Next renewal: **January 14, 2027 at 05:18:36 UTC** (January 13, 11:18 PM Central).
+- The connected Stripe tool can create and read these sandbox resources but cannot advance a test clock. To complete the genuine renewal test, open the **Stripe sandbox → Billing → Subscriptions → Test clocks**, select **Money Reboot QA — Monthly Renewal**, and advance to a few minutes after January 14, 2027, 05:18:36 UTC. Then verify Stripe issues a second $9.99 paid invoice and the webhook records receipt. Do not advance a clock attached to a real customer.
+- This currently verifies Stripe-side renewal and signed webhook delivery, not payment access for another Supabase test user. The full authenticated user and renewal access path still requires an isolated test login.
+
 ## Still requiring end-to-end testing
 
 - Verify email confirmation and test-user auth; never enter genuine personal financial data in the static beta.
