@@ -1,0 +1,39 @@
+/* Money Reboot identity beta — responsive sidebar and account dialog */
+#mr-account-menu{width:100%;min-width:0;display:grid;gap:8px;padding:15px 7px;margin-top:14px;border-top:1px solid #31513c}
+#mr-account-menu button{width:100%;font-size:12px;text-align:center;border:1px solid #357952;border-radius:10px;padding:12px 9px;font-weight:760;background:#164d30;color:#eafff3;white-space:normal;min-height:42px}
+#mr-account-menu #mr-account-logout{background:#183025;border-color:#46614f}
+#mr-account-menu #mr-account-email{color:#9ddfbd;overflow-wrap:anywhere;font-size:11px;line-height:1.5}
+#mr-account-menu [hidden],#mr-account-dialog [hidden]{display:none!important}
+#mr-account-dialog{width:min(calc(100vw - 24px),440px);max-height:min(calc(100dvh - 30px),740px);overflow-y:auto;padding:0;background:#101e17;color:#e6fff0;border:1px solid #47875b;border-radius:21px;box-shadow:0 30px 100px #000b}
+#mr-account-dialog::backdrop{background:#020d08d9;backdrop-filter:blur(6px)}
+#mr-account-dialog .mr-account-card{position:relative;padding:29px clamp(20px,4vw,33px) 26px}
+#mr-account-close{position:absolute;right:17px;top:15px;padding:0;border:0;background:none;color:#b6d7c1;width:32px;height:32px;font-size:26px}
+#mr-account-dialog .mr-account-symbol{width:49px;height:49px;display:grid;place-items:center;font-size:30px;color:#8df8b8;background:linear-gradient(145deg,#246e45,#113b28);border:1px solid #4eaa76;border-radius:13px;margin-bottom:17px}
+#mr-account-dialog .mr-account-kicker{font-size:10px;letter-spacing:.12em;color:#6cdaa0;font-weight:810}
+#mr-account-title{font-size:clamp(24px,6vw,30px);letter-spacing:-.04em;margin:8px 0 5px;color:#ecfff3}
+#mr-account-description{font-size:13px;color:#a3cdb5;line-height:1.6;margin:0 0 18px}
+#mr-account-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:#0a1911;border:1px solid #2c543a;border-radius:12px;padding:4px;margin:0 0 20px}
+#mr-account-tabs button{font-size:12px;font-weight:720;padding:10px 5px;border:0;background:transparent;color:#a7c8b3;border-radius:9px}
+#mr-account-tabs button[aria-pressed=true]{background:#20583a;color:#e9fff3;box-shadow:inset 0 0 0 1px #348c5e}
+#mr-account-form{display:grid;grid-template-columns:1fr;gap:10px;margin:0}
+#mr-account-form label{font-size:12px;font-weight:730;color:#c9ecd5}
+#mr-account-form input{display:block;width:100%;min-width:0;min-height:47px;margin:0 0 4px;border:1px solid #3a6c50;border-radius:10px;background:#081910;padding:11px 13px;font-size:14px;color:#fff;outline:none}
+#mr-account-form input:focus-visible{outline:2px solid #5aefaa;outline-offset:1px}
+#mr-account-password-wrap{position:relative}
+#mr-account-password-wrap input{padding-right:67px}
+#mr-account-toggle{position:absolute;top:5px;right:5px;font-size:11px;background:#1e442f;border:0;color:#9beabf;padding:9px;border-radius:7px}
+#mr-account-form .mr-account-primary{background:#31e699;color:#0a2718;font-weight:790;min-height:48px;border:0;border-radius:10px;margin-top:8px}
+#mr-account-form .mr-account-primary:disabled{opacity:.6}
+#mr-account-form #mr-account-forgot,#mr-account-form #mr-account-back{background:none;border:0;color:#8ce7b4;justify-self:start;padding:4px 0;font-size:12px;font-weight:650}
+#mr-account-message{margin:0;min-height:18px;font-size:12px;line-height:1.55;color:#8bf0b3;overflow-wrap:anywhere}
+#mr-account-message.mr-account-error{color:#ffb7a1}
+.mr-account-note{font-size:11px;line-height:1.65;border:1px solid #395d44;background:#173122;border-radius:11px;color:#a8d5b9;padding:12px;margin-top:20px}
+.mr-account-note strong{color:#e6fff1}
+#mr-account-menu button:focus-visible,#mr-account-dialog button:focus-visible{outline:2px solid #64f5ac;outline-offset:2px}
+@media(max-width:800px){
+body.mr-nav-ready header>#mr-account-menu{grid-column:1/-1;grid-row:3;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0;padding:3px 0 0;border-top:0}
+body.mr-nav-ready header>#mr-account-menu button{width:auto;padding:8px 13px;min-height:36px}
+body.mr-nav-ready header>#mr-account-menu #mr-account-email{font-size:11px;max-width:60vw}
+}
+@media(max-width:430px){#mr-account-dialog .mr-account-card{padding:24px 19px}#mr-account-menu button{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#mr-account-dialog::backdrop{backdrop-filter:none}}
