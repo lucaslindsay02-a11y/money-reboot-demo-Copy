@@ -3,7 +3,7 @@
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   box-sizing:border-box;flex:0 0 auto;min-height:38px;padding:8px 12px;
   border:1px solid #466356;border-radius:10px;background:#18281f;color:#dceee3;
-  font:750 12px/1.4 inherit;cursor:pointer;white-space:nowrap;
+  font-family:inherit;font-weight:750;font-size:12px;line-height:1.4;cursor:pointer;white-space:nowrap;
 }
 #mr-theme-open:hover{background:#253d30;border-color:#738b7b}
 #mr-theme-open:focus-visible,#mr-theme-dialog button:focus-visible,
