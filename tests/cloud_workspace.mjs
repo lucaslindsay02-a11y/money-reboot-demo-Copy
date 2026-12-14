@@ -1,0 +1,133 @@
+/* Mock-only integration tests. No Supabase accounts or real data. */
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+import {test} from "node:test";
+import {strict as assert} from "node:assert";
+
+const clone = value => JSON.parse(JSON.stringify(value));
+function empty() {return {tx:[],budget:{},goal:[],debt:[],sub:[],assets:[],bills:[],billPaid:{},review:{},paycheckPlans:[]};}
+function harness() {
+  const files = new Map(), nodes = new Map(), events = {};
+  let userId = "accountA", consent = true, fail = false, appData = {...empty(),tx:[{name:"Fictional Local",amount:10,date:"2026-12-13",type:"Expense",category:"Food"}]};
+  function element(tag="div"){
+    const handlers = {}; let id="",html="";
+    const e = {
+      tagName:tag.toUpperCase(),hidden:false,disabled:false,checked:false,textContent:"",open:false,
+      classList:{toggle(){}},addEventListener(name,fn){(handlers[name]??=[]).push(fn)},
+      async click(){for(const fn of (handlers.click||[]))await fn({target:e,preventDefault(){}});},
+      async change(){for(const fn of (handlers.change||[]))await fn({target:e});},
+      after(){},showModal(){this.open=true},close(){this.open=false},setAttribute(){},
+    };
+    Object.defineProperty(e,"id",{get(){return id},set(value){id=value;nodes.set("#"+value,e)}});
+    Object.defineProperty(e,"innerHTML",{get(){return html},set(value){
+      html=value;
+      for(const match of value.matchAll(/id="([^"]+)"/g)){
+        if(!nodes.has("#"+match[1])){const child=element();child.id=match[1];}
+      }
+    }});
+    return e;
+  }
+  for(const id of ["mr-account-menu","mr-demo-banner","mr-data-warning"])element().id=id;
+  nodes.set(".mr-demo-banner",nodes.get("#mr-demo-banner"));
+  const document = {querySelector:selector=>nodes.get(selector)||null,createElement:element,body:{append(){}}};
+  const app = {snapshot:()=>clone(appData),replaceDocument:payload=>{appData=clone(payload)}};
+  const client = {auth:{async getUser(){return {data:{user:userId?{id:userId}:null},error:null}}}};
+  const window = {moneyRebootApp:app,moneyRebootAuthClient:client,
+    confirm(){return consent},alert(){},addEventListener(name,fn){events[name]=fn}};
+  function createStore() {
+    const pinned=userId;let revision=null;
+    return {
+      async load(){
+        if(userId!==pinned)throw Error("Account changed");
+        const saved=files.get(pinned);revision=saved?.revision??null;
+        return {document:saved?clone(saved.payload):null,revision};
+      },
+      async save(payload){
+        if(fail)throw Error("Network failed");
+        if(userId!==pinned)throw Error("Account changed");
+        const saved=files.get(pinned);
+        if((saved?.revision??null)!==revision)throw Error("Revision conflict");
+        revision=(revision||0)+1;files.set(pinned,{revision,payload:clone(payload)});
+        return {revision};
+      },
+      async removeDocument(){
+        if(userId!==pinned)throw Error("Account changed");
+        files.delete(pinned);revision=null;return {removed:true};
+      }
+    };
+  }
+  const script=readFileSync(new URL("../cloud/cloud_workspace.mjs",import.meta.url),"utf8")
+    .replace(/^import\s+\{[^}]+\}\s+from\s+"[^"]+";\n/m,"");
+  runInNewContext(script,{window,document,createCloudDocumentStore:createStore,emptyCloudDocument:empty,console});
+  const tick=async()=>{for(let i=0;i<15;i++)await Promise.resolve();};
+  const $=id=>nodes.get("#"+id);
+  return {
+    tick,$,files,window,app,
+    get data(){return appData},
+    set user(value){userId=value;events["moneyreboot:auth"]({detail:{userId:value}})},
+    set consent(value){consent=value},
+    set fail(value){fail=value},
+    edit(value){
+      appData.tx.push({name:value,amount:15,date:"2026-12-13",type:"Expense",category:"Food"});
+      window.moneyRebootCloud.markDirty();
+    }
+  };
+}
+
+test("cloud workspace does not auto-upload demo data and preserves signed-out isolation", async()=>{
+  const h=harness();
+  await h.tick();
+  assert.equal(h.files.size,0);
+  assert.equal(h.window.moneyRebootCloud.isActive(),false);
+  assert.equal(h.data.tx[0].name,"Fictional Local");
+  await h.$("mr-cloud-start").click();
+  await h.tick();
+  assert.equal(h.files.get("accountA").payload.tx.length,0);
+  assert.equal(h.window.moneyRebootCloud.isActive(),true);
+  h.edit("Private A");
+  assert.equal(h.files.get("accountA").payload.tx.length,0);
+  assert.match(h.$("mr-cloud-pill").textContent,/Not saved/);
+  await h.$("mr-cloud-save").click();
+  await h.tick();
+  assert.equal(h.files.get("accountA").payload.tx[0].name,"Private A");
+  h.user=null;
+  assert.equal(h.data.tx[0].name,"Fictional Local");
+  assert.equal(h.window.moneyRebootCloud.isActive(),false);
+  h.user="accountB";
+  await h.tick();
+  assert.equal(h.files.has("accountB"),false);
+  assert.equal(h.data.tx[0].name,"Fictional Local");
+  await h.$("mr-cloud-start").click();
+  await h.tick();
+  assert.equal(h.files.get("accountB").payload.tx.length,0);
+  h.edit("Private B");
+  h.consent=false;
+  assert.equal(h.window.moneyRebootCloud.beforeSignOut(),false);
+  h.consent=true;
+  assert.equal(h.window.moneyRebootCloud.beforeSignOut(),true);
+  h.user=null;
+  assert.equal(h.data.tx[0].name,"Fictional Local");
+  h.user="accountA";
+  await h.tick();
+  assert.equal(h.data.tx[0].name,"Private A");
+  assert.equal(h.files.get("accountB").payload.tx.length,0);
+});
+
+test("cloud save errors preserve unsaved drafts without changing remote data",async()=>{
+  const h=harness();
+  await h.tick();
+  await h.$("mr-cloud-start").click();
+  await h.tick();
+  h.edit("Waiting");
+  h.fail=true;
+  await h.$("mr-cloud-save").click();
+  await h.tick();
+  assert.match(h.$("mr-cloud-pill").textContent,/Not saved/);
+  assert.equal(h.files.get("accountA").payload.tx.length,0);
+  assert.equal(h.data.tx[0].name,"Waiting");
+  h.fail=false;
+  await h.$("mr-cloud-save").click();
+  await h.tick();
+  assert.equal(h.files.get("accountA").payload.tx[0].name,"Waiting");
+  assert.doesNotMatch(h.$("mr-cloud-pill").textContent,/Not saved/);
+});
