@@ -142,8 +142,12 @@ html.mr-theme-custom body header #brand-home .brand-word-reboot{
 html.mr-theme-custom body main button.primary{
   background-color:var(--mr-theme-action,#21df94);
 }
-html.mr-theme-custom body header>#mr-pro-sidebar-card>.pro-nav-button{
-  background-color:var(--mr-theme-pro,#24583b);
+html.mr-theme-custom body header>#mr-pro-sidebar-card>.pro-nav-button,
+html.mr-theme-custom body header>#mr-pro-sidebar-card>.pro-nav-button.active,
+html.mr-theme-custom body header>#mr-pro-sidebar-card>.pro-nav-button:hover{
+  /* The navigation component uses a background shorthand, including for its
+     active state. Explicitly override it for a customized theme only. */
+  background:var(--mr-theme-pro,#24583b) !important;
 }
 html.mr-theme-custom body #mr-top-account-actions #mr-account-menu button:not(#mr-account-logout){
   background-color:var(--mr-theme-login,#155436);
