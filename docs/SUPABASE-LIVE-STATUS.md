@@ -64,3 +64,14 @@ This verifies schema and grants, but **does not yet prove cross-account isolatio
 https://supabase.com/docs/guides/database/postgres/row-level-security  
 https://supabase.com/docs/guides/auth
 
+
+
+## Account signup and reversible database-isolation check — December 13, 2026
+
+- Confirmed **1 account**, **1 email-confirmed account**, and **1 account with a recorded sign-in** using Supabase Auth metadata. No identifying email or user ID included in this report.
+- Verified that `public.money_reboot_documents` still has **0 rows**.
+- Executed a **transactional, simulated RLS isolation test** with the confirmed owner ID and a synthetic outsider JWT subject. Within the transaction, the owner could insert/read/update/delete a fictional document, revisions incremented, and the outsider could not read/update/delete/forge-insert the owner's record. The test explicitly ran `ROLLBACK`, leaving zero documents.
+- Reproducible SQL: `supabase/tests/transactional_isolation.sql`.
+- **Limit:** This tests PostgreSQL policies with simulated JWT claims. It is **not** a real two-user, authenticated API/JWT end-to-end test; that gate remains open.
+- Supabase Auth security advisor currently reports one **warning**: leaked password protection is disabled. Supabase documents that its leaked-password check requires **Pro or above**. The current MoneyReboot organization is on the **Free plan**. Do not upgrade without owner authorization; consider stronger free-tier password policy and rate limiting, and review https://supabase.com/docs/guides/auth/password-security.
+- No extra cloud project, test account, real financial records, or payment subscription was created.
