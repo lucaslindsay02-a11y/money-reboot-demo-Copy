@@ -276,7 +276,11 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(page).to_contain_text("Subscriptions coming soon")
         expect(page).to_contain_text("What Plus adds to Basic")
         # Public visitors can compare plans, but can't run premium features.
-        self.assertEqual(0, page.locator("button, input, select, textarea, form").count())
+        # Sandbox checkout mounts three test buttons but they are deliberately
+        # hidden until the visitor signs in and the server approves TEST mode.
+        # Count interactive controls that are visible, not dormant DOM nodes.
+        self.assertEqual(0, page.locator("button:visible, input:visible, select:visible, textarea:visible, form:visible").count())
+        self.assertEqual(3, page.locator("#mr-billing-test-panel button[hidden]").count())
         self.assertEqual(0, page.locator("#pro-forecast-graph, #pro-scenario-amount").count())
         self.assertEqual(0, self.page.locator("#mr-reboot-ai").count())
         self.assertEqual(0, self.page.locator("script[src*='reboot-ai.js']").count())
@@ -299,7 +303,9 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(status).to_be_visible()
         expect(status).not_to_have_text("")
         self.assertNotIn("verified Plus membership record", status.inner_text())
-        self.assertEqual(0, self.page.locator("#pro-command-center button, #pro-command-center input").count())
+        # Hidden sandbox controls must stay inaccessible to signed-out users.
+        self.assertEqual(0, self.page.locator("#pro-command-center button:visible, #pro-command-center input:visible").count())
+        self.assertEqual(3, self.page.locator("#mr-billing-test-panel button[hidden]").count())
         self.assertEqual(0, self.page.locator("#mr-reboot-ai").count())
         self.assert_no_errors()
 
