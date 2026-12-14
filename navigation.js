@@ -106,9 +106,9 @@
   proCard.setAttribute("aria-label","Money Reboot Plus");
   proCard.innerHTML='<div class="mr-pro-card-eyebrow">✦ PREMIUM PLANNING</div>'+
     '<strong class="mr-pro-card-title">Money Reboot Plus</strong>'+
-    '<p class="mr-pro-card-desc">More tools, only when you want them.</p>';
+    '<p class="mr-pro-card-desc">Compare free and Plus features.</p>';
   proButton.innerHTML='<span aria-hidden="true">✦</span> Explore Plus <span class="mr-pro-nav-arrow" aria-hidden="true">↗</span>';
-  proButton.setAttribute("aria-label","Explore Money Reboot Plus preview");
+  proButton.setAttribute("aria-label","View Money Reboot Plus features and planned pricing");
   proCard.append(proButton);
   header.append(proCard);
 
