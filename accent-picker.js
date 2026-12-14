@@ -170,7 +170,10 @@ const surfaceColors=Object.freeze({
  "--mr-theme-action":"#21df94",
  "--mr-theme-pro":"#24583b",
  "--mr-theme-login":"#155436",
- "--mr-theme-kicker":"#a1c3b0"
+ "--mr-theme-kicker":"#a1c3b0",
+ "--mr-theme-plus-hero-glow":"#27774e33",
+ "--mr-theme-plus-hero-top":"#13281d",
+ "--mr-theme-plus-hero-bottom":"#0e1f17"
 });
 function recolor(color){
  if(color===DEFAULT){
