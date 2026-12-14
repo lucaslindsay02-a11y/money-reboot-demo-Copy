@@ -12,7 +12,7 @@
  const panel=document.createElement("div");
  panel.id="mr-billing-test-panel";
  panel.className="mr-billing-test-panel";
- panel.hidden=true;
+ panel.hidden=false;
  const heading=document.createElement("strong");
  heading.textContent="Stripe test billing";
  const text=document.createElement("p");
@@ -26,13 +26,20 @@
  const portal=document.createElement("button");
  portal.type="button";portal.textContent="Test billing portal";
  controls.append(basic,plus,portal);
+ basic.hidden=true;plus.hidden=true;portal.hidden=true;
  const notice=document.createElement("p");notice.setAttribute("role","status");
  notice.setAttribute("aria-live","polite");
  panel.append(heading,text,controls,notice);
+ notice.textContent="Sign in using Log In / Sign Up at the top-right to check Stripe sandbox checkout.";
  target.append(panel);
  let sequence=0;
  let busy=false;
- const hide=()=>{panel.hidden=true;notice.textContent="";if(unavailable)unavailable.hidden=false;};
+ const hide=(reason)=>{
+  panel.hidden=false;
+  basic.hidden=true;plus.hidden=true;portal.hidden=true;
+  notice.textContent=reason||"Sign in using Log In / Sign Up at the top-right to check Stripe sandbox checkout.";
+  if(unavailable)unavailable.hidden=false;
+ };
  async function session(){
   const client=window.moneyRebootAuthClient;
   if(!client?.auth?.getSession || !client?.auth?.getUser)return null;
@@ -68,7 +75,8 @@
   try{
    const result=await request("status");
    if(current!==sequence)return;
-   if(result.environment!=="test"||result.checkoutReady!==true){hide();return;}
+   if(result.environment!=="test"){hide("Unable to verify the Stripe sandbox environment. No checkout is available.");return;}
+   if(result.checkoutReady!==true){hide("Test checkout is not ready on the server. Confirm the Supabase sandbox secrets are saved, then sign out and back in.");return;}
    panel.hidden=false;
    if(unavailable)unavailable.hidden=true;
    const subscribed=["basic","plus"].includes(result.membership);
@@ -77,7 +85,17 @@
    notice.textContent=subscribed
     ? "Your verified sandbox membership is "+result.membership+". Test plan switching is still disabled."
     : "Your account is ready for a sandbox checkout. Test card numbers only.";
-  }catch{if(current===sequence)hide();}
+  }catch(error){
+   if(current!==sequence)return;
+   const message=String(error?.message||"");
+   if(/Sign in to your Money Reboot account first/i.test(message))
+    hide("Sign in using Log In / Sign Up at the top-right, then return to Plus to see the sandbox checkout buttons.");
+   else if(/Failed to fetch|NetworkError/i.test(message))
+    hide("Could not reach the sandbox billing service. Check your connection and refresh the page.");
+   else if(/Sign in with a verified Money Reboot account/i.test(message))
+    hide("Your session needs to be verified. Sign out, sign in again, and return to Plus.");
+   else hide("Sandbox billing verification failed: "+(message||"Please refresh the page and try again.").slice(0,160));
+  }
  }
  async function act(action,plan){
   if(busy)return;
