@@ -95,7 +95,10 @@ test("forged, modified, stale and unsigned webhooks are rejected",()=>{
   assert.throws(()=>verifyStripeWebhook(body,sign(body,{secret:"whsec_wrong"}),webhookSecret,{nowMs:nowSec*1000}),/signature mismatch/);
   assert.throws(()=>verifyStripeWebhook(body,sign(body,{timestamp:nowSec-600}),webhookSecret,{nowMs:nowSec*1000}),/timestamp outside/);
   assert.throws(()=>verifyStripeWebhook(body,"t="+nowSec+",v1=malformed",webhookSecret,{nowMs:nowSec*1000}),/valid Stripe v1/);
-  assert.throws(()=>verifyStripeWebhook(body,"",webhookSecret,{nowMs:nowSec*1000}),/missing/);
+  // Empty headers have no timestamp. A non-string header is a missing signature configuration.
+  // Both must be rejected; their exact error reasons are intentionally different.
+  assert.throws(()=>verifyStripeWebhook(body,"",webhookSecret,{nowMs:nowSec*1000}),/Invalid webhook timestamp/);
+  assert.throws(()=>verifyStripeWebhook(body,null,webhookSecret,{nowMs:nowSec*1000}),/signature missing/);
 });
 
 test("subscription eligibility fails closed for canceled paused expired or wrong price",()=>{
