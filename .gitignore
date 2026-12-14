@@ -1,0 +1,36 @@
+# Prevent accidental publication of credentials from this PUBLIC repo.
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+*.secret
+*service-role*.json
+*service_role*.json
+
+# Local databases, user data and exports.
+*.sqlite
+*.sqlite3
+*.db
+private-data/
+user-data/
+exports/
+
+# Tooling and test artifacts.
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+playwright-report/
+test-results/
+.coverage
+coverage/
+supabase/.temp/
+supabase/.branches/
+
+.DS_Store
+Thumbs.db
