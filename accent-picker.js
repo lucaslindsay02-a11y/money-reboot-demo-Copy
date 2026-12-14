@@ -38,12 +38,42 @@ function isGreen(token){
  const [h,s,l]=toHsl(data.rgb);
  return h>=90&&h<=191&&s>=0.12&&l>0.012;
 }
+// Color the ACCENTS, not the canvas. The original version rotated every
+// green-tinted background gradient, including body and card surfaces.
 const rules=[];
+function isAccentBackground(selector,prop,original){
+ const name=prop.toLowerCase();
+ if(!/^background(?:-|$)/.test(name))return true;
+ // Dark page and panel surfaces must remain unchanged, regardless of hue.
+ const sel=String(selector||"").toLowerCase();
+ const interactive=/(?:button|\.primary\b|\.active\b|\.selected\b|\.checked\b|:hover|:focus|:checked|:selected|\.bar\s+i\b|\.mr-column\b|\.mr-chart-key\s+i\b|\.pro-score-ring\b|\.pro-nav-pill\b|\.mrp-dot\b|\.mrp-meter\b|\.mrp-segment\b|\.pro-example\b|::selection|scrollbar-thumb|\.mrp-button|\.mr-btn\b|\.mr-nav-chevron)/.test(sel);
+ if(interactive)return true;
+ // A bright, saturated green fill is an accent even if it is not a button.
+ // Deep green fills/gradients are treated as surfaces and never recolored.
+ const tokens=original.match(hexPattern)||[];
+ return tokens.some(token=>{
+  if(!isGreen(token))return false;
+  const [h,s,l]=toHsl(parseToken(token).rgb);
+  return s>0.40&&l>0.43;
+ });
+}
+function shouldTheme(selector,prop,original){
+ const name=prop.toLowerCase();
+ // Keep base dark surfaces and backdrop variables unchanged.
+ if(/^(--bg|--panel|--surface|--background|--page-bg|--card-bg)$/.test(name))return false;
+ if(name==="background"||name==="background-color"||name==="background-image"){
+  return isAccentBackground(selector,name,original);
+ }
+ // Recolor the other green accents: labels, logo, borders, icons, glows,
+ // outlines, underlines, selection and custom accent variables.
+ return true;
+}
 function scan(group){
  for(const rule of Array.from(group||[])){
   if(rule.style)for(const prop of Array.from(rule.style)){
    const original=rule.style.getPropertyValue(prop);
-   if((original.match(hexPattern)||[]).some(isGreen))
+   if((original.match(hexPattern)||[]).some(isGreen) &&
+      shouldTheme(rule.selectorText,prop,original))
     rules.push({style:rule.style,prop,original,priority:rule.style.getPropertyPriority(prop)});
   }
   try{if(rule.cssRules)scan(rule.cssRules)}catch(_){}
