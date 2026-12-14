@@ -9,7 +9,7 @@
   const n=v=>Number.isFinite(Number(v))?Math.max(0,Number(v)):0;
   const selectedMonth=()=>$("#month")?.value||new Date().toISOString().slice(0,7);
   const fullDate=(m,d)=>{const [y,mo]=m.split("-").map(Number);const last=new Date(y,mo,0).getDate();return `${m}-${String(Math.max(1,Math.min(last,Number(d)||1))).padStart(2,"0")}`;};
-  const validDate=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(new Date(s+"T12:00:00").getTime());
+  const validDate=s=>{if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const [y,m,d]=s.split("-").map(Number);return y>=1900&&y<=2200&&m>=1&&m<=12&&d>=1&&d<=new Date(y,m,0).getDate();};
   const ensureBills=()=>{
     if(!Array.isArray(data.bills))data.bills=[];
     if(!data.billPaid||typeof data.billPaid!=="object"||Array.isArray(data.billPaid))data.billPaid={};
