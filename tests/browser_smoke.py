@@ -195,6 +195,16 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assertEqual("#4c9dff", self.page.evaluate(
             "() => localStorage.getItem('mr-accent-color-v1')"
         ))
+        # The Plus navigation button animates background-color for 160 ms.
+        # Wait for its computed value to change instead of inspecting the
+        # very first transition frame (which still reports original green).
+        self.page.wait_for_function(
+            """original => {
+                const button = document.querySelector('#mr-pro-sidebar-card .pro-nav-button');
+                return button && getComputedStyle(button).backgroundColor !== original;
+            }""",
+            arg=original["pro"], timeout=4000
+        )
         updated = self.page.evaluate("""() => {
             const css = selector => getComputedStyle(document.querySelector(selector));
             return {
@@ -212,21 +222,6 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         }""")
         # ALL original emerald shades should recolor, including tinted
         # surfaces. Their brightness stays dark, and the wheel stays rainbow.
-        if original["pro"] == updated["pro"]:
-            details = self.page.evaluate("""() => {
-                const b=document.querySelector('#mr-pro-sidebar-card .pro-nav-button');
-                const s=b ? getComputedStyle(b) : null;
-                return {
-                    custom: document.documentElement.classList.contains('mr-theme-custom'),
-                    rootTheme: document.documentElement.style.getPropertyValue('--mr-theme-pro'),
-                    button: b?.outerHTML?.slice(0, 650),
-                    inline: b?.style?.cssText,
-                    matched: Boolean(b?.matches('body header>#mr-pro-sidebar-card>.pro-nav-button')),
-                    computed: s ? {background:s.background,backgroundColor:s.backgroundColor} : null,
-                    selected: localStorage.getItem('mr-accent-color-v1'),
-                };
-            }""")
-            print("PLUS_THEME_DIAGNOSTIC", details, flush=True)
         for key in ("body", "sidebar", "panel", "logo", "action", "pro", "login", "picker"):
             self.assertNotEqual(original[key], updated[key], key)
         self.assertEqual(original["rainbow"], updated["rainbow"])
