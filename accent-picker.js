@@ -32,11 +32,13 @@ function luminance(rgb){
 }
 const originHue=toHsl(hexRgb(DEFAULT))[0];
 const hexPattern=/#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})(?![0-9a-f])/gi;
+// Keep near-white text neutral and nearly-black text dark. Only true green
+// accent hues are recolored; the readable layout and backgrounds stay stable.
 function isGreen(token){
  const data=parseToken(token);
  if(!data)return false;
  const [h,s,l]=toHsl(data.rgb);
- return h>=90&&h<=191&&s>=0.12&&l>0.012;
+ return h>=90&&h<=191&&s>=0.16&&l>=0.10&&l<=0.92;
 }
 // Color the ACCENTS, not the canvas. The original version rotated every
 // green-tinted background gradient, including body and card surfaces.
@@ -87,7 +89,7 @@ function rotate(token,hue,sat,light){
  const source=parseToken(token);
  if(!source)return token;
  const [h,s,l]=toHsl(source.rgb);
- if(h<90||h>191||s<0.12||l<=0.012)return token;
+ if(h<90||h>191||s<0.16||l<0.10||l>0.92)return token;
  const outH=(h+hue-originHue+360)%360;
  const outS=clamp(s*(sat/0.79),0.10,1);
  const delta=(light-0.56)*(l>0.26&&l<0.86?0.34:0.12);
