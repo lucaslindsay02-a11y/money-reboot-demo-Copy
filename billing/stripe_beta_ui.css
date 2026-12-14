@@ -8,3 +8,5 @@
 .mr-billing-test-controls button[hidden]{display:none!important}
 .mr-billing-test-controls button:disabled{cursor:wait;opacity:.6}
 .mr-billing-return-notice{margin:12px 0;padding:12px 15px;border:1px solid #3d7152;border-radius:9px;background:#183526;color:#d7f5df;font-size:13px}
+
+.mr-plus-not-available[hidden]{display:none!important}
