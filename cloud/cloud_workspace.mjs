@@ -73,6 +73,8 @@ const banner = $(".mr-demo-banner");
 const demoBannerMarkup = banner?.innerHTML || null;
 const footerWarning = $("#mr-data-warning");
 const footerWarningText = footerWarning?.textContent || "";
+const quickExpenseNote = $("#mr5-expense-dialog .mr5-form-note");
+const quickExpenseNoteText = quickExpenseNote?.textContent || "";
 
 function normalized(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid financial workspace");
@@ -131,6 +133,9 @@ function updateDemoNotices() {
     footerWarning.textContent = active ?
       "Private cloud draft · Manual save required · No bank connections" : footerWarningText;
   }
+  if (quickExpenseNote) quickExpenseNote.textContent = active ?
+    "This adds a fictional expense to your private cloud draft. Select Save to Cloud to store it." :
+    quickExpenseNoteText;
 }
 function restoreLocal() {
   if (!active) return;
