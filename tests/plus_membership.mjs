@@ -90,3 +90,16 @@ test("auth-change event rechecks without keeping unlocked state",async()=>{
  assert.equal(ctx.counts.getUser,before+1);
  assert.match(ctx.status.textContent,/not active/);
 });
+
+test("missing auth session is a normal signed-out state",async()=>{
+ const listeners={};
+ const status={textContent:"",setAttribute(){}};
+ const intro={append(){}};
+ const panel={querySelector:s=>s===".mr-plus-hero-copy"?intro:null};
+ const doc={querySelector:s=>s==="#pro-command-center"?panel:null,createElement:()=>status,addEventListener(){}};
+ const client={auth:{async getUser(){return {error:{name:"AuthSessionMissingError",message:"Auth session missing"}}}},from(){throw Error("must not query membership")}};
+ const win={moneyRebootAuthClient:client,addEventListener(name,fn){listeners[name]=fn}};
+ runInNewContext(source,{window:win,document:doc,Date,Number,console});
+ await next();
+ assert.match(status.textContent,/Sign in to check/);
+});
