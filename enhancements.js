@@ -253,7 +253,7 @@
       const payload=JSON.parse(await file.text());
       const sanitized=validateBackup(payload);
       if(!window.confirm('Replace all current browser demo entries with this backup? This cannot be undone unless you exported a backup. Do not import real financial information.'))return;
-      data=sanitized;save();toast('Demo backup restored');
+      data=sanitized;if(save())toast('Demo backup restored');else toast('Backup opened for this session only. Browser storage failed; export a copy.');
     } catch(err){window.alert(`Could not restore the backup: ${err.message}`);} finally {input.value='';}
   });
   function validateBackup(raw) {
