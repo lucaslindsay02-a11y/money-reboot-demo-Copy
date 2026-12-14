@@ -1,0 +1,40 @@
+/* Money Reboot Private Cloud Workspace — explicitly opted-in beta */
+#mr-cloud-toolbar[hidden],#mr-cloud-dialog [hidden]{display:none!important}
+#mr-cloud-toolbar{width:100%;min-width:0;display:grid;gap:8px;align-items:center;padding:9px 7px 17px}
+#mr-cloud-pill{font-size:11px;line-height:1.5;font-weight:720;color:#9bd9b8;overflow-wrap:anywhere;text-align:center}
+#mr-cloud-pill.mr-cloud-pill-warning{color:#ffcb9b}
+#mr-cloud-manage{width:100%;min-height:39px;background:#1a3d2b;color:#d5fbe7;border:1px solid #3b805b;border-radius:9px;padding:9px 10px;font-size:12px;font-weight:760;white-space:normal}
+#mr-cloud-manage:disabled{opacity:.6}
+#mr-cloud-dialog{width:min(510px,calc(100vw - 20px));max-height:calc(100dvh - 25px);overflow-y:auto;background:#0c1c13;color:#e8fff0;border:1px solid #4c8a61;border-radius:20px;padding:0;box-shadow:0 28px 100px #000a}
+#mr-cloud-dialog::backdrop{background:#020c07e0;backdrop-filter:blur(5px)}
+.mr-cloud-content{position:relative;padding:30px clamp(19px,4vw,34px) 24px}
+#mr-cloud-close{position:absolute;top:13px;right:15px;border:0;background:none;color:#c1dfcd;font-size:26px;line-height:1;padding:8px}
+.mr-cloud-eyebrow{font-size:10px;letter-spacing:.16em;font-weight:790;color:#5de6a1}
+#mr-cloud-heading{font-size:clamp(23px,5vw,29px);line-height:1.2;letter-spacing:-.035em;margin:8px 0 10px;color:#ebfff3}
+.mr-cloud-lead{font-size:12px;color:#aed3bd;line-height:1.75;margin:0 0 17px}
+.mr-cloud-state{border:1px solid #47835d;background:#183e29;color:#b9f3cf;padding:14px 15px;border-radius:10px;font-size:12px;line-height:1.65;margin-bottom:18px;overflow-wrap:anywhere}
+#mr-cloud-dialog h3{color:#e8fff1;font-size:16px;margin:14px 0 8px}
+#mr-cloud-dialog p{font-size:12px;color:#a8cbb6;line-height:1.7}
+#mr-cloud-dialog button:not(#mr-cloud-close){display:block;width:100%;padding:12px 13px;min-height:43px;border-radius:10px;background:#173e2a;border:1px solid #3a7853;color:#cef7dc;font-size:12px;font-weight:750;text-align:center;margin:10px 0}
+#mr-cloud-dialog button.mr-cloud-primary{background:#32e89b;color:#052e1b;border-color:#32e89b}
+#mr-cloud-dialog button:disabled{opacity:.5;cursor:not-allowed}
+#mr-cloud-dialog button:focus-visible,#mr-cloud-toolbar button:focus-visible{outline:2px solid #61f5ae;outline-offset:2px}
+.mr-cloud-divider{text-align:center;color:#6d9a80;font-size:10px;letter-spacing:.12em;margin:17px 0}
+.mr-cloud-consent{display:flex;align-items:flex-start;gap:11px;cursor:pointer;background:#152d20;border:1px solid #355a43;border-radius:11px;padding:15px 12px;font-size:12px;color:#bde7ce;line-height:1.65}
+.mr-cloud-consent input{appearance:auto;min-width:18px;flex:0 0 18px;width:18px;height:18px;margin:2px 0 0;accent-color:#43eba4}
+.mr-cloud-consent strong{color:#f0fff4}
+#mr-cloud-dialog .mr-cloud-buttons{display:grid;gap:1px}
+#mr-cloud-delete-wrap{border-top:1px solid #34523e;margin-top:16px;padding-top:13px}
+#mr-cloud-dialog #mr-cloud-delete{background:#2b211c;border-color:#7e4d3e;color:#ffcfb8}
+.mr-cloud-small{border-top:1px solid #314c3a;padding-top:15px;margin:20px 0 0;color:#91b8a3!important;font-size:11px!important}
+@media(max-width:800px){
+  body.mr-nav-ready header>#mr-cloud-toolbar{grid-column:1/-1;grid-row:4;width:100%;display:flex;justify-content:center;gap:8px;padding:0;margin:0}
+  body.mr-nav-ready header>#mr-cloud-toolbar[hidden]{display:none}
+  body.mr-nav-ready #mr-cloud-manage{width:auto;min-height:32px;padding:6px 11px}
+  body.mr-nav-ready #mr-cloud-pill{font-size:10px}
+}
+@media(max-width:400px){
+  #mr-cloud-dialog .mr-cloud-content{padding:25px 18px}
+  body.mr-nav-ready header>#mr-cloud-toolbar{gap:6px}
+  body.mr-nav-ready #mr-cloud-manage{font-size:11px}
+}
