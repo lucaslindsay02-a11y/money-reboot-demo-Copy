@@ -159,6 +159,15 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         # Theme controls must not require authentication or touch account data.
         colors = self.page.locator("main #mr-theme-open")
         expect(colors).to_be_visible()
+        self.assertEqual("Customize app colors", colors.get_attribute("aria-label"))
+        self.assertEqual(0, colors.locator(".mr-theme-trigger-label").count())
+        self.assertEqual(1, colors.locator(".mr-theme-trigger-dot").count())
+        self.assertTrue(self.page.evaluate("""() => {
+            const actions = document.querySelector('#mr-top-account-actions');
+            const button = document.querySelector('#mr-theme-open');
+            const children = [...actions.children].filter(el => getComputedStyle(el).display !== 'none');
+            return children.at(-1) === button && getComputedStyle(button).order === '99';
+        }"""))
         original = self.page.evaluate("""() => {
             const css = selector => getComputedStyle(document.querySelector(selector));
             return {
