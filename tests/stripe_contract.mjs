@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
 import {
+  BASIC_MONTHLY_CENTS,
   PLUS_MONTHLY_CENTS,
+  matchesPlanPrice,
+  buildCheckoutParams,
+  eligibleSubscription,
   matchesPlusPrice,
   buildPlusCheckoutParams,
   verifyStripeWebhook,
@@ -13,11 +17,12 @@ const userId="11111111-1111-4111-8111-111111111111";
 const priceId="price_moneyreboot1499";
 const verifiedPrice={
   id:priceId,active:true,currency:"usd",unit_amount:1499,
-  recurring:{interval:"month",interval_count:1}
+  recurring:{interval:"month",interval_count:1},tax_behavior:"exclusive"
 };
 const nowSec=1765683000;
 const validSubscription={
   status:"active",
+  latest_invoice:{status:"paid"},
   current_period_end:nowSec+86400*30,
   items:{data:[{price:verifiedPrice,current_period_end:nowSec+86400*30}]}
 };
@@ -75,7 +80,7 @@ test("insecure checkout redirects are rejected",()=>{
   assert.throws(()=>buildPlusCheckoutParams({
     userId,configuredPriceId:priceId,verifiedPrice,
     successUrl:"http://unsafe.example.com",cancelUrl:"https://money-reboot-demo.onrender.com"
-  }),/Trusted HTTPS/);
+  }),/approved Money Reboot HTTPS/);
 });
 
 test("valid signed raw webhook is verified before parsed",()=>{
@@ -100,4 +105,46 @@ test("subscription eligibility fails closed for canceled paused expired or wrong
   assert.equal(eligiblePlusSubscription({...validSubscription,current_period_end:nowSec-1,items:{data:[{price:verifiedPrice,current_period_end:nowSec-1}]}},priceId,nowSec),false);
   assert.equal(eligiblePlusSubscription({...validSubscription,items:{data:[{price:{...verifiedPrice,unit_amount:1399},current_period_end:nowSec+4000}]}},priceId,nowSec),false);
   assert.equal(eligiblePlusSubscription({...validSubscription,items:{data:[]}},priceId,nowSec),false);
+});
+
+
+test("Basic costs $9.99 and is distinct from $14.99 Plus",()=>{
+  assert.equal(BASIC_MONTHLY_CENTS,999);
+  assert.equal(PLUS_MONTHLY_CENTS,1499);
+  const basePrice={...verifiedPrice,id:"price_moneyreboot999",unit_amount:999};
+  assert.equal(matchesPlanPrice(basePrice,basePrice.id,"basic"),true);
+  assert.equal(matchesPlanPrice(basePrice,basePrice.id,"plus"),false);
+  assert.equal(matchesPlanPrice(verifiedPrice,priceId,"plus"),true);
+  assert.equal(matchesPlanPrice(verifiedPrice,priceId,"basic"),false);
+  const noTax={...basePrice,tax_behavior:"unspecified"};
+  assert.equal(matchesPlanPrice(noTax,basePrice.id,"basic"),false);
+});
+
+test("both plans require automatic Stripe Tax with billing address collection",()=>{
+  for(const plan of ["basic","plus"]){
+    const priceId=plan==="basic"?"price_moneyreboot999":"price_moneyreboot1499";
+    const verifiedPrice={
+      id:priceId,unit_amount:plan==="basic"?999:1499,active:true,
+      currency:"usd",tax_behavior:"exclusive",
+      recurring:{interval:"month",interval_count:1}
+    };
+    const params=buildCheckoutParams({
+      plan,userId,configuredPriceId:priceId,verifiedPrice,
+      successUrl:"https://money-reboot-demo.onrender.com/?checkout=success",
+      cancelUrl:"https://money-reboot-demo.onrender.com/?checkout=cancel"
+    });
+    assert.deepEqual(params.automatic_tax,{enabled:true});
+    assert.equal(params.billing_address_collection,"required");
+    assert.equal(params.subscription_data.metadata.money_reboot_plan,plan);
+    assert.equal(params.line_items[0].quantity,1);
+  }
+});
+
+test("a paid invoice is required for either subscription tier",()=>{
+  assert.equal(eligiblePlusSubscription({...validSubscription,latest_invoice:{status:"open"}},priceId,nowSec),false);
+  assert.equal(eligiblePlusSubscription({...validSubscription,latest_invoice:null},priceId,nowSec),false);
+  const basePrice={...verifiedPrice,id:"price_moneyreboot999",unit_amount:999};
+  const baseSub={...validSubscription,items:{data:[{price:basePrice,current_period_end:nowSec+3600}]}};
+  assert.equal(eligibleSubscription(baseSub,basePrice.id,"basic",nowSec),true);
+  assert.equal(eligibleSubscription(baseSub,basePrice.id,"plus",nowSec),false);
 });
