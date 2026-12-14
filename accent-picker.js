@@ -182,8 +182,9 @@ const trigger=document.createElement("button");
 trigger.id="mr-theme-open";trigger.type="button";
 trigger.setAttribute("aria-label","Customize app colors");
 trigger.setAttribute("aria-haspopup","dialog");
-trigger.innerHTML='<span class="mr-theme-trigger-dot" aria-hidden="true"></span><span class="mr-theme-trigger-label">Colors</span>';
-actions.prepend(trigger);
+trigger.innerHTML='<span class="mr-theme-trigger-dot" aria-hidden="true"></span>';
+// Place the single rainbow icon after the account + Future Planner controls.
+actions.append(trigger);
 const dialog=document.createElement("dialog");
 dialog.id="mr-theme-dialog";dialog.setAttribute("aria-labelledby","mr-theme-heading");
 dialog.innerHTML=
