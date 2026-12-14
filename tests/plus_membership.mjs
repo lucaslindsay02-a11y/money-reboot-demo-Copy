@@ -6,7 +6,7 @@ import {runInNewContext} from "node:vm";
 const source=readFileSync(new URL("../plus-membership.js",import.meta.url),"utf8");
 const next=()=>new Promise(resolve=>setImmediate(resolve));
 
-function build({user=null,row=null,authorized=false,error=null}={}){
+function build({user=null,row=null,basic=false,plus=false,error=null}={}){
   const listeners={};
   const status={textContent:"",id:"",className:"",setAttribute(){}};
   const intro={append(el){this.child=el}};
@@ -26,7 +26,7 @@ function build({user=null,row=null,authorized=false,error=null}={}){
   const client={
     auth:{async getUser(){counts.getUser++;return {data:{user},error}}},
     from(){return chain},
-    async rpc(){counts.rpc++;return {data:authorized,error}}
+    async rpc(name,args){counts.rpc++;return {data:args.required_plan==="basic"?basic:plus,error}}
   };
   const win={
     moneyRebootAuthClient:client,
@@ -49,30 +49,30 @@ test("no logged-in user does not query member rows",async()=>{
 });
 
 test("no membership row stays locked",async()=>{
- const ctx=build({user:{id:"user-a"},row:null,authorized:false});
+ const ctx=build({user:{id:"user-a"},row:null,basic:false,plus:false});
  await next();
- assert.match(ctx.status.textContent,/not active/);
+ assert.match(ctx.status.textContent,/No active Basic or Plus/);
  assert.equal(ctx.counts.fetch,1);
- assert.equal(ctx.counts.rpc,1);
+ assert.equal(ctx.counts.rpc,2);
 });
 
 test("server-approved, unexpired membership is displayed informationally",async()=>{
- const ctx=build({user:{id:"user-a"},row:record,authorized:true});
+ const ctx=build({user:{id:"user-a"},row:record,basic:true,plus:true});
  await next();
- assert.match(ctx.status.textContent,/verified Plus membership record/);
- assert.match(ctx.status.textContent,/tools remain unavailable/);
+ assert.match(ctx.status.textContent,/verified Money Reboot Plus membership record/);
+ assert.match(ctx.status.textContent,/features remain in prelaunch lockout/);
 });
 
 test("client row cannot override server rejection",async()=>{
- const ctx=build({user:{id:"user-a"},row:record,authorized:false});
+ const ctx=build({user:{id:"user-a"},row:record,basic:false,plus:false});
  await next();
- assert.match(ctx.status.textContent,/not active/);
+ assert.match(ctx.status.textContent,/No active Basic or Plus/);
 });
 
 test("expired membership does not count as current",async()=>{
- const ctx=build({user:{id:"user-a"},row:{...record,current_period_end:past},authorized:true});
+ const ctx=build({user:{id:"user-a"},row:{...record,current_period_end:past},basic:true,plus:true});
  await next();
- assert.match(ctx.status.textContent,/not active/);
+ assert.match(ctx.status.textContent,/No active Basic or Plus/);
 });
 
 test("database failures fail closed",async()=>{
@@ -82,13 +82,13 @@ test("database failures fail closed",async()=>{
 });
 
 test("auth-change event rechecks without keeping unlocked state",async()=>{
- const ctx=build({user:{id:"user-a"},row:null,authorized:false});
+ const ctx=build({user:{id:"user-a"},row:null,basic:false,plus:false});
  await next();
  const before=ctx.counts.getUser;
  ctx.listeners["moneyreboot:auth"]();
  await next();
  assert.equal(ctx.counts.getUser,before+1);
- assert.match(ctx.status.textContent,/not active/);
+ assert.match(ctx.status.textContent,/No active Basic or Plus/);
 });
 
 test("missing auth session is a normal signed-out state",async()=>{
@@ -102,4 +102,18 @@ test("missing auth session is a normal signed-out state",async()=>{
  runInNewContext(source,{window:win,document:doc,Date,Number,console});
  await next();
  assert.match(status.textContent,/Sign in to check/);
+});
+
+test("Basic paid plan is not displayed as Plus",async()=>{
+ const basicRow={...record,plan:"basic"};
+ const ctx=build({user:{id:"user-a"},row:basicRow,basic:true,plus:false});
+ await next();
+ assert.match(ctx.status.textContent,/verified Money Reboot Basic membership record/);
+ assert.doesNotMatch(ctx.status.textContent,/Money Reboot Plus membership record/);
+});
+
+test("Plus row needs server-approved Plus tier, not Basic permission alone",async()=>{
+ const ctx=build({user:{id:"user-a"},row:record,basic:true,plus:false});
+ await next();
+ assert.doesNotMatch(ctx.status.textContent,/verified Money Reboot Plus membership record/);
 });
