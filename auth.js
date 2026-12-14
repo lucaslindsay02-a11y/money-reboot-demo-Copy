@@ -8,7 +8,7 @@ const $ = selector => document.querySelector(selector);
 const utilityBar=document.createElement("div");
 utilityBar.id="mr-top-account-bar";
 utilityBar.setAttribute("role","group");
-utilityBar.setAttribute("aria-label","Account and My Money controls");
+utilityBar.setAttribute("aria-label","Account and Future Planner controls");
 const utilityActions=document.createElement("div");
 utilityActions.id="mr-top-account-actions";
 utilityBar.append(utilityActions);
