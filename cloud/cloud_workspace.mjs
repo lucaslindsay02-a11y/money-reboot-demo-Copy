@@ -273,7 +273,7 @@ async function deleteCloud() {
     exists=false;
     status("Saved plan deleted. Your account and local browser demo are unchanged.");
   } catch(_) {
-    if(attempt===epoch)status("Could not delete saved plan. Nothing was changed.");
+    if(attempt===epoch)status("Could not delete saved plan. It may have changed on another device. Your cloud data has not been deleted; reload the latest version before trying again.");
   } finally{if(attempt===epoch){busy=false;renderState();}}
 }
 $("#mr-cloud-manage").addEventListener("click",()=>{if(!dialog.open)dialog.showModal();renderState();});
