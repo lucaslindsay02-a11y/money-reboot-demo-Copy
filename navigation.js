@@ -11,6 +11,7 @@
   function identify(button){
     if(button.classList.contains("pro-nav-button"))return "pro";
     if(button.classList.contains("mr5-review-tab"))return "review";
+    if(button.classList.contains("mr-paycheck-tab"))return "paycheck";
     const label=(button.textContent||"").trim().toLowerCase();
     if(label.includes("bills calendar"))return "bills";
     if(label.includes("savings coach"))return "coach";
@@ -24,7 +25,7 @@
   const classification={
     all:"main",review:"main",pro:"main",
     transactions:"tracking",budgets:"tracking",bills:"tracking",subs:"tracking",
-    goals:"planning",debts:"planning",payoff:"planning",worth:"planning",
+    goals:"planning",paycheck:"planning",debts:"planning",payoff:"planning",worth:"planning",
     flow:"insights",insights:"insights",coach:"insights",setup:"insights"
   };
   const byKey=new Map();
@@ -42,7 +43,7 @@
 
   const definitions=[
     {id:"tracking",title:"Track money",hint:"Everyday",keys:["transactions","budgets","bills","subs"]},
-    {id:"planning",title:"Plan ahead",hint:"Goals & debt",keys:["goals","debts","payoff","worth"]},
+    {id:"planning",title:"Plan ahead",hint:"Goals & debt",keys:["paycheck","goals","debts","payoff","worth"]},
     {id:"insights",title:"Insights & help",hint:"Learn & improve",keys:["flow","insights","coach","setup"]}
   ];
   let restored=null;
