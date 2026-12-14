@@ -156,6 +156,7 @@ function enterCloud(documentData) {
 function changeIdentity(id) {
   if (id === accountId) return;
   const attempt = ++epoch;
+  if (dialog.open) dialog.close();
   restoreLocal();
   accountId = id;
   store = null;
