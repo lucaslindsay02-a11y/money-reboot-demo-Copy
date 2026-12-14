@@ -183,6 +183,9 @@ function recolor(color){
   root.style.removeProperty("--mr-theme-haze");
   root.style.removeProperty("--bg");
   for (const name of Object.keys(surfaceColors)) root.style.removeProperty(name);
+  // The Plus navigation button has a separate component stylesheet; clear
+  // its temporary inline override when returning to the original theme.
+  document.querySelector("#mr-pro-sidebar-card .pro-nav-button")?.style.removeProperty("background-color");
   root.style.removeProperty("--mr-theme-picked");root.classList.remove("mr-theme-custom");
   return;
  }
@@ -198,6 +201,11 @@ function recolor(color){
  for (const [name,original] of Object.entries(surfaceColors)) {
    root.style.setProperty(name,rotate(original,h,s,l));
  }
+ // Force the Plus sidebar CTA to follow the selected palette even when its
+ // component background shorthand wins the browser's CSS cascade. This is
+ // applied only for custom themes and removed entirely on reset.
+ const plusButton=document.querySelector("#mr-pro-sidebar-card .pro-nav-button");
+ plusButton?.style.setProperty("background-color",rotate("#24583b",h,s,l),"important");
  root.classList.add("mr-theme-custom");
  root.style.setProperty("--mr-theme-picked",color);
 }
