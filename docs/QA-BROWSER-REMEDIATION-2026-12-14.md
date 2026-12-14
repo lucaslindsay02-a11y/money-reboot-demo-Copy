@@ -27,3 +27,19 @@ Previous run [49341513664](https://github.com/lucaslindsay02-a11y/money-reboot-d
 2. If the new browser test fails, inspect logs and fix the actual issue; avoid weakening access-control assertions.
 3. Publish the latest reviewed GitHub commit to Render and confirm the live deployment SHA matches GitHub.
 4. Keep Stripe in sandbox and real financial entry disabled until full production security, privacy, tax and paid-entitlement gating reviews are done.
+
+## Follow-up QA run and sidebar fix
+
+Run [49383383731](https://github.com/lucaslindsay02-a11y/money-reboot-demo-Copy/actions/runs/49383383731) executed the latest previous changes at commit `35b98f19118f398944af44082635a3a672e094e9`:
+- Node job **passed**.
+- Browser suite: **16 tests run; 15 passed, 1 failed**.
+- The two Plus lockout assertions and the added debt APR HTML escaping test passed.
+- Remaining failure: `test_13_rainbow_color_picker_persists_and_resets` reported that the sidebar gradient did not change. The prior body-gradient failure was resolved.
+
+Remediation now committed:
+- `accent-picker.js`: explicit, hue-rotated custom properties for sidebar (desktop/mobile), ordinary panels, logo, primary buttons, Plus nav, account login, and picker text. Reset removes all overrides.
+- `accent-picker.css`: scoped selectors for the customized theme read these properties; the default palette stays unchanged.
+- `index.html`: updated accent assets' cache keys to prevent an old browser copy.
+- Tested the gradient custom-property mechanism (change and reset) using an isolated local Chromium page; validated matching JS/CSS properties and JS syntax. This is not a full app QA pass.
+
+**Next:** rerun the manual QA workflow on latest main. Do not deploy to the public site as a final verified release until both jobs pass.
