@@ -110,7 +110,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("#mrp-save-plan")).to_be_enabled()
         self.page.locator("#mrp-save-plan").click()
         expect(self.page.locator("#mrp-status")).to_contain_text("saved locally")
-        self.page.locator("#nav .pro-nav-button").click()
+        self.page.locator("#mr-pro-sidebar-card .pro-nav-button").click()
         expect(self.page.locator("#pro-command-center")).to_be_visible()
         expect(self.page.locator("#mr-paycheck")).to_be_hidden()
         self.assert_no_errors()
@@ -260,6 +260,34 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.open_group("tracking")
         self.page.locator('#nav button[onclick*="transactions"]').click()
         expect(self.page.locator("#pro-command-center")).to_be_hidden()
+        self.assert_no_errors()
+
+    def test_14_plus_shows_read_only_comparison_without_a_subscription(self):
+        plus = self.page.locator("#mr-pro-sidebar-card .pro-nav-button")
+        expect(plus).to_be_visible()
+        plus.click()
+        page = self.page.locator("#pro-command-center")
+        expect(page).to_be_visible()
+        expect(page.locator("#mr-plus-basic-title")).to_have_text("Your current tools")
+        expect(page.locator("#mr-plus-premium-title")).to_contain_text("Your Plus upgrades")
+        expect(page).to_contain_text("$13.99")
+        expect(page).to_contain_text("Subscriptions coming soon")
+        expect(page).to_contain_text("What you're missing without Plus")
+        # Public visitors can compare plans, but can't run premium features.
+        self.assertEqual(0, page.locator("button, input, select, textarea, form").count())
+        self.assertEqual(0, page.locator("#pro-forecast-graph, #pro-scenario-amount").count())
+        self.assertEqual(0, self.page.locator("#mr-reboot-ai").count())
+        self.assertEqual(0, self.page.locator("script[src*='reboot-ai.js']").count())
+        self.assertTrue(self.page.locator("main").evaluate(
+            "(el) => el.classList.contains('mr-plus-marketing-open')"
+        ))
+        expect(self.page.locator("#metrics")).to_be_hidden()
+        expect(self.page.locator("main > button[onclick*='exportData']")).to_be_hidden()
+        # All the original non-premium navigation still works.
+        self.open_group("tracking")
+        self.page.locator('#nav button[onclick*="transactions"]').click()
+        expect(page).to_be_hidden()
+        expect(self.page.locator("#transactions")).to_be_visible()
         self.assert_no_errors()
 
     def test_09_account_controls_top_right_not_sidebar(self):
