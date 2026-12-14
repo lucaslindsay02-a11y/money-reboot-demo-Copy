@@ -146,12 +146,12 @@ header #brand-home{
   flex-direction:row;
   align-items:center;
   justify-content:flex-start;
-  gap:11px;
+  gap:8px;
   flex-shrink:0;
   box-sizing:border-box;
   width:100%;
   max-width:100%;
-  min-height:75px;
+  min-height:69px;
   margin:0 0 16px;
   padding:10px 7px;
   border:0;
@@ -176,13 +176,13 @@ header #brand-home .brand-emblem{
   display:flex;
   align-items:center;
   justify-content:center;
-  flex:0 0 51px;
-  width:51px;
-  height:54px;
+  flex:0 0 43px;
+  width:43px;
+  height:46px;
   border:1px solid #4cbb82;
-  border-radius:14px;
+  border-radius:12px;
   color:#9bffd0;
-  font-size:31px;
+  font-size:29px;
   font-weight:580;
   line-height:1;
   letter-spacing:0;
@@ -194,14 +194,17 @@ header #brand-home .brand-emblem{
 }
 header #brand-home .brand-wordmark{
   display:flex;
-  flex-direction:column;
-  justify-content:center;
-  gap:1px;
+  flex-direction:row;
+  align-items:baseline;
+  justify-content:flex-start;
+  gap:0;
+  flex:0 1 auto;
   min-width:0;
-  font-size:27px;
+  white-space:nowrap;
+  font-size:22px;
   font-weight:820;
-  letter-spacing:-1.25px;
-  line-height:.95;
+  letter-spacing:-1.05px;
+  line-height:1;
 }
 header #brand-home .brand-word-money{color:#effff5}
 header #brand-home .brand-word-reboot{color:#40ed9e}
@@ -220,26 +223,26 @@ header #brand-home .brand-dot{color:#c7ffe3}
     font-size:21px;
   }
   header #brand-home .brand-emblem{
-    flex-basis:42px;
-    width:42px;
-    height:44px;
+    flex-basis:36px;
+    width:36px;
+    height:39px;
     border-radius:12px;
-    font-size:27px;
+    font-size:25px;
   }
   header #brand-home .brand-wordmark{
-    font-size:21px;
-    letter-spacing:-.9px;
+    font-size:20px;
+    letter-spacing:-.8px;
   }
 }
 @media(max-width:410px){
   body.mr-nav-ready header>#brand-home,
   header #brand-home{gap:7px;padding:2px 0;min-height:49px}
   header #brand-home .brand-emblem{
-    flex-basis:37px;
-    width:37px;
-    height:39px;
+    flex-basis:31px;
+    width:31px;
+    height:34px;
     border-radius:10px;
     font-size:23px;
   }
-  header #brand-home .brand-wordmark{font-size:18px}
+  header #brand-home .brand-wordmark{font-size:17px}
 }
