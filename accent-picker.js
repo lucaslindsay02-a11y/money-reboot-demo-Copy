@@ -89,6 +89,12 @@ function recolor(color){
  root.classList.add("mr-theme-custom");
  root.style.setProperty("--mr-theme-picked",color);
 }
+// Other app charts can reuse the same safe hue rotation for inline SVG fills.
+window.moneyRebootAccentColor=token=>{
+ if(current===DEFAULT||!isGreen(token))return token;
+ const [h,s,l]=toHsl(hexRgb(current));
+ return rotate(token,h,s,l);
+};
 const trigger=document.createElement("button");
 trigger.id="mr-theme-open";trigger.type="button";
 trigger.setAttribute("aria-label","Customize app colors");
@@ -183,6 +189,7 @@ $("#mr-theme-reset").addEventListener("click",()=>apply(DEFAULT));
 trigger.addEventListener("click",()=>{dialog.showModal();wheel.focus()});
 $("#mr-theme-close").addEventListener("click",()=>dialog.close());
 dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close()});
+dialog.addEventListener("close",()=>{try{if(typeof window.render==="function")window.render()}catch(_){}});
 let saved=null;try{saved=localStorage.getItem(KEY)}catch(_){}
 if(valid(saved)&&saved.toLowerCase()!==DEFAULT){current=saved.toLowerCase();pending=current;recolor(current)}
 updateUi();
