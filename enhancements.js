@@ -289,7 +289,25 @@
         if(/^[a-zA-Z0-9_-]{1,100}@\d{4}-\d{2}$/.test(key)&&typeof value==='boolean')billPaid[key]=value;
       }
     }
-    return {tx,goal,debt,sub,assets,budget,bills,billPaid};
+
+    // Preserve monthly check-in completion safely during backup restore.
+    const review=Object.create(null);
+    if(raw.review!==undefined){
+      if(!raw.review||typeof raw.review!=='object'||Array.isArray(raw.review))throw Error('Invalid monthly reviews');
+      if(Object.keys(raw.review).length>1200)throw Error('Too many monthly reviews');
+      for(const [month,flags] of Object.entries(raw.review)){
+        if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||!flags||typeof flags!=='object'||Array.isArray(flags))throw Error('Invalid monthly review');
+        review[month]={};
+        for(const key of ['spending','bills','savings']){
+          if(flags[key]!==undefined){
+            if(typeof flags[key]!=='boolean')throw Error('Invalid review checkbox');
+            review[month][key]=flags[key];
+          }
+        }
+      }
+    }
+    return {tx,goal,debt,sub,assets,budget,bills,billPaid,review};
+
   }
 
   $all('section form input,section form select').forEach(el=>{
