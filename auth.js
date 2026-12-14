@@ -101,7 +101,13 @@ showMessage("Password updated successfully. Sign in with your new password.");
 }
 }catch(error){
 const detail=String(error?.message||"Request failed");
-showMessage(detail==="Failed to fetch"?"Cannot reach Supabase. Check your connection.":detail.slice(0,220),true);
+const code=String(error?.code||"");
+const explanation=code==="email_address_not_authorized"||/email address not authorized/i.test(detail)
+  ?"For this beta, test with an email belonging to your MoneyReboot Supabase organization. Other addresses need a custom email sender configured."
+  :code==="over_email_send_rate_limit"||/email rate limit|rate limit exceeded/i.test(detail)
+  ?"The account email limit has been reached. Try again later; avoid repeatedly requesting confirmation emails."
+  :detail==="Failed to fetch"?"Cannot reach Supabase. Check your connection.":detail.slice(0,220);
+showMessage(explanation,true);
 }finally{setBusy(false);if((mode==="login"||mode==="signup")&&openBtn.hidden&&dialog.open)hide();}
 });
 logoutBtn.addEventListener("click",async()=>{
