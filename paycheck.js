@@ -44,7 +44,7 @@
       for(const ym of months){
         const date=b.recurrence==="monthly"?dueDay(ym,b.day):b.recurrence==="once"&&dateOK(b.date)&&yearMonth(b.date)===ym?b.date:null;
         if(!date||date<from||date>=to||paid[String(b.id)+"@"+ym])continue;
-        result.push({id:b.id,name:b.name,amount:amount(b.amount),date});
+        result.push({id:b.id,name:b.name,amount:round(amount(b.amount)),date});
       }
     }
     return result.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name));
@@ -125,6 +125,8 @@
       spend=Number($("#mrp-spend").value),savings=Number($("#mrp-save").value),debt=Number($("#mrp-debt").value);
     if(![pay,spend,savings,debt].every(Number.isFinite)||pay<=0||pay>100000000||
       [spend,savings,debt].some(v=>v<0||v>100000000))return {error:"Enter a positive paycheck and nonnegative allocation amounts."};
+    if([pay,spend,savings,debt].some(v=>Math.abs(v*100-Math.round(v*100))>0.000001))
+      return {error:"Enter dollar amounts to the nearest cent (two decimal places)."};
     if(!dateOK(from)||!dateOK(to)||from>=to)return {error:"Choose a valid paycheck date and a later next-paycheck date."};
     const days=Math.round((Date.UTC(+to.slice(0,4),+to.slice(5,7)-1,+to.slice(8))-
       Date.UTC(+from.slice(0,4),+from.slice(5,7)-1,+from.slice(8)))/86400000);
