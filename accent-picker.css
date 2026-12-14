@@ -119,3 +119,35 @@
 @media(prefers-reduced-motion:reduce){
   #mr-theme-dialog::backdrop{backdrop-filter:none}
 }
+
+/* Reliable theme coverage for primary app surfaces. The selected color is
+   inherited through root custom properties, so resetting to the default
+   emerald palette removes all overrides without persisting inline styles. */
+@media(min-width:801px){
+  html.mr-theme-custom body header{
+    background-image:linear-gradient(170deg,var(--mr-theme-sidebar-top,#0d1916),var(--mr-theme-sidebar-bottom,#08110e));
+  }
+}
+@media(max-width:800px){
+  html.mr-theme-custom body header{
+    background-color:var(--mr-theme-sidebar-mobile,#0b1913);
+  }
+}
+html.mr-theme-custom body main .split section{
+  background-image:linear-gradient(145deg,var(--mr-theme-panel-top,#101b1c),var(--mr-theme-panel-bottom,#0d1517));
+}
+html.mr-theme-custom body header #brand-home .brand-word-reboot{
+  color:var(--mr-theme-logo,#40ed9e);
+}
+html.mr-theme-custom body main button.primary{
+  background-color:var(--mr-theme-action,#21df94);
+}
+html.mr-theme-custom body header>#mr-pro-sidebar-card>.pro-nav-button{
+  background-color:var(--mr-theme-pro,#24583b);
+}
+html.mr-theme-custom body #mr-top-account-actions #mr-account-menu button:not(#mr-account-logout){
+  background-color:var(--mr-theme-login,#155436);
+}
+html.mr-theme-custom #mr-theme-dialog .mr-theme-kicker{
+  color:var(--mr-theme-kicker,#a1c3b0);
+}
