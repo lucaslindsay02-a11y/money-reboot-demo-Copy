@@ -1,7 +1,7 @@
 // Staging integration only. Never wire into the public learner preview until
 // database privileges, verified parental consent, paid entitlement, and privacy
 // review are complete. Uses the signed-in user's client, never a service key.
-import {validateProgress} from "./progress.mjs";
+import {validateSequentialProgress} from "./progress.mjs";
 const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const fail=code=>Object.assign(new Error(code),{code});
 export function createAcademySupabaseTransport({client,catalog}){
@@ -28,7 +28,7 @@ export function createAcademySupabaseTransport({client,catalog}){
  }
  function row(data,slot){
   if(!Array.isArray(data)||data.length!==1||!uuid(data[0].slot_id)||!uuid(data[0].revision)||(slot&&data[0].slot_id!==slot))throw fail("missing_or_conflicting_record");
-  return {slot:data[0].slot_id,revision:data[0].revision,progress:validateProgress(data[0].progress,catalog)};
+  return {slot:data[0].slot_id,revision:data[0].revision,progress:validateSequentialProgress(data[0].progress,catalog)};
  }
  async function list(){
   const data=await invoke("academy_list_slots");
@@ -45,7 +45,7 @@ export function createAcademySupabaseTransport({client,catalog}){
  async function save({slot,expectedRevision,progress}){
   if(!uuid(expectedRevision))throw fail("invalid_slot_or_revision");
   checked(slot,expectedRevision);
-  const p=validateProgress(progress,catalog);
+  const p=validateSequentialProgress(progress,catalog);
   const result=row(await invoke("academy_save_slot",{p_slot:slot,p_expected_revision:expectedRevision,p_progress:p}),slot);
   if(result.revision===expectedRevision)throw fail("revision_not_advanced");
   return result;

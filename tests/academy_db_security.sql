@@ -14,6 +14,8 @@ begin
  or academy_private.valid_progress('{"version":1,"courses":{"money":{"lessons":0.5,"exam":false,"project":false}}}')
  or academy_private.valid_progress('{"version":1,"courses":{},"email":"fictional@example.invalid"}')
  or academy_private.valid_progress('{"version":2,"courses":{}}')
+ or academy_private.valid_progress('{"version":1,"courses":{"banking":{"lessons":2,"exam":true,"project":true}}}')
+ or academy_private.valid_progress('{"version":1,"courses":{"money":{"lessons":2,"exam":true,"project":false},"saving":{"lessons":1,"exam":false,"project":false}}}')
  then raise exception 'Invalid progress accepted'; end if;
 end $$;
 

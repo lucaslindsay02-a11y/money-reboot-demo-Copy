@@ -48,3 +48,15 @@ export function nextStep(payload,catalog,id){
  if(!c.project)return {kind:"project"};
  return {kind:"complete"};
 }
+
+// Validate the ordered course path, not just milestones inside each course.
+export function validateSequentialProgress(payload,catalog){
+ const record=validateProgress(payload,catalog);
+ let unfinished=false;
+ for(const course of catalog){
+  const state=record.courses[course.id];
+  if(unfinished&&state)throw Error("Course prerequisites incomplete");
+  if(!state?.project)unfinished=true;
+ }
+ return record;
+}

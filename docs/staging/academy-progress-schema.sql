@@ -15,6 +15,8 @@ declare
   item record;
   n numeric;
   maximum integer;
+  course_id text;
+  unfinished boolean := false;
 begin
   if p is null or jsonb_typeof(p) <> 'object' or octet_length(p::text)>16384 then return false; end if;
   if (select count(*) from jsonb_object_keys(p)) <> 2 or not (p ?& array['version','courses'])
@@ -31,6 +33,11 @@ begin
     if n <> trunc(n) or n < 0 or n > maximum then return false; end if;
     if item.value->'exam' = 'true'::jsonb and n <> maximum then return false; end if;
     if item.value->'project' = 'true'::jsonb and item.value->'exam' <> 'true'::jsonb then return false; end if;
+  end loop;
+  -- Course sequence is canonical, independent of JSONB key ordering.
+  foreach course_id in array array['money','saving','banking','decisions','money-habits','money-math','smart-choices','savings-routines','debit-cards','bank-statements','bank-fees','digital-payments','weekly-budgets','bills-calendar','food-budgets','housing-basics','job-pay','taxes-intro','work-benefits','freelance-basics','borrow-basics','credit-reports','interest-math','debt-planning','online-shopping','account-security','fraud-awareness','consumer-rights','compound-growth','stocks-and-funds','risk-and-diversification','retirement-basics','investment-costs','business-ideas','pricing-profit','business-cashflow','business-ethics','education-planning','transport-costs','insurance-concepts','emergency-plans'] loop
+    if unfinished and (p->'courses' ? course_id) then return false; end if;
+    if coalesce(p->'courses'->course_id->'project','false'::jsonb) <> 'true'::jsonb then unfinished := true; end if;
   end loop;
   return true;
 end;
