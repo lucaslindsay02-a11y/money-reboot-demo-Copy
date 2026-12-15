@@ -16,13 +16,13 @@
  const heading=document.createElement("strong");
  heading.textContent="Stripe test billing";
  const text=document.createElement("p");
- text.textContent="Sandbox only — no real charges or paid access. Use Stripe test cards. Existing sandbox prices are $9.99 and $14.99; planned launch prices above are $6.99 and $11.99. Sandbox pricing will be migrated separately.";
+ text.textContent="Sandbox only — no real charges or paid access. Use Stripe test cards. New sandbox checkout prices are $6.99 and $11.99; older test subscriptions may retain their original prices.";
  const controls=document.createElement("div");
  controls.className="mr-billing-test-controls";
  const basic=document.createElement("button");
- basic.type="button";basic.textContent="Test Basic — $9.99/mo";
+ basic.type="button";basic.textContent="Test Basic — $6.99/mo";
  const plus=document.createElement("button");
- plus.type="button";plus.textContent="Test Plus — $14.99/mo";
+ plus.type="button";plus.textContent="Test Plus — $11.99/mo";
  const portal=document.createElement("button");
  portal.type="button";portal.textContent="Test billing portal";
  controls.append(basic,plus,portal);
