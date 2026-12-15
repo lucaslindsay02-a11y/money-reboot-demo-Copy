@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b1613">
+<title>Family learning preview | Money Reboot</title>
+<meta name="description" content="A parent-operated preview of fictional money lessons and simulated banking.">
+<style>
+:root{color-scheme:dark;--bg:#09120f;--panel:#111e19;--panel2:#15251e;--line:#294339;--ink:#edf7f0;--muted:#b7cbbf;--mint:#8af0b8;--dim:#153c2c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#18372a 0,transparent 45%),var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--mint)}button,input,select{font:inherit}button{cursor:pointer;min-height:42px;border:1px solid var(--line);border-radius:10px;background:#182b22;color:var(--ink);padding:9px 15px}button:hover{background:#254735}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+button.primary{background:var(--mint);color:#0b2618;border:0;font-weight:750}button.primary:hover{background:#b7f9d4}
+button[aria-pressed="true"]{border-color:var(--mint);background:#24533b}
+header{border-bottom:1px solid var(--line);background:#0c1813cc}header .bar,main,footer{max-width:1080px;margin:auto;padding:20px 26px}header .bar{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:850;letter-spacing:.1em;font-size:13px}.brand span{color:var(--mint)}.back{font-size:13px;text-decoration:none}
+main{padding-top:42px;padding-bottom:60px}h1{font-size:clamp(34px,6vw,54px);line-height:1.08;letter-spacing:-.045em;margin:10px 0 12px}h2{font-size:23px;letter-spacing:-.02em;margin:0 0 8px}h3{font-size:17px;margin:0 0 8px}p{margin:0 0 14px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--mint);text-transform:uppercase}.lede{font-size:17px;color:var(--muted);max-width:730px}.notice{margin:24px 0;padding:13px 17px;background:#172b22;border:1px solid #416a52;border-radius:10px;color:#d9f1e2;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.panel{min-width:0;border:1px solid var(--line);background:linear-gradient(145deg,#14241d,#0e1a15);padding:23px;border-radius:17px;margin-top:18px}.muted{color:var(--muted)}.section-lead{margin-top:6px;font-size:13px;color:var(--muted)}.tracks{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 5px}.lesson-number{color:var(--mint);font-size:12px;font-weight:750}.lesson{padding:17px;border:1px solid var(--line);background:#101f18;border-radius:12px;margin-top:13px}.lesson strong{display:block;margin:4px 0}.lesson p{color:var(--muted);margin-bottom:0}.stat{font-size:34px;line-height:1.2;font-weight:800;letter-spacing:-.04em;color:var(--mint)}.balance-row{display:flex;gap:25px;flex-wrap:wrap;margin:18px 0}.balance-row>div{flex:1;min-width:100px}.balance-row span{display:block;font-size:12px;color:var(--muted)}.controls{display:flex;flex-wrap:wrap;gap:9px}.controls button{flex:1;white-space:nowrap}.help{color:var(--muted);font-size:12px;margin-top:12px}.feedback{border-left:3px solid var(--mint);padding:8px 12px;margin-top:16px;background:#163527;color:#e6f7ec;min-height:40px}.choice{display:block;width:100%;text-align:left;margin-top:10px}.choice[disabled]{cursor:default;opacity:.7}footer{border-top:1px solid var(--line);font-size:12px;color:var(--muted)}.badge{display:inline-block;border:1px solid #42684f;color:#c5e9d3;border-radius:40px;padding:3px 11px;font-size:12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}header .bar,main,footer{padding-left:18px;padding-right:18px}.panel{padding:19px}.controls button{white-space:normal}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .14s ease}}
+</style>
+</head>
+<body>
+<header><div class="bar"><div class="brand">MONEY <span>REBOOT</span> <span class="badge">FAMILY LEARNING</span></div><a class="back" href="index.html">Back to Money Reboot</a></div></header>
+<main>
+<div class="eyebrow">Parent-guided experience · Prototype 01</div>
+<h1>Give the next generation a head start with money.</h1>
+<p class="lede">Practical lessons, everyday financial decisions, and a banking simulator that teaches how money moves — without moving any real money.</p>
+<div class="notice" role="note"><strong>Adult-operated preview only.</strong> Use this together with a parent or guardian. Every balance and transaction is fictional. No names, birthdates, account details, answers, or learning activity are saved or sent to a server. This is not banking or financial advice. Family Pack is planned at <strong>+$2.99/month</strong>; no purchase or child accounts are available.</div>
+<section class="panel" aria-labelledby="level-title"><div class="eyebrow">Choose a learning track</div><h2 id="level-title">Learn at your own pace</h2><p class="section-lead">These are lesson difficulty levels, not requests for a child's age.</p>
+<div class="tracks" id="track-buttons" role="group" aria-label="Lesson difficulty">
+<button type="button" data-track="starter" aria-pressed="true">Starter · Ages 6–9</button>
+<button type="button" data-track="builder" aria-pressed="false">Builder · Ages 10–13</button>
+<button type="button" data-track="future" aria-pressed="false">Future-ready · Ages 14–17</button>
+</div>
+<div id="track-lessons" aria-live="polite"></div></section>
+<div class="grid">
+<section class="panel" aria-labelledby="bank-title"><div class="eyebrow">Interactive practice</div><h2 id="bank-title">My first banking simulator</h2><p class="section-lead">Try deposits, spending, and moving fictional money into savings. No real bank accounts are connected.</p>
+<div class="balance-row"><div><span>Practice checking</span><output class="stat" id="checking" aria-live="polite">$60.00</output></div><div><span>Practice savings</span><output class="stat" id="savings" aria-live="polite">$20.00</output></div></div>
+<p class="muted" id="transaction-label">Choose an action below. Each action changes the simulated balances by $10.</p>
+<div class="controls" aria-label="Simulated banking actions"><button class="primary" type="button" id="earn">Earn $10</button><button type="button" id="save">Save $10</button><button type="button" id="spend">Spend $10</button><button type="button" id="reset">Reset</button></div>
+<p class="feedback" id="bank-feedback" role="status">Start with $60 in checking and $20 in savings.</p>
+<p class="help">Learning tip: moving money to savings changes where you keep it, not how much you have in total. Spending decreases the total.</p></section>
+<section class="panel" aria-labelledby="challenge-title"><div class="eyebrow">Decision practice</div><h2 id="challenge-title">Make a money decision</h2><p class="section-lead" id="scenario">You have $20. A book costs $12 and you want to save for a bicycle. What could you do?</p>
+<div id="choices" role="group" aria-label="Practice decision choices"></div>
+<p class="feedback" id="quiz-feedback" role="status">Choose an answer to explore the trade-offs.</p>
+<button type="button" id="next" style="margin-top:12px">Next scenario</button>
+</section>
+</div>
+<section class="panel" aria-labelledby="parents-title"><div class="eyebrow">For parents and guardians</div><h2 id="parents-title">Turn lessons into conversations</h2><p class="muted">Ask: “What changes when you save instead of spend?” “Which expenses are needs?” “Why should we check the balance before buying?”</p><p class="section-lead">This prototype deliberately uses no accounts or learning history. Child-directed features require privacy review and parent controls before release.</p></section>
+</main>
+<footer>Money Reboot · Family learning preview. Fictional balances only · No real financial services · Not a school or accredited program.</footer>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const money=value=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value);
+const lessons={
+starter:[["Needs versus wants","A need is something important for living, like food. A want is something fun or optional."],["Build a savings habit","Saving a little at a time can help you work toward a bigger goal."]],
+builder:[["Plan a weekly budget","Give spending, savings, and upcoming needs a job before buying something."],["Read a practice bank statement","Deposits increase a balance; purchases and withdrawals reduce it."]],
+future:[["Understand a paycheck","Your take-home pay may be lower than gross pay because of taxes and other deductions."],["Protect your information","A bank won't need your password in a text message. Verify unexpected requests independently."]]
+};
+let track="starter",checking=60,savings=20,question=0;
+const cases=[
+{prompt:"You have $20. A book costs $12 and you want to save for a bicycle. What could you do?",answers:["Buy the book and save $8","Spend all $20 without checking","Borrow money without a plan"],correct:0,explain:"You can enjoy the book and still set aside $8. The best choice depends on your priorities."},
+{prompt:"You have $30 in practice checking and try to buy something for $40. What should you do?",answers:["Check your balance and wait or change the plan","Assume the bank will cover it for free","Ignore the balance"],correct:0,explain:"Checking your available balance helps you avoid declined payments and possible overdraft fees."},
+{prompt:"You receive a message asking for your online banking password to unlock a prize. What's safest?",answers:["Reply with the password","Open the bank's app or official website yourself","Share the message with everyone"],correct:1,explain:"Never share passwords in unexpected messages. Contact the institution through a trusted official channel."}
+];
+function renderLessons(){
+ const list=$("track-lessons");list.replaceChildren();
+ lessons[track].forEach(([title,description],index)=>{
+  const article=document.createElement("article");article.className="lesson";
+  const number=document.createElement("span");number.className="lesson-number";number.textContent="LESSON "+(index+1);
+  const heading=document.createElement("strong");heading.textContent=title;
+  const copy=document.createElement("p");copy.textContent=description;
+  article.append(number,heading,copy);list.append(article);
+ });
+ for(const btn of $("track-buttons").querySelectorAll("button"))btn.setAttribute("aria-pressed",String(btn.dataset.track===track));
+}
+function showBalances(){$("checking").textContent=money(checking);$("savings").textContent=money(savings);}
+$("track-buttons").addEventListener("click",event=>{const btn=event.target.closest("button[data-track]");if(!btn||!lessons[btn.dataset.track])return;track=btn.dataset.track;renderLessons();});
+$("earn").addEventListener("click",()=>{checking+=10;showBalances();$("bank-feedback").textContent="Deposited $10 in practice checking. Your total fictional money increased by $10.";});
+$("save").addEventListener("click",()=>{if(checking<10){$("bank-feedback").textContent="There isn't enough in practice checking to transfer $10.";return;}checking-=10;savings+=10;showBalances();$("bank-feedback").textContent="Transferred $10 to savings. Your total fictional money stayed the same.";});
+$("spend").addEventListener("click",()=>{if(checking<10){$("bank-feedback").textContent="You can't spend $10 because practice checking has less than $10.";return;}checking-=10;showBalances();$("bank-feedback").textContent="Spent $10 from checking. Your total fictional money decreased by $10.";});
+$("reset").addEventListener("click",()=>{checking=60;savings=20;showBalances();$("bank-feedback").textContent="Practice balances reset. Nothing was saved.";});
+function renderQuestion(){
+ const scenario=cases[question];$("scenario").textContent=scenario.prompt;$("choices").replaceChildren();$("quiz-feedback").textContent="Choose an answer to explore the trade-offs.";
+ scenario.answers.forEach((answer,index)=>{
+  const btn=document.createElement("button");btn.type="button";btn.className="choice";btn.textContent=answer;
+  btn.addEventListener("click",()=>{
+   $("quiz-feedback").textContent=(index===scenario.correct?"Good thinking. ":"Try another approach. ")+scenario.explain;
+   for(const item of $("choices").querySelectorAll("button"))item.disabled=true;
+  });
+  $("choices").append(btn);
+ });
+}
+$("next").addEventListener("click",()=>{question=(question+1)%cases.length;renderQuestion();});
+renderLessons();showBalances();renderQuestion();
+})();
+</script></body></html>
