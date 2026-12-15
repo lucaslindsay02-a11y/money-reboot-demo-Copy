@@ -1,5 +1,5 @@
 /**
- * Verified Stripe TEST-MODE catalog, 2026-12-13.
+ * Verified Stripe TEST-MODE catalog, 2026-12-15.
  *
  * Safe to commit: these are public-facing product/price identifiers, NOT secret
  * API credentials. Never use them to identify a paid customer or grant access.
@@ -20,16 +20,16 @@ export const STRIPE_SANDBOX_CATALOG = Object.freeze({
   plans: Object.freeze({
     basic: Object.freeze({
       productId: "prod_Vo2U1aGj90k1xI",
-      priceId: "price_1UmQP33sMfEtaFyh6JNMRyit",
-      amountCents: 999,
+      priceId: "price_1Un2xZ3sMfEtaFyhQo3jK6uu",
+      amountCents: 699,
       currency: "usd",
       interval: "month",
       taxBehavior: "exclusive",
     }),
     plus: Object.freeze({
       productId: "prod_Vo2Uhu5OBQC4xJ",
-      priceId: "price_1UmQP53sMfEtaFyhzLfYkktb",
-      amountCents: 1499,
+      priceId: "price_1Un2xb3sMfEtaFyhmEIcUJOg",
+      amountCents: 1199,
       currency: "usd",
       interval: "month",
       taxBehavior: "exclusive",
