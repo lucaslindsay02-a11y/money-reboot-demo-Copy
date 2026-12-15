@@ -43,6 +43,7 @@ export function createAcademySupabaseTransport({client,catalog}){
  }
  async function read({slot}){checked(slot);return row(await invoke("academy_read_slot",{p_slot:slot}),slot);}
  async function save({slot,expectedRevision,progress}){
+  if(!uuid(expectedRevision))throw fail("invalid_slot_or_revision");
   checked(slot,expectedRevision);
   const p=validateProgress(progress,catalog);
   const result=row(await invoke("academy_save_slot",{p_slot:slot,p_expected_revision:expectedRevision,p_progress:p}),slot);
@@ -50,6 +51,7 @@ export function createAcademySupabaseTransport({client,catalog}){
   return result;
  }
  async function remove({slot,expectedRevision}){
+  if(!uuid(expectedRevision))throw fail("invalid_slot_or_revision");
   checked(slot,expectedRevision);
   const deleted=await invoke("academy_remove_slot",{p_slot:slot,p_expected_revision:expectedRevision});
   if(deleted!==true)throw fail("deletion_unconfirmed");
