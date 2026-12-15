@@ -69,11 +69,12 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 <p class="sub" id="course-count" style="margin:9px 0 0">0 courses completed</p>
 <div class="milestones" id="academy-milestones"></div>
 </section>
-<section class="panel"><h3>A structured way to learn</h3><p class="sub">Choose a class → Study lessons in order → Pass knowledge checks → Take the final exam → Earn a completion certificate.</p><p class="sub">Points and achievement badges measure progress only. They are never cash, purchases, or real-world prizes.</p></section>
+<section class="panel"><h3>A structured way to learn</h3><p class="sub">Choose a class → Pass each lesson → Pass the final exam → Finish a parent-reviewed class project → Earn a course certificate.</p><p class="sub">Points and achievement badges measure progress only. They are never cash, purchases, or real-world prizes.</p></section>
 </aside></div>
 </main>
 <footer>Money Reboot · Parent-guided educational prototype · Fictional scenarios only · Learning progress is not saved · Not a bank or accredited institution.</footer>
 <script src="academy-curriculum.js?v=20261215-v1"></script>
+<script src="academy-projects.js?v=20261215-v1"></script>
 <script>
 (()=>{
 "use strict";
@@ -99,7 +100,7 @@ const lessons=[
  {title:"Budget before buying",text:"A budget helps you decide what money should be used for before you spend it. Keeping track of the available balance is important. A purchase that exceeds a checking balance might be declined or trigger fees, depending on account terms.",question:"You have $25 available and want to buy something costing $40. What's a safer first step?",answers:["Ignore the account balance","Check your budget and change your plan","Assume every bank covers it for free"],correct:1,explain:"Reviewing your balance and budget avoids surprises."},
  {title:"Protect banking information",text:"Scammers may send urgent emails or texts asking you to reveal your password or verification code. Do not respond with private credentials. Instead open the institution's official app or contact it through a trusted number.",question:"A surprise text asks for your banking password. What should you do?",answers:["Share it quickly","Forward the password to a friend","Ignore the request and verify through the official app"],correct:2,explain:"Banks won't need your password through an unexpected message."}
 ]}];
-const completed=new Set(),examsPassed=new Set(),awards=[{at:40,label:"First Lesson"},{at:400,label:"Focused Learner"},{at:1200,label:"Academy Scholar"},{at:3000,label:"Advanced Learner"}];
+const completed=new Set(),examsPassed=new Set(),projectsCompleted=new Set(),awards=[{at:40,label:"First Lesson"},{at:400,label:"Focused Learner"},{at:1200,label:"Academy Scholar"},{at:3000,label:"Advanced Learner"}];
 const exams={
  money:[
  {question:"A family has $35 for groceries and wants a $15 game. Which approach plans for needs first?",options:["Buy the game first and hope groceries work out","Set aside grocery money before spending on the game","Treat groceries as optional"],correct:1},
@@ -142,7 +143,7 @@ for(const path of [...new Set(lessons.map(course=>course.path))].sort()){
 }
 let current=null,step=0,answer=null,bankChecking=60,bankSavings=20,bankTransferred=false;
 const key=(id,index)=>id+":"+index;
-const courseFinished=id=>examsPassed.has(id);
+const courseFinished=id=>projectsCompleted.has(id);
 const earnedPoints=()=>completed.size*40+examsPassed.size*20;
 function updateStats(){
  const points=earnedPoints();$("academy-points").textContent=String(points);
@@ -163,16 +164,17 @@ function catalog(){
  $("catalog-results").textContent="Showing "+matches.length+" of "+lessons.length+" courses · "+totalLessons+" lessons total";
  matches.forEach(course=>{
   const finished=course.units.filter((_,i)=>completed.has(key(course.id,i))).length;
-  const passed=examsPassed.has(course.id);
+  const passed=projectsCompleted.has(course.id);
+  const examPassed=examsPassed.has(course.id);
   const card=document.createElement("article");card.className="course";
   const meta=document.createElement("div");meta.className="meta";meta.textContent=course.path.toUpperCase()+" · "+course.level;
   const title=document.createElement("h3");title.textContent=course.name;
   const desc=document.createElement("p");desc.className="desc";desc.textContent=course.description;
   const progress=document.createElement("div");progress.className="progress";progress.setAttribute("aria-label",finished+" of "+course.units.length+" lessons completed");
-  const fill=document.createElement("span");fill.style.width=(finished/course.units.length*100)+"%";progress.append(fill);
+  const fill=document.createElement("span");fill.style.width=((finished+(examPassed?1:0)+(passed?1:0))/(course.units.length+2)*100)+"%";progress.append(fill);
   const foot=document.createElement("div");foot.className="foot";
-  const label=document.createElement("span");label.className="sub";label.textContent=passed?"✓ Exam passed":finished+"/"+course.units.length+" lessons";
-  const button=document.createElement("button");button.type="button";button.className="primary";button.textContent=passed?"Review course":finished?"Continue class":"Enter class";
+  const label=document.createElement("span");label.className="sub";label.textContent=passed?"✓ Course passed":examPassed?"Project pending":finished+"/"+course.units.length+" lessons";
+  const button=document.createElement("button");button.type="button";button.className="primary";button.textContent=passed?"Review course":examPassed?"Complete project":finished?"Continue class":"Enter class";
   button.addEventListener("click",()=>openCourse(course.id));foot.append(label,button);
   card.append(meta,title,desc,progress,foot);grid.append(card);
  });
@@ -191,7 +193,7 @@ function openCourse(id){
 function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;}
 function renderClass(){
  const course=lessons.find(c=>c.id===current);if(!course)return;
- $("course-progress").style.width=(course.units.filter((_,i)=>completed.has(key(current,i))).length/course.units.length*100)+"%";
+ $("course-progress").style.width=((course.units.filter((_,i)=>completed.has(key(current,i))).length+(examsPassed.has(current)?1:0)+(projectsCompleted.has(current)?1:0))/(course.units.length+2)*100)+"%";
  const root=$("course-content");root.replaceChildren();
  const outline=el("div","outline");
  course.units.forEach((unit,i)=>{
@@ -200,9 +202,10 @@ function renderClass(){
   item.append(label,done);outline.append(item);
  });root.append(outline);
  if(step>=course.units.length&&!examsPassed.has(current)){renderFinalExam(root,course);return;}
+ if(step>=course.units.length&&!projectsCompleted.has(current)){renderCapstone(root,course);return;}
  if(step>=course.units.length){
   const congratulations=el("div","complete");
-  congratulations.append(el("div","eyebrow","COURSE COMPLETED"),el("h3","",course.name+" · Passed"),el("p","muted","All lessons and the final assessment are complete. This class awarded "+(course.units.length*40+20)+" Academy Points."));
+  congratulations.append(el("div","eyebrow","COURSE COMPLETED"),el("h3","",course.name+" · Passed"),el("p","muted","All lessons, the final assessment, and class project are complete. This class awarded "+(course.units.length*40+20)+" Academy Points."));
   const cert=el("section","certificate");cert.id="academy-certificate";
   cert.append(el("div","seal","✦"),el("div","eyebrow","MONEY REBOOT · LEARNING CERTIFICATE"),el("h3","","Certificate of Course Completion"),
     el("p","","Course: "+course.name),el("p","muted","Awarded for completing the guided lessons and passing the course's practice assessment."));
@@ -233,6 +236,22 @@ function renderClass(){
   updateStats();step++;answer=null;bankChecking=60;bankSavings=20;bankTransferred=false;
   renderClass();
  });actions.append(submit);panel.append(actions);root.append(panel);
+}
+function renderCapstone(root,course){
+ const projects=window.MoneyRebootAcademyProjects||{};
+ const data=projects[course.id];
+ const panel=el("section","lesson-card");panel.id="class-project";
+ panel.append(el("div","eyebrow","REQUIRED CLASS PROJECT"),el("h3","",data?.[0]||"Apply what you learned"),
+  el("p","muted",data?.[1]||"Use fictional amounts to demonstrate the ideas from this course."));
+ const tasks=el("ol","project-steps");
+ for(const task of (data?.[2]||["Explain one key concept from this class.","Discuss a realistic fictional example with a parent.","Describe how you would use the skill."])){
+  tasks.append(el("li","",task));
+ }
+ panel.append(tasks,el("p","sub","Do this exercise on paper or discuss it together. Do not enter personal information, real account numbers, or your work into this preview. The project is parent-reviewed, not automatically graded."));
+ const done=el("button","primary","Parent: confirm project reviewed");
+ done.id="confirm-project";done.type="button";
+ done.addEventListener("click",()=>{projectsCompleted.add(course.id);updateStats();renderClass();});
+ panel.append(done);root.append(panel);
 }
 function renderFinalExam(root,course){
  const section=el("section","lesson-card");section.id="final-exam";
