@@ -78,3 +78,11 @@ Complete a COPPA and applicable child-privacy review before allowing child accou
 - Point awards remain **40 per passed lesson and 20 per passed course assessment**. Parent-confirmed projects do not award extra points; no redeemable rewards, saved child records, bank data, or payments are enabled.
 - **Long-term expansion backlog:** strengthen each course with illustrated worked examples, scenario-based practice, larger independent question banks, assessments with age-level differentiation, additional units, capstone quality rubrics, and educator review; then expand toward **100+ courses** across beginner, intermediate and advanced pathways. Do not market the backlog as launched.
 - Before any permanent learner transcript, saved coursework or child-facing accounts, complete parental consent/privacy, accessibility, child-safety, security, curricular quality and payment-entitlement reviews.
+
+
+## Financial Independence Lab — first-month simulation
+- A standalone, parent-guided fictional scenario exercise with three income profiles, gross-to-net paycheck illustrations, seven adjustable budget choices, fixed insurance/phone costs, and a scenario-specific emergency.
+- Students compare cash, emergency reserves and projected credit balances before and after an unexpected expense. They can choose cash, reserve-first or hypothetical card funding, revise their original budget, or restart.
+- An underfunded budget is explicitly identified as a shortfall rather than a successful payment; unfunded emergency contributions cannot be used to cover a surprise. Debt balances and other allocations are projections, not payment records. No interest, employer matches, growth, or real transfers are modeled.
+- The exercise does not add Academy Points, collect learner data, store progress or enable payments. Leaving the existing Academy catalog resets its visit-only progress. Fictional amounts are not localized cost estimates or recommendations.
+- Next expansion: multi-month cash flow, irregular income, payment timing, separate funded-versus-planned allocations, graded reflection and accessibility/educator review.

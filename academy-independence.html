@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b1512">
+<title>Financial Independence Simulator | Money Reboot Academy</title>
+<style>
+:root{color-scheme:dark;--bg:#0a100d;--panel:#111b16;--line:#2b4436;--ink:#eff8f2;--muted:#b6c8bc;--accent:#8df4ba;--warn:#ffcf92}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#173827,transparent 55%),var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif}
+header,footer{border-bottom:1px solid var(--line);padding:18px max(20px,calc((100% - 1080px)/2))}header{display:flex;align-items:center;justify-content:space-between;gap:14px}a{color:var(--accent)}header a{font-size:13px}main{max-width:1120px;margin:auto;padding:34px 20px 60px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.1;letter-spacing:-.045em;margin:8px 0 12px}h2{font-size:23px;margin:0 0 10px}h3{margin:0 0 8px;font-size:16px}p{margin:0 0 14px}.muted,small{color:var(--muted)}.eyebrow{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.panel{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:22px;margin-bottom:16px}.notice{font-size:13px;border-left:3px solid var(--accent);padding:10px 15px;background:#16271e;margin:24px 0}
+.layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:start}.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stat{padding:12px;border:1px solid var(--line);border-radius:10px;min-width:0}.stat strong{font-size:clamp(19px,3vw,27px);font-variant-numeric:tabular-nums;display:block;color:var(--accent)}.stat strong.negative,.warn{color:var(--warn)}
+label{display:block;margin:14px 0 4px;font-weight:650}select,button{font:inherit;min-height:44px;padding:10px 12px;border-radius:9px;background:#1c3024;border:1px solid #42624c;color:var(--ink)}select{width:100%}button{cursor:pointer;font-weight:750}button.primary{background:var(--accent);color:#092418;border:0}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}button:hover{filter:brightness(1.12)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}.ledger{margin:14px 0 0}.ledger div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:8px 0;font-variant-numeric:tabular-nums}.ledger dd{margin:0;text-align:right}.ledger dt{color:var(--muted)}.result li{margin-bottom:10px}.stage{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.stage span{padding:5px 10px;border-radius:20px;border:1px solid var(--line);font-size:12px;color:var(--muted)}.stage .active{border-color:var(--accent);color:var(--accent);font-weight:800}footer{border-top:1px solid var(--line);border-bottom:0;font-size:12px;color:var(--muted)}[hidden]{display:none!important}
+@media(max-width:760px){.layout{grid-template-columns:1fr}header{padding:14px 20px}.panel{padding:17px}.stats{gap:8px}}
+</style></head>
+<body>
+<header><strong>MONEY <span style="color:var(--accent)">REBOOT</span> · ACADEMY</strong><a href="family-learning.html">← Course catalog</a></header>
+<main>
+<div class="eyebrow">Life skills · Financial independence lab</div>
+<h1>Your first month on your own.</h1>
+<p class="muted">Plan your paycheck, make spending decisions, and respond to a surprise expense. Learn what it takes to live independently before you have to do it for real.</p>
+<div class="notice"><strong>Fictional practice only.</strong> No real banking, transactions, accounts, personal information or saved progress. Costs and paychecks are invented for learning, not estimates for a particular location. This is a one-month exercise; no interest, employer matches, or investment growth are modeled.</div>
+<div class="stage" aria-label="Exercise stages"><span id="stage-plan" class="active" aria-current="step">1 · Plan the month</span><span id="stage-event">2 · Handle a surprise</span><span id="stage-result">3 · Review the outcome</span></div>
+<div class="layout">
+<section class="panel" aria-labelledby="stage-heading">
+<h2 id="stage-heading" tabindex="-1">Plan your month</h2>
+<div id="plan">
+<label for="scenario">Choose a fictional starting situation</label>
+<select id="scenario"><option value="starter">First job · $2,400 take-home</option><option value="career">Early career · $3,400 take-home</option><option value="tight">Reduced hours · $1,800 take-home</option></select>
+<p id="pay-explain" class="muted" style="margin-top:10px"></p>
+<label for="housing">Housing and basic utilities</label><select id="housing"><option value="750">Shared housing — $750</option><option value="1100">Small apartment — $1,100</option><option value="1500">Larger apartment — $1,500</option></select>
+<label for="transport">Transportation</label><select id="transport"><option value="120">Transit / shared rides — $120</option><option value="330">Used car running costs — $330</option><option value="600">Higher car costs — $600</option></select>
+<label for="food">Food and household supplies</label><select id="food"><option value="280">Cook most meals — $280</option><option value="420">Mix of home and takeout — $420</option><option value="620">Frequent takeout — $620</option></select>
+<label for="fun">Optional spending</label><select id="fun"><option value="80">Small allowance — $80</option><option value="200">Moderate allowance — $200</option><option value="400">Large allowance — $400</option></select>
+<label for="debt">Credit card payment (minimum $50)</label><select id="debt"><option value="50">Minimum payment — $50</option><option value="150">Extra payment — $150</option><option value="400">Pay off the $400 starting balance</option></select>
+<label for="saving">Emergency savings contribution</label><select id="saving"><option value="0">No contribution this month</option><option value="100">Set aside $100</option><option value="250">Set aside $250</option></select>
+<label for="retire">Long-term retirement savings</label><select id="retire"><option value="0">No contribution this month</option><option value="60">Set aside $60</option><option value="150">Set aside $150</option></select>
+<p class="muted" style="margin-top:14px">Required health/other insurance and phone costs: $170. The fictional paycheck already subtracts estimated taxes and payroll deductions; the $170 is separate.</p>
+<div class="actions"><button type="button" class="primary" id="reveal">Finish plan and reveal expense</button></div>
+</div>
+<div id="event" hidden>
+<div class="eyebrow">An unexpected expense</div><h3 id="event-title"></h3><p id="event-detail" class="muted"></p>
+<label for="response">How will you cover the expense?</label>
+<select id="response"><option value="cash">Pay from remaining cash</option><option value="reserve">Use emergency savings first, then cash</option><option value="credit">Use a fictional credit card for the full expense</option></select>
+<p class="muted" id="event-feedback" role="status" style="margin-top:14px"></p>
+<div class="actions"><button class="primary" id="finish" type="button">Review my month</button><button id="revise" type="button">Revise original plan</button></div>
+</div>
+<div id="result" class="result" hidden>
+<h3 id="outcome"></h3><p id="outcome-summary"></p><ul id="feedback"></ul>
+<p class="muted">Discuss with a parent or trusted adult: What would change if your next paycheck were smaller? Which costs are flexible, and which obligations are not? What could help you recover after an emergency?</p>
+<div class="actions"><button type="button" class="primary" id="restart">Start a new month</button><button type="button" id="retry">Try a different plan</button></div>
+</div>
+</section>
+<aside class="panel" aria-labelledby="budget-heading">
+<div class="eyebrow">Live budget</div><h2 id="budget-heading">Your monthly snapshot</h2>
+<div class="stats" aria-live="polite">
+<div class="stat"><small>Take-home pay</small><strong id="net"></strong></div>
+<div class="stat"><small>Cash left / shortfall</small><strong id="cash"></strong></div>
+<div class="stat"><small>Emergency reserve</small><strong id="reserve"></strong></div>
+<div class="stat"><small>Credit card balance</small><strong id="balance"></strong></div>
+</div>
+<dl class="ledger" id="ledger"></dl>
+<p class="muted" style="font-size:12px;margin:12px 0 0">A negative cash value is an unfunded shortfall, not an approved overdraft or automatically borrowed money. The starting emergency reserve is $100 and existing card debt is $400.</p>
+</aside>
+</div>
+</main>
+<footer>Money Reboot Academy · Learn it. Practice it. Live it. · Session-only learning preview.</footer>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const scenarios={starter:{gross:2900,deduction:500,title:"Urgent dental visit",detail:"A necessary dental visit costs $320 after fictional insurance coverage.",shock:320},career:{gross:4200,deduction:800,title:"Home repair",detail:"A necessary repair costs $450 this month.",shock:450},tight:{gross:2150,deduction:350,title:"Essential phone replacement",detail:"Your fictional phone breaks and a basic replacement costs $210.",shock:210}};
+const fields=["housing","transport","food","fun","debt","saving","retire"];
+const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n);
+let stage=0;
+function model(){
+ const s=scenarios[$("scenario").value];
+ const v=Object.fromEntries(fields.map(k=>[k,Number($(k).value)]));
+ const net=s.gross-s.deduction,expenses=v.housing+v.transport+v.food+v.fun+v.debt+170+v.saving+v.retire;
+ const baseCash=net-expenses,baseReserve=100+v.saving;
+ const shock=stage>0?s.shock:0,method=$("response").value;
+ // An already-unfunded budget cannot create new savings with money it does not have.
+ // Display planned reserve and debt balances separately; do not spend new unfunded savings.
+ const unfundedSavings=Math.min(v.saving,Math.max(0,-baseCash));
+ const fundedReserve=baseReserve-unfundedSavings;
+ const reserveUsed=shock&&method==="reserve"?Math.min(fundedReserve,shock):0;
+ const cardAdded=shock&&method==="credit"?shock:0;
+ const cashCost=shock-reserveUsed-cardAdded;
+ return {s,v,net,expenses,baseCash,cash:baseCash-cashCost,reserve:fundedReserve-reserveUsed,balance:400-v.debt+cardAdded,reserveUsed,cardAdded,cashCost,shock,unfundedSavings};
+}
+function render(){
+ const m=model();
+ $("pay-explain").textContent=money(m.s.gross)+" gross − "+money(m.s.deduction)+" fictional payroll deductions = "+money(m.net)+" take-home pay.";
+ for(const [id,value] of [["net",m.net],["cash",m.cash],["reserve",m.reserve],["balance",m.balance]]){$(id).textContent=money(value);$(id).classList.toggle("negative",value<0);}
+ const rows=[["Housing & utilities",m.v.housing],["Transportation",m.v.transport],["Food & supplies",m.v.food],["Insurance & phone",170],["Optional spending",m.v.fun],["Debt payment",m.v.debt],["Planned emergency savings",m.v.saving],["Planned retirement savings",m.v.retire],["Planned cash outflow",m.expenses]];
+ if(stage>0)rows.push(["Unexpected expense",m.shock],["Paid from reserve",m.reserveUsed],["Added to credit card",m.cardAdded],["Paid from cash",m.cashCost]);
+ const ledger=$("ledger");ledger.replaceChildren();for(const [label,value] of rows){const row=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=money(value);row.append(dt,dd);ledger.append(row);}
+ if(stage>0){
+ $("event-title").textContent=m.s.title+" · "+money(m.shock);$("event-detail").textContent=m.s.detail;
+ $("event-feedback").textContent=(m.cash<0?"This plan has a "+money(-m.cash)+" cash shortfall. Revise your plan or explore a different response. ":"This leaves "+money(m.cash)+" in cash. ")+(m.cardAdded?"The card balance rises by "+money(m.cardAdded)+"; future interest and repayment could apply.":m.reserveUsed?"You use "+money(m.reserveUsed)+" of emergency savings.":"No additional credit card debt is created.")+(m.baseCash<0?" The original plan was already underfunded.":"");
+ }
+ if(stage===2){
+ $("outcome").textContent=m.cash<0?"Your plan needs adjustment":m.cardAdded>0?"You covered the expense with new debt":"You covered the month without new debt";
+ $("outcome-summary").textContent="You finish with "+money(m.cash)+" planned cash, "+money(m.reserve)+" emergency reserve, and "+money(m.balance)+" projected credit card balance. An underfunded plan is not an executable payment record.";
+ const tips=[
+ m.cash<0?"Find "+money(-m.cash)+" in spending reductions or other legitimate resources before treating this as an affordable plan.":"Your cash plan covers the modeled costs. Consider whether the remaining buffer is sufficient for next month.",
+ m.cardAdded?"New credit card debt creates future payment obligations. Actual interest and fees depend on card terms.":"You did not add credit card debt to handle this month's surprise.",
+ m.reserveUsed?"Your emergency reserve absorbed "+money(m.reserveUsed)+" of the surprise. Plan how to rebuild it.":m.reserve>100?"You built additional emergency savings for future surprises.":"Consider a manageable emergency savings habit when essentials are covered.",
+ m.v.debt===400?"Your plan allocates the full original credit card balance to repayment, before any new charges.":"Your plan allocates "+money(m.v.debt)+" to existing debt. Future interest is not modeled.",
+ m.v.retire?"Your plan allocates "+money(m.v.retire)+" toward long-term savings. Make sure near-term essentials are affordable first.":"Long-term saving may be easier once essential costs and near-term cash needs are manageable."
+ ];if(m.unfundedSavings)tips.push(money(m.unfundedSavings)+" of the proposed emergency contribution is not funded by the original cash plan; it is excluded from the available reserve.");
+ const list=$("feedback");list.replaceChildren(...tips.map(t=>{const li=document.createElement("li");li.textContent=t;return li;}));
+ }
+}
+function go(n){
+ stage=n;for(const [i,id] of ["plan","event","result"].entries()){ $(id).hidden=i!==n;const step=$("stage-"+id);step.classList.toggle("active",i===n);if(i===n)step.setAttribute("aria-current","step");else step.removeAttribute("aria-current");}
+ $("stage-heading").textContent=["Plan your month","Handle an unexpected expense","Your month in review"][n];render();$("stage-heading").focus();
+}
+for(const id of ["scenario",...fields,"response"])$(id).addEventListener("change",render);
+$("reveal").addEventListener("click",()=>go(1));$("finish").addEventListener("click",()=>go(2));$("revise").addEventListener("click",()=>go(0));$("retry").addEventListener("click",()=>go(0));
+$("restart").addEventListener("click",()=>{for(const id of ["scenario",...fields,"response"])$(id).selectedIndex=0;go(0);});
+render();
+})();
+</script></body></html>
