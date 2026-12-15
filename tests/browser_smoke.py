@@ -889,5 +889,48 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+
+    def test_33_academy_guided_start_resume_and_filters(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        expect(self.page.locator("#recommended-class")).to_contain_text("Money Fundamentals")
+        expect(self.page.locator("#recommended-class-action")).to_have_text("Start class")
+        self.page.locator("#recommended-class-action").click()
+        self.page.locator('#quiz-choices button[data-choice="0"]').click()
+        self.page.locator("#submit-lesson").click()
+        self.page.locator("#return-catalog").click()
+        expect(self.page.locator("#recommended-class-action")).to_have_text("Resume class")
+        expect(self.page.locator("#recommended-class")).to_contain_text("Next: Lesson 2")
+        self.page.locator("#course-status-filter").select_option("in-progress")
+        expect(self.page.locator("#course-grid .course")).to_have_count(1)
+        self.page.locator("#course-status-filter").select_option("completed")
+        expect(self.page.locator("#course-grid")).to_contain_text("No matching courses")
+        self.page.locator("#clear-course-filters").click()
+        expect(self.page.locator("#course-grid .course")).to_have_count(41)
+        self.page.locator("#recommended-class-action").click()
+        expect(self.page.locator("#lesson-question")).to_contain_text("receive $42")
+        self.page.locator('#quiz-choices button[data-choice="1"]').click()
+        self.page.locator("#submit-lesson").click()
+        self.page.locator("#return-catalog").click()
+        expect(self.page.locator("#recommended-class-action")).to_have_text("Take final exam")
+        self.page.locator("#catalog-learning-report").click()
+        expect(self.page.locator("#parent-report")).to_be_visible()
+        expect(self.page.locator("#report-lessons")).to_have_text("2 / 119")
+        self.page.locator("#report-back").click()
+        self.page.locator("#recommended-class-action").click()
+        for i,choice in enumerate((1,1,0)):
+            self.page.locator(f'input[name="academy-exam-{i}"][value="{choice}"]').check()
+        self.page.locator("#submit-exam").click()
+        self.page.locator("#return-catalog").click()
+        expect(self.page.locator("#recommended-class-action")).to_have_text("Finish project")
+        self.page.locator("#recommended-class-action").click()
+        self.page.locator("#confirm-project").click()
+        self.page.locator("#return-catalog").click()
+        expect(self.page.locator("#recommended-class")).to_contain_text("Suggested next course")
+        expect(self.page.locator("#recommended-class")).not_to_contain_text("Money Fundamentals")
+        self.page.locator("#course-status-filter").select_option("completed")
+        expect(self.page.locator("#course-grid .course")).to_have_count(1)
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
