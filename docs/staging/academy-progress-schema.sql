@@ -1,0 +1,114 @@
+-- STAGING PROTOTYPE ONLY. Not a migration. Do not apply to production.
+-- This schema is intentionally not exposed through the Data API and grants no
+-- browser access. A future reviewed server adapter must verify identity,
+-- consent, entitlement, slot ownership and session freshness on every request.
+begin;
+create schema academy_private;
+revoke all on schema academy_private from public, anon, authenticated;
+
+create function academy_private.valid_progress(p jsonb)
+returns boolean language plpgsql immutable security invoker
+set search_path = pg_catalog
+as $$
+declare
+  limits constant jsonb := '{"money":2,"saving":2,"banking":2,"decisions":2,"money-habits":3,"money-math":3,"smart-choices":3,"savings-routines":3,"debit-cards":3,"bank-statements":3,"bank-fees":3,"digital-payments":3,"weekly-budgets":3,"bills-calendar":3,"food-budgets":3,"housing-basics":3,"job-pay":3,"taxes-intro":3,"work-benefits":3,"freelance-basics":3,"borrow-basics":3,"credit-reports":3,"interest-math":3,"debt-planning":3,"online-shopping":3,"account-security":3,"fraud-awareness":3,"consumer-rights":3,"compound-growth":3,"stocks-and-funds":3,"risk-and-diversification":3,"retirement-basics":3,"investment-costs":3,"business-ideas":3,"pricing-profit":3,"business-cashflow":3,"business-ethics":3,"education-planning":3,"transport-costs":3,"insurance-concepts":3,"emergency-plans":3}'::jsonb;
+  item record;
+  n numeric;
+  maximum integer;
+begin
+  if p is null or jsonb_typeof(p) <> 'object' or octet_length(p::text)>16384 then return false; end if;
+  if (select count(*) from jsonb_object_keys(p)) <> 2 or not (p ?& array['version','courses'])
+    or p->'version' <> '1'::jsonb or jsonb_typeof(p->'courses') <> 'object' then return false; end if;
+  for item in select key,value from jsonb_each(p->'courses') loop
+    maximum := (limits->>item.key)::integer;
+    if maximum is null or jsonb_typeof(item.value) <> 'object' then return false; end if;
+    if (select count(*) from jsonb_object_keys(item.value)) <> 3
+       or not (item.value ?& array['lessons','exam','project'])
+       or jsonb_typeof(item.value->'lessons') <> 'number'
+       or jsonb_typeof(item.value->'exam') <> 'boolean'
+       or jsonb_typeof(item.value->'project') <> 'boolean' then return false; end if;
+    n := (item.value->>'lessons')::numeric;
+    if n <> trunc(n) or n < 0 or n > maximum then return false; end if;
+    if item.value->'exam' = 'true'::jsonb and n <> maximum then return false; end if;
+    if item.value->'project' = 'true'::jsonb and item.value->'exam' <> 'true'::jsonb then return false; end if;
+  end loop;
+  return true;
+end;
+$$;
+
+-- Only a reviewed privileged workflow may create approval records. An
+-- account's subscription or editable profile is not evidence of consent.
+create table academy_private.parent_permissions (
+  owner_id uuid primary key references auth.users(id) on delete cascade,
+  approved boolean not null default false
+);
+create table academy_private.learner_slots (
+  slot_id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  slot_number smallint not null check (slot_number between 1 and 6),
+  revision uuid not null default gen_random_uuid(),
+  progress jsonb not null default '{"version":1,"courses":{}}',
+  unique (owner_id,slot_number),
+  check (academy_private.valid_progress(progress))
+);
+alter table academy_private.parent_permissions enable row level security;
+alter table academy_private.learner_slots enable row level security;
+alter table academy_private.parent_permissions force row level security;
+alter table academy_private.learner_slots force row level security;
+
+-- No policy trusts user-editable metadata. Missing/anonymous identity fails closed.
+create policy read_own_permission on academy_private.parent_permissions
+for select to authenticated using (
+ owner_id = (select auth.uid()) and (select auth.jwt()->>'is_anonymous') = 'false'
+);
+create policy read_own_slots on academy_private.learner_slots
+for select to authenticated using (
+ owner_id = (select auth.uid()) and (select auth.jwt()->>'is_anonymous') = 'false'
+);
+create policy insert_own_slots on academy_private.learner_slots
+for insert to authenticated with check (
+ owner_id = (select auth.uid()) and (select auth.jwt()->>'is_anonymous') = 'false'
+ and exists (select 1 from academy_private.parent_permissions p where p.owner_id=learner_slots.owner_id and p.approved)
+);
+create policy update_own_slots on academy_private.learner_slots
+for update to authenticated using (
+ owner_id = (select auth.uid()) and (select auth.jwt()->>'is_anonymous') = 'false'
+ and exists (select 1 from academy_private.parent_permissions p where p.owner_id=learner_slots.owner_id and p.approved)
+) with check (
+ owner_id = (select auth.uid()) and (select auth.jwt()->>'is_anonymous') = 'false'
+ and exists (select 1 from academy_private.parent_permissions p where p.owner_id=learner_slots.owner_id and p.approved)
+);
+-- Owner export/deletion must remain available when approval or billing ends.
+create policy delete_own_slots on academy_private.learner_slots
+for delete to authenticated using (
+ owner_id = (select auth.uid()) and (select auth.jwt()->>'is_anonymous') = 'false'
+);
+
+-- Compare-and-swap; do not upsert an absent/deleted slot, and do not report
+-- success if no matching owner/revision exists. SECURITY INVOKER preserves RLS.
+create function academy_private.save_progress(
+ p_slot uuid, p_expected_revision uuid, p_progress jsonb
+) returns table(slot_id uuid, revision uuid, progress jsonb)
+language sql security invoker set search_path = pg_catalog
+as $$
+ update academy_private.learner_slots s
+ set progress=p_progress,revision=gen_random_uuid()
+ where s.slot_id=p_slot and s.revision=p_expected_revision
+   and s.owner_id=(select auth.uid())
+ returning s.slot_id,s.revision,s.progress;
+$$;
+create function academy_private.remove_progress(p_slot uuid,p_expected_revision uuid)
+returns boolean language sql security invoker set search_path = pg_catalog
+as $$
+ with removed as (
+ delete from academy_private.learner_slots s
+ where s.slot_id=p_slot and s.revision=p_expected_revision
+   and s.owner_id=(select auth.uid())
+ returning 1
+ ) select exists(select 1 from removed);
+$$;
+
+-- No runtime grants yet: these objects remain inaccessible to browser roles.
+revoke all on all tables in schema academy_private from public,anon,authenticated;
+revoke all on all functions in schema academy_private from public,anon,authenticated;
+commit;
