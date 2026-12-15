@@ -6,7 +6,7 @@
 - An optional **Family Pack add-on at +$2.99/month**, added to whichever adult subscription the parent has. This is proposed pricing, not an active Stripe product.
 - Keep the primary Money Reboot app professional and adult-focused, with the family experience in a separate parent-controlled area.
 - Do not call the product "Money Reboot Kids".
-- Latest owner-preferred working name: **Money Reboot University** for the in-app family financial-learning program; previous working name was Reboot Academy. The optional subscription remains **Family Pack (+$2.99/month)**. **Naming is provisional and not cleared for public use.** In Texas, “university” is a protected term in certain official business/institution names, and education-related use could require special review or permission; obtain a Texas education/business-law determination before any customer-facing university branding. The parent feature can meanwhile use the neutral label **Family learning**. Do not imply degrees, accreditation, college credit, or affiliation with a university.
+- **Selected working name: Money Reboot Academy** for the in-app family financial education experience. The optional add-on remains **Family Pack (+$2.99/month)** on the adult subscription. Keep the main Money Reboot dashboard adult-focused. Naming is **provisional pending trademark clearance**, particularly because similar “Reboot Academy” uses exist. Until cleared, customer-facing material should continue using the generic **Family learning** label. Do not suggest accreditation, academic credentials, or a separate institution.
 - First version is financial education through **fictional money and simulated banking only**.
 
 ## Product experience
