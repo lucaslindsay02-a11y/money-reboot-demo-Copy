@@ -65,6 +65,12 @@ export function createCloudDocumentStore(supabase) {
       .eq("user_id", userId)
       .maybeSingle();
     if (response.error) throw new Error("Could not load cloud data.");
+    // A sign-out or account switch can happen while a network request is in
+    // flight. Never hand back the previous account's document to the UI.
+    const confirmed = await authenticatedUser();
+    if (confirmed !== userId) {
+      throw new Error("Account changed during cloud load. Sign in and reload.");
+    }
     pinnedUser = userId;
     initialized = true;
     revision = response.data?.revision ?? null;
@@ -98,6 +104,9 @@ export function createCloudDocumentStore(supabase) {
     if (response.error || !response.data?.revision) {
       throw new Error("Cloud save failed or another session changed this data. Reload and reconcile before retrying.");
     }
+    if (await authenticatedUser() !== userId) {
+      throw new Error("Account changed during cloud save. The previous account may have saved; sign in again before continuing.");
+    }
     revision = response.data.revision;
     return { revision };
   }
@@ -122,6 +131,9 @@ export function createCloudDocumentStore(supabase) {
     if (response.error || !response.data ||
         response.data.revision !== revision) {
       throw new Error("Cloud delete failed or another session changed this data. Reload before deleting.");
+    }
+    if (await authenticatedUser() !== userId) {
+      throw new Error("Account changed during deletion. Check the previous account before continuing.");
     }
     revision = null;
     return { removed: true };
