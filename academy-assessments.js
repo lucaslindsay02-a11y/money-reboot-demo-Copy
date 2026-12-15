@@ -16,20 +16,20 @@
     {
       "question": "A $20 game is on sale today, but you already have a similar game. What is a useful next step?",
       "options": [
-        "Wait and compare it with your priorities",
         "Buy two before the sale ends",
-        "Treat the discount as income"
+        "Treat the discount as income",
+        "Wait and compare it with your priorities"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "Your weekly log shows $18 earned and $11 spent. What is a useful review?",
       "options": [
-        "Count all $18 as unspent",
         "Compare the $7 remaining with your savings plan",
-        "Erase the spending entries"
+        "Erase the spending entries",
+        "Count all $18 as unspent"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "money-math": [
@@ -65,11 +65,11 @@
     {
       "question": "You have $25 for either a museum trip or a book. Buying the book means what?",
       "options": [
+        "Giving up the trip for now",
         "Both become free",
-        "Your budget increases",
-        "Giving up the trip for now"
+        "Your budget increases"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "You need $16 for lunch this week and want a $12 accessory, with $20 available. What comes first?",
@@ -103,60 +103,60 @@
     {
       "question": "Your goal is $120 and your fictional balance is $45. What is left to save?",
       "options": [
-        "$75",
         "$165",
-        "$45"
+        "$45",
+        "$75"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "You can save only $5 rather than $10 this week. What is a reasonable response?",
       "options": [
-        "Record $10 anyway",
         "Adjust your contribution or target date",
-        "Give up permanently"
+        "Give up permanently",
+        "Record $10 anyway"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "debit-cards": [
     {
       "question": "A $14 debit purchase is made from an account with $50 available. Ignoring fees, what remains?",
       "options": [
-        "$64",
         "$14",
-        "$36"
+        "$36",
+        "$64"
       ],
-      "correct": 2
+      "correct": 1
     },
     {
       "question": "Your posted balance is $80 with a $25 pending purchase. What amount should you plan around if that is the only hold?",
       "options": [
+        "$80",
         "$55",
-        "$105",
-        "$80"
+        "$105"
       ],
-      "correct": 0
+      "correct": 1
     },
     {
       "question": "Your card shows a purchase you did not make. What is the best next step?",
       "options": [
+        "Ignore it until next year",
         "Publish the card number",
-        "Contact the bank through its verified channel promptly",
-        "Ignore it until next year"
+        "Contact the bank through its verified channel promptly"
       ],
-      "correct": 1
+      "correct": 2
     }
   ],
   "bank-statements": [
     {
       "question": "A statement starts at $70, records a $25 deposit and a $12 purchase. What is the new balance?",
       "options": [
+        "$83",
         "$107",
-        "$57",
-        "$83"
+        "$57"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "One receipt shows $9, but the statement shows two $9 charges. What should you do?",
@@ -190,60 +190,60 @@
     {
       "question": "You have $30 available and a $35 payment due. What should you check first?",
       "options": [
-        "Available funds, payment timing and account terms",
         "Assume overdraft is free",
-        "Ignore the shortfall"
+        "Ignore the shortfall",
+        "Available funds, payment timing and account terms"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "An ATM charges $3 plus your bank's $2 fee. What is the combined fee?",
       "options": [
-        "$3",
         "$5",
-        "$1"
+        "$1",
+        "$3"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "digital-payments": [
     {
       "question": "Two contacts have the same first name. Before sending $20, what should you verify?",
       "options": [
-        "The icon color",
         "Only the sender name",
-        "The correct recipient and amount"
+        "The correct recipient and amount",
+        "The icon color"
       ],
-      "correct": 2
+      "correct": 1
     },
     {
       "question": "A payment is marked pending. What should the recipient assume?",
       "options": [
+        "It has doubled",
         "It may not yet be available to spend",
-        "It is guaranteed cash now",
-        "It has doubled"
+        "It is guaranteed cash now"
       ],
-      "correct": 0
+      "correct": 1
     },
     {
       "question": "A message offers $200 if you first send $15. What is the safe response?",
       "options": [
+        "Share your bank password",
         "Send $15 immediately",
-        "Do not pay; independently verify the claim",
-        "Share your bank password"
+        "Do not pay; independently verify the claim"
       ],
-      "correct": 1
+      "correct": 2
     }
   ],
   "weekly-budgets": [
     {
       "question": "You receive $80. You set aside $35 for needs and $20 for savings. What remains?",
       "options": [
+        "$25",
         "$55",
-        "$135",
-        "$25"
+        "$135"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "A weekly transport cost rises by $8. What should change?",
@@ -277,60 +277,60 @@
     {
       "question": "A fictional annual fee is $120. How much could you set aside monthly?",
       "options": [
-        "$10",
         "$120",
-        "$5"
+        "$5",
+        "$10"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "You may not have enough for a bill due next week. What is a useful early step?",
       "options": [
-        "Ignore the bill",
         "Review essentials and contact the provider about options",
-        "Assume a fee will be waived"
+        "Assume a fee will be waived",
+        "Ignore the bill"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "food-budgets": [
     {
       "question": "You plan four meals before shopping. What helps avoid buying unnecessary items?",
       "options": [
-        "Buy everything advertised",
         "Shop without a budget",
-        "Check ingredients already at home and make a list"
+        "Check ingredients already at home and make a list",
+        "Buy everything advertised"
       ],
-      "correct": 2
+      "correct": 1
     },
     {
       "question": "Which rice package has a lower cost per pound?",
       "options": [
+        "They are equal",
         "Four pounds for $8",
-        "Two pounds for $5",
-        "They are equal"
+        "Two pounds for $5"
       ],
-      "correct": 0
+      "correct": 1
     },
     {
       "question": "Your grocery budget is $55 and planned items total $49. What remains for changes?",
       "options": [
+        "$49",
         "$104",
-        "$6",
-        "$49"
+        "$6"
       ],
-      "correct": 1
+      "correct": 2
     }
   ],
   "housing-basics": [
     {
       "question": "Rent is $900 and estimated utilities are $120. What is the combined monthly amount?",
       "options": [
+        "$1,020",
         "$900",
-        "$780",
-        "$1,020"
+        "$780"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "A landlord requires $900 first month's rent and a $500 deposit. What is the initial total?",
@@ -364,60 +364,60 @@
     {
       "question": "Gross pay is $300 and deductions total $45. What is net pay?",
       "options": [
-        "$255",
         "$345",
-        "$45"
+        "$45",
+        "$255"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "A paystub shows six hours but the worker recorded eight. What should they do?",
       "options": [
-        "Change the employer records themselves",
         "Compare records and ask payroll to review",
-        "Ignore the difference"
+        "Ignore the difference",
+        "Change the employer records themselves"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "taxes-intro": [
     {
       "question": "A paystub shows gross pay and tax withholding. What does withholding generally represent?",
       "options": [
-        "A second paycheck",
         "A guaranteed penalty",
-        "Money paid toward possible tax liability"
+        "Money paid toward possible tax liability",
+        "A second paycheck"
       ],
-      "correct": 2
+      "correct": 1
     },
     {
       "question": "A worker's income changes during the year. What might need review?",
       "options": [
+        "Whether all tax records can be discarded",
         "Withholding and expected tax obligation",
-        "Only the bank's logo",
-        "Whether all tax records can be discarded"
+        "Only the bank's logo"
       ],
-      "correct": 0
+      "correct": 1
     },
     {
       "question": "Which records are useful for a tax filing?",
       "options": [
+        "Passwords shared by coworkers",
         "An unrelated shopping list",
-        "Pay statements and relevant tax forms",
-        "Passwords shared by coworkers"
+        "Pay statements and relevant tax forms"
       ],
-      "correct": 1
+      "correct": 2
     }
   ],
   "work-benefits": [
     {
       "question": "Two jobs pay the same wage, but one offers paid leave. What is useful to compare?",
       "options": [
+        "The overall compensation and leave terms",
         "Only the uniform color",
-        "Assume benefits have no value",
-        "The overall compensation and leave terms"
+        "Assume benefits have no value"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "A plan has a $40 monthly employee contribution. What should you budget?",
@@ -451,60 +451,60 @@
     {
       "question": "You finish three projects. What information is useful to keep?",
       "options": [
-        "Payments received, related costs and dates",
         "Only customer nicknames",
-        "Only the largest expense"
+        "Only the largest expense",
+        "Payments received, related costs and dates"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "A contractor receives $200 without tax withholding. What should they consider?",
       "options": [
-        "Assume the whole amount is tax-free",
         "Track income and set aside money for possible taxes",
-        "Destroy the payment record"
+        "Destroy the payment record",
+        "Assume the whole amount is tax-free"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "borrow-basics": [
     {
       "question": "A $100 loan requires $115 in total repayment. What is the extra borrowing cost?",
       "options": [
-        "$115",
         "$100",
-        "$15"
+        "$15",
+        "$115"
       ],
-      "correct": 2
+      "correct": 1
     },
     {
       "question": "Two loans have different monthly payments and lengths. What should you compare?",
       "options": [
+        "Only the lender logo",
         "Total repayment, terms and affordability",
-        "Only the smallest payment",
-        "Only the lender logo"
+        "Only the smallest payment"
       ],
-      "correct": 0
+      "correct": 1
     },
     {
       "question": "A loan payment does not fit your current budget. What is a safer response?",
       "options": [
+        "Assume fees will disappear",
         "Sign without reading",
-        "Reassess the amount and seek reliable guidance before borrowing",
-        "Assume fees will disappear"
+        "Reassess the amount and seek reliable guidance before borrowing"
       ],
-      "correct": 1
+      "correct": 2
     }
   ],
   "credit-reports": [
     {
       "question": "A fictional report lists a loan and payment history. What does this help show?",
       "options": [
+        "Reported borrowing and repayment activity",
         "Current grocery prices",
-        "All cash spending",
-        "Reported borrowing and repayment activity"
+        "All cash spending"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "A report lists an account that you do not recognize. What should you do?",
@@ -538,60 +538,60 @@
     {
       "question": "Two loans have similar interest rates but different fees. What helps compare annual borrowing cost?",
       "options": [
-        "APR and the full loan terms",
         "Only the advertised rate",
-        "Only the lender logo"
+        "Only the lender logo",
+        "APR and the full loan terms"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "A borrower makes only required minimum payments. What may happen?",
       "options": [
-        "Debt must disappear immediately",
         "Repayment can take longer and cost more interest",
-        "Interest always stops"
+        "Interest always stops",
+        "Debt must disappear immediately"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "debt-planning": [
     {
       "question": "Three debts have different balances and rates. What is the first useful step?",
       "options": [
-        "Ignore the highest balance",
         "Stop tracking payment dates",
-        "List balances, rates, minimums and due dates"
+        "List balances, rates, minimums and due dates",
+        "Ignore the highest balance"
       ],
-      "correct": 2
+      "correct": 1
     },
     {
       "question": "One debt is $300 at 8%, another $800 at 20%. With minimums covered, which does avalanche prioritize?",
       "options": [
+        "A random debt",
         "The 20% debt",
-        "The $300 debt",
-        "A random debt"
+        "The $300 debt"
       ],
-      "correct": 0
+      "correct": 1
     },
     {
       "question": "Extra payments would leave no money for basic expenses. What should change?",
       "options": [
+        "Assume borrowing more has no cost",
         "Skip all essential expenses",
-        "Use a sustainable extra-payment amount",
-        "Assume borrowing more has no cost"
+        "Use a sustainable extra-payment amount"
       ],
-      "correct": 1
+      "correct": 2
     }
   ],
   "online-shopping": [
     {
       "question": "An unfamiliar site sells a costly item at a huge discount. What is a useful first check?",
       "options": [
+        "Verify the seller and independent reputation",
         "Enter payment information immediately",
-        "Trust the countdown timer",
-        "Verify the seller and independent reputation"
+        "Trust the countdown timer"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "An item is $24, shipping $6 and tax $2. What is the total?",
@@ -625,60 +625,60 @@
     {
       "question": "A stranger asks for a one-time login code. What should you do?",
       "options": [
-        "Do not share it; verify through the official service",
         "Give it to prove your identity",
-        "Send it to several people"
+        "Send it to several people",
+        "Do not share it; verify through the official service"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "A device has a genuine security update from its settings. What is useful?",
       "options": [
-        "Never install updates",
         "Install trusted updates promptly",
-        "Download random replacement software"
+        "Download random replacement software",
+        "Never install updates"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "fraud-awareness": [
     {
       "question": "A caller claims to be your bank and asks for a PIN. What is the safest response?",
       "options": [
-        "Provide the PIN",
         "Call a number supplied by the caller without checking",
-        "Hang up and contact the bank using a verified number"
+        "Hang up and contact the bank using a verified number",
+        "Provide the PIN"
       ],
-      "correct": 2
+      "correct": 1
     },
     {
       "question": "An investment promotion promises high returns with no risk. What should you recognize?",
       "options": [
+        "Proof that research is unnecessary",
         "A warning sign requiring independent verification",
-        "A guarantee of profit",
-        "Proof that research is unnecessary"
+        "A guarantee of profit"
       ],
-      "correct": 0
+      "correct": 1
     },
     {
       "question": "Someone discovers an unauthorized transaction. What should they do?",
       "options": [
+        "Post the account number publicly",
         "Wait for several months",
-        "Contact the financial institution promptly through official channels",
-        "Post the account number publicly"
+        "Contact the financial institution promptly through official channels"
       ],
-      "correct": 1
+      "correct": 2
     }
   ],
   "consumer-rights": [
     {
       "question": "A shop allows returns within 14 days if the receipt is kept. What should a buyer check?",
       "options": [
+        "The policy and the purchase date",
         "Only the shop's decoration",
-        "Assume returns are unlimited",
-        "The policy and the purchase date"
+        "Assume returns are unlimited"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "An item arrives damaged. Which record helps explain what was bought?",
@@ -712,60 +712,60 @@
     {
       "question": "Two identical hypothetical savings plans earn the same positive rate, but one starts earlier. What is the difference?",
       "options": [
-        "Earlier contributions have more time to compound",
         "Both must have identical results",
-        "Time never matters"
+        "Time never matters",
+        "Earlier contributions have more time to compound"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "A fee reduces investment value each year. What can it affect?",
       "options": [
-        "Only the account name",
         "The amount left to grow in later years",
-        "Guaranteed future profit"
+        "Guaranteed future profit",
+        "Only the account name"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "stocks-and-funds": [
     {
       "question": "A person buys a share of a public company. What does the share generally represent?",
       "options": [
-        "A guaranteed bank deposit",
         "A fixed salary",
-        "An ownership interest"
+        "An ownership interest",
+        "A guaranteed bank deposit"
       ],
-      "correct": 2
+      "correct": 1
     },
     {
       "question": "A fund holds shares of many companies. What can that provide?",
       "options": [
+        "Elimination of all fees",
         "Exposure to multiple holdings, with risks remaining",
-        "Guaranteed profit",
-        "Elimination of all fees"
+        "Guaranteed profit"
       ],
-      "correct": 0
+      "correct": 1
     },
     {
       "question": "A fund advertisement lists a strong past return. What should a learner also review?",
       "options": [
+        "A guaranteed future gain",
         "Only the advertisement",
-        "Costs, holdings and risks; past returns are not guarantees",
-        "A guaranteed future gain"
+        "Costs, holdings and risks; past returns are not guarantees"
       ],
-      "correct": 1
+      "correct": 2
     }
   ],
   "risk-and-diversification": [
     {
       "question": "An investment value moves from $100 to $85. What does this demonstrate?",
       "options": [
+        "Prices can fall and losses are possible",
         "Every investment is guaranteed",
-        "A cash deposit was made",
-        "Prices can fall and losses are possible"
+        "A cash deposit was made"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "All hypothetical investment money is in one company. What is a concern?",
@@ -799,60 +799,60 @@
     {
       "question": "Two retirement accounts have different tax treatments. What should you check?",
       "options": [
-        "Rules for contributions and withdrawals",
         "Assume taxes are identical",
-        "Only account colors"
+        "Only account colors",
+        "Rules for contributions and withdrawals"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "An employer offers a matching contribution subject to conditions. What should a worker review?",
       "options": [
-        "Assume the match is unlimited",
         "Eligibility, match formula and vesting terms",
-        "Ignore plan documents"
+        "Ignore plan documents",
+        "Assume the match is unlimited"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "investment-costs": [
     {
       "question": "Two hypothetical funds have equal gross performance but different fees. What may reduce net returns?",
       "options": [
-        "The fund name",
         "A lower fee automatically",
-        "Higher fees"
+        "Higher fees",
+        "The fund name"
       ],
-      "correct": 2
+      "correct": 1
     },
     {
       "question": "A creator claims a strategy cannot lose money. What is a reasonable response?",
       "options": [
+        "Borrow immediately",
         "Treat it skeptically and check independent risk information",
-        "Assume the claim is true",
-        "Borrow immediately"
+        "Assume the claim is true"
       ],
-      "correct": 0
+      "correct": 1
     },
     {
       "question": "An investment cannot easily be sold when needed. What risk does that illustrate?",
       "options": [
+        "A lower purchase price",
         "Guaranteed returns",
-        "Liquidity risk",
-        "A lower purchase price"
+        "Liquidity risk"
       ],
-      "correct": 1
+      "correct": 2
     }
   ],
   "business-ideas": [
     {
       "question": "Neighbors mention they struggle to find convenient bike repairs. What could an aspiring business test?",
       "options": [
+        "Whether customers would pay for a repair service",
         "Buy an expensive shop immediately",
-        "Assume everyone is a customer",
-        "Whether customers would pay for a repair service"
+        "Assume everyone is a customer"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "Before ordering 500 items for a fictional shop, what could reduce uncertainty?",
@@ -886,60 +886,60 @@
     {
       "question": "A shop sells five $10 items and incurs $30 in costs. What is the basic profit?",
       "options": [
-        "$20",
         "$50",
-        "$80"
+        "$80",
+        "$20"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "A fictional studio pays $100 rent each month even without sales. What is that?",
       "options": [
-        "Sales revenue",
         "A fixed cost",
-        "A customer deposit"
+        "A customer deposit",
+        "Sales revenue"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "business-cashflow": [
     {
       "question": "A business earns $200 on an invoice payable next month but has bills today. What is the issue?",
       "options": [
-        "The invoice is automatically cash today",
         "Bills stop being due",
-        "Cash may not be available when needed"
+        "Cash may not be available when needed",
+        "The invoice is automatically cash today"
       ],
-      "correct": 2
+      "correct": 1
     },
     {
       "question": "A supplier payment of $80 is due Friday and the balance is $100. What remains after paying?",
       "options": [
+        "$80",
         "$20",
-        "$180",
-        "$80"
+        "$180"
       ],
-      "correct": 0
+      "correct": 1
     },
     {
       "question": "A customer invoice is overdue. What is a professional response?",
       "options": [
+        "Delete the invoice",
         "Invent an extra fee without agreement",
-        "Send a polite reminder and confirm payment details",
-        "Delete the invoice"
+        "Send a polite reminder and confirm payment details"
       ],
-      "correct": 1
+      "correct": 2
     }
   ],
   "business-ethics": [
     {
       "question": "A seller discovers an advertised feature is unavailable. What should they do?",
       "options": [
+        "Correct the claim and explain the actual offer",
         "Keep promising the feature",
-        "Hide the problem from customers",
-        "Correct the claim and explain the actual offer"
+        "Hide the problem from customers"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "A customer supplies information to arrange delivery. How should it be treated?",
@@ -973,60 +973,60 @@
     {
       "question": "Tuition is $900, books $120 and travel $80. What is the total?",
       "options": [
-        "$1,100",
         "$900",
-        "$1,020"
+        "$1,020",
+        "$1,100"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "A program requires a loan. What should a learner check before committing?",
       "options": [
-        "Assume all loans are forgiven",
         "Repayment terms and realistic future affordability",
-        "Ignore the cost of interest"
+        "Ignore the cost of interest",
+        "Assume all loans are forgiven"
       ],
-      "correct": 1
+      "correct": 0
     }
   ],
   "transport-costs": [
     {
       "question": "A vehicle payment is $200 and insurance and fuel total $150. What is the combined monthly cost before repairs?",
       "options": [
-        "$200",
         "$150",
-        "$350"
+        "$350",
+        "$200"
       ],
-      "correct": 2
+      "correct": 1
     },
     {
       "question": "Two vehicles have the same price but different financing terms. What should a buyer compare?",
       "options": [
+        "Only the smallest monthly payment",
         "Total repayment and ownership costs",
-        "Only the color",
-        "Only the smallest monthly payment"
+        "Only the color"
       ],
-      "correct": 0
+      "correct": 1
     },
     {
       "question": "A fictional car needs occasional repairs. What belongs in the budget?",
       "options": [
+        "No repair money until a breakdown",
         "Only the purchase price",
-        "A reserve for maintenance and unexpected repairs",
-        "No repair money until a breakdown"
+        "A reserve for maintenance and unexpected repairs"
       ],
-      "correct": 1
+      "correct": 2
     }
   ],
   "insurance-concepts": [
     {
       "question": "A group pays premiums and the insurer covers eligible losses. What does this illustrate?",
       "options": [
+        "Pooling risk under policy terms",
         "Guaranteed coverage of every loss",
-        "A savings account with no costs",
-        "Pooling risk under policy terms"
+        "A savings account with no costs"
       ],
-      "correct": 2
+      "correct": 0
     },
     {
       "question": "A covered claim is $900 and a $250 deductible applies. Ignoring other limits, what might the insurer pay?",
@@ -1060,20 +1060,20 @@
     {
       "question": "Income stops temporarily. What should a basic emergency plan prioritize?",
       "options": [
-        "Essential bills and available resources",
         "New optional spending",
-        "Ignoring payment dates"
+        "Ignoring payment dates",
+        "Essential bills and available resources"
       ],
-      "correct": 0
+      "correct": 2
     },
     {
       "question": "A household is unsure how to handle a financial emergency. What is a useful next step?",
       "options": [
-        "Share passwords with a stranger",
         "Seek reliable assistance and review options",
-        "Accept the first unverified offer"
+        "Accept the first unverified offer",
+        "Share passwords with a stranger"
       ],
-      "correct": 1
+      "correct": 0
     }
   ]
 };
