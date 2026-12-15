@@ -537,6 +537,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
             self.page.locator("#submit-lesson").click()
         expect(self.page.locator("#academy-points")).to_have_text("120")
         expect(self.page.locator("#final-exam")).to_be_visible()
+        expect(self.page.locator("#final-exam")).to_contain_text("A fictional wallet has $63.")
         for question_index, option in enumerate((2, 0, 1)):
             self.page.locator(f'input[name="academy-exam-{question_index}"][value="{option}"]').check()
         self.page.locator("#submit-exam").click()
@@ -566,6 +567,30 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assertEqual(41,inventory["uniqueCount"])
         self.assertTrue(inventory["allProjects"])
         self.assertEqual(119,inventory["lessonCount"])
+        self.assert_no_errors()
+
+
+
+    def test_22_academy_independent_assessments(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        inventory=self.page.evaluate("""() => {
+            const courses=window.MoneyRebootAcademyCurriculum||[];
+            const assessments=window.MoneyRebootAcademyAssessments||{};
+            const questions=Object.values(assessments).flat();
+            const lessonQuestions=new Set(courses.flatMap(c=>c.units.map(u=>u.question)));
+            return {
+                count:Object.keys(assessments).length,
+                questions:questions.length,
+                unique:new Set(questions.map(q=>q.question)).size,
+                valid:courses.every(c=>Array.isArray(assessments[c.id])&&assessments[c.id].length===3&&assessments[c.id].every(q=>typeof q.question==="string"&&!lessonQuestions.has(q.question)&&q.options.length===3&&new Set(q.options).size===3&&Number.isInteger(q.correct)&&q.correct>=0&&q.correct<3)),
+                answerPositions:new Set(questions.map(q=>q.correct)).size
+            };
+        }""")
+        self.assertEqual(37,inventory["count"])
+        self.assertEqual(111,inventory["questions"])
+        self.assertEqual(111,inventory["unique"])
+        self.assertTrue(inventory["valid"])
+        self.assertEqual(3,inventory["answerPositions"])
         self.assert_no_errors()
 
 
