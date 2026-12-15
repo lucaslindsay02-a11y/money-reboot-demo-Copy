@@ -966,5 +966,42 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+
+    def test_35_academy_learner_slots_isolate_progress(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        stored_before=self.page.evaluate("() => JSON.stringify(localStorage)")
+        self.page.locator("#recommended-class-action").click()
+        self.page.locator('#quiz-choices button[data-choice="0"]').click()
+        self.page.locator("#submit-lesson").click()
+        expect(self.page.locator("#academy-points")).to_have_text("40")
+        self.page.locator("#add-learner").click()
+        expect(self.page.locator("#learner-select")).to_have_value("2")
+        expect(self.page.locator("#academy-points")).to_have_text("0")
+        self.page.locator("#catalog-learning-report").click()
+        expect(self.page.locator("#parent-report-title")).to_contain_text("Learner 2")
+        expect(self.page.locator("#report-lessons")).to_have_text("0 / 119")
+        self.page.locator("#learner-select").select_option("1")
+        expect(self.page.locator("#academy-points")).to_have_text("40")
+        expect(self.page.locator("#recommended-class-action")).to_have_text("Resume class")
+        self.page.locator("#learner-select").select_option("2")
+        self.page.locator("#remove-learner").click()
+        expect(self.page.locator("#remove-learner")).to_have_text("Confirm remove learner")
+        self.page.locator("#cancel-remove-learner").click()
+        expect(self.page.locator("#learner-select option")).to_have_count(2)
+        self.page.locator("#remove-learner").click()
+        self.page.locator("#remove-learner").click()
+        expect(self.page.locator("#learner-select option")).to_have_count(1)
+        expect(self.page.locator("#academy-points")).to_have_text("40")
+        for i in range(5):
+            self.page.locator("#add-learner").click()
+        expect(self.page.locator("#learner-select option")).to_have_count(6)
+        expect(self.page.locator("#add-learner")).to_be_disabled()
+        self.assertEqual(stored_before,self.page.evaluate("() => JSON.stringify(localStorage)"))
+        self.page.reload(wait_until="domcontentloaded")
+        expect(self.page.locator("#learner-select option")).to_have_count(1)
+        expect(self.page.locator("#academy-points")).to_have_text("0")
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
