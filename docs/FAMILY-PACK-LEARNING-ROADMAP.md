@@ -105,3 +105,8 @@ Complete a COPPA and applicable child-privacy review before allowing child accou
 - 25 quantitative checks across 18 courses require an entered dollar amount or percentage rather than selecting from a list. Questions cover pay, debt, interest, compounding, business profit, emergency costs, and other practical applications.
 - Accept conventional numeric formatting, validate cents or percentage precision, award points only after a correct response, and preserve post-success reasoning. Other qualitative lessons retain multiple choice. No answers or entered values are transmitted or saved.
 - The exercises are educational practice, not validated professional assessments. New browser tests cover wrong answers, invalid input, keyboard submission, cents and percentages.
+
+
+## Applied final exams
+- 30 quantitative final questions across 23 courses now require calculated numeric entries instead of answer recognition. Mixed exams require all three answers correct before a course project unlocks; other exams retain their existing two-of-three threshold. Retakes remain available without penalty.
+- Numeric input accepts ordinary dollar formatting and up to two decimal places; incorrect or invalid attempts do not reveal solutions or award points. No learner input is saved. Tests verify the revised Money Math exam and project gate.
