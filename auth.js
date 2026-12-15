@@ -19,6 +19,14 @@ const container=document.createElement("div");
 container.id="mr-account-menu";
 container.innerHTML='<button id="mr-account-open" type="button">Log In / Sign Up</button><span id="mr-account-email" hidden></span><button id="mr-account-logout" type="button" hidden>Log Out</button>';
 utilityActions.append(container);
+// Separate parent-operated family education preview. Deliberately uses no
+// account linkage, child profiles, storage, real banking, or paid access.
+const familyPreview=document.createElement("a");
+familyPreview.id="mr-family-learning-link";
+familyPreview.href="family-learning.html";
+familyPreview.textContent="Family learning · Preview";
+familyPreview.setAttribute("aria-label","Open parent-operated fictional money learning preview");
+utilityActions.prepend(familyPreview);
 const dialog=document.createElement("dialog");
 dialog.id="mr-account-dialog";
 dialog.setAttribute("aria-labelledby","mr-account-title");
