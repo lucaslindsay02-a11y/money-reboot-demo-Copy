@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b1512"><title>Your First Year | Money Reboot Academy</title>
+<style>
+:root{color-scheme:dark;--bg:#0a100d;--panel:#121b16;--line:#304338;--ink:#f0f7f2;--muted:#b5c8bd;--mint:#8df4ba;--warn:#ffcb91}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#173827,transparent 50%),var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif}header,footer{padding:18px max(20px,calc((100% - 1120px)/2));border-bottom:1px solid var(--line)}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}a{color:var(--mint)}main{max-width:1160px;padding:32px 20px 55px;margin:auto}h1{font-size:clamp(32px,5vw,50px);line-height:1.1;letter-spacing:-.045em;margin:8px 0 12px}h2{font-size:23px;margin:0 0 10px}h3{font-size:17px;margin:0 0 7px}p{margin:0 0 14px}.muted,small{color:var(--muted)}.eyebrow{color:var(--mint);font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.notice{border-left:3px solid var(--mint);background:#16271e;padding:11px 15px;margin:20px 0;font-size:13px}.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:17px;align-items:start}.panel{padding:21px;border:1px solid var(--line);border-radius:15px;background:var(--panel);margin-bottom:17px}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric{border:1px solid var(--line);border-radius:10px;padding:12px}.metric strong{display:block;font-size:clamp(19px,3vw,27px);color:var(--mint);font-variant-numeric:tabular-nums}.metric strong.bad,.bad{color:var(--warn)}label{display:block;font-weight:650;margin:12px 0 4px}select,button{font:inherit;color:var(--ink);background:#1b3024;border:1px solid #456450;min-height:44px;border-radius:9px;padding:9px 12px}select{width:100%}button{font-weight:750;cursor:pointer}button.primary{background:var(--mint);border:0;color:#092417}button:disabled{opacity:.45;cursor:not-allowed}a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--mint);outline-offset:3px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.ledger{margin:12px 0 0}.ledger div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}.ledger dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.ledger dt{color:var(--muted)}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}th,td{text-align:right;padding:9px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--muted)}progress{width:100%;height:12px;accent-color:var(--mint)}footer{border-top:1px solid var(--line);border-bottom:0;color:var(--muted);font-size:12px}[hidden]{display:none!important}@media(max-width:760px){.layout{grid-template-columns:1fr}.panel{padding:16px}}
+</style></head><body>
+<header><strong>MONEY <span style="color:var(--mint)">REBOOT</span> · ACADEMY</strong><a href="academy-independence.html">← First-month practice</a></header>
+<main><div class="eyebrow">Financial independence lab · Advanced practice</div><h1>Your first year on your own.</h1><p class="muted">Manage twelve months of income, living costs, debt and savings. Every choice carries forward. Adapt when life changes, and finish with a review of what your decisions actually achieved.</p>
+<div class="notice"><strong>Fictional educational scenario.</strong> No real transactions, personal data, accounts or saved progress. Monthly income and costs are invented. Credit interest is simplified to 2% of the opening balance per month (24% nominal annual rate), without real card grace periods or fees. Retirement contributions are tracked without investment returns.</div>
+<section class="panel"><div class="eyebrow" id="month-label">Month 1 of 12</div><progress id="progress" max="12" value="0" aria-label="Months completed"></progress><h2 id="month-heading" tabindex="-1">Build your monthly plan</h2><p id="month-context" class="muted"></p><div id="complete-summary" hidden><h3>Year-end financial review</h3><p id="year-review"></p><ul id="year-tips"></ul><button id="restart" type="button">Start over</button></div></section>
+<div id="month-work" class="layout">
+<section class="panel" aria-label="Monthly decisions">
+<h2>Make your decisions</h2><p class="muted">Fixed essential expenses are $1,320 for housing, utilities, transportation, insurance and phone. Food is adjustable; all other choices are optional except your minimum debt payment.</p>
+<label for="food">Food and supplies</label><select id="food"><option value="280">Cook at home — $280</option><option value="420">Mixed meals — $420</option><option value="600">Frequent takeout — $600</option></select>
+<label for="optional">Optional spending</label><select id="optional"><option value="0">Pause optional spending — $0</option><option value="80" selected>Small allowance — $80</option><option value="200">Moderate allowance — $200</option><option value="400">Large allowance — $400</option></select>
+<label for="extra">Extra credit card payment (above minimum)</label><select id="extra"><option value="0">Minimum only</option><option value="100">Extra $100</option><option value="250">Extra $250</option><option value="1000">Extra up to $1,000</option></select>
+<label for="saving">Emergency reserve contribution</label><select id="saving"><option value="0">None this month</option><option value="100" selected>$100</option><option value="250">$250</option><option value="400">$400</option></select>
+<label for="retirement">Long-term retirement contribution</label><select id="retirement"><option value="0">None this month</option><option value="60">$60</option><option value="150">$150</option><option value="250">$250</option></select>
+<div class="actions"><button class="primary" id="reveal" type="button">Reveal this month's event</button></div>
+<div id="event-panel" hidden style="margin-top:20px;border-top:1px solid var(--line);padding-top:18px">
+<div class="eyebrow">Life event</div><h3 id="event-title"></h3><p id="event-description" class="muted"></p>
+<label for="funding">How will you cover the event or cash shortfall?</label><select id="funding"><option value="cash">Cash only</option><option value="reserve">Use existing reserve as needed</option><option value="card">Charge event expense to credit card</option></select>
+<p class="muted">Card funding is limited to this month's event cost and the fictional $2,000 credit limit. A reserve withdrawal cannot exceed the reserve you had at the start of the month. You can adjust the plan above before committing.</p>
+<p id="feedback" role="status"></p><button class="primary" id="commit" type="button">Close month and continue</button>
+</div></section>
+<aside class="panel"><div class="eyebrow">Projected end-of-month balances</div><h2>Financial snapshot</h2><div class="metrics" aria-live="polite">
+<div class="metric"><small>Cash</small><strong id="cash"></strong></div><div class="metric"><small>Emergency reserve</small><strong id="reserve"></strong></div><div class="metric"><small>Credit card debt</small><strong id="debt"></strong></div><div class="metric"><small>Retirement savings</small><strong id="longterm"></strong></div></div>
+<dl id="ledger" class="ledger"></dl><p class="muted" style="font-size:12px;margin:13px 0 0">Starting cash: $300. Starting emergency reserve: $100. Starting credit card debt: $600. Negative cash means your plan is not funded; it cannot be committed.</p></aside></div>
+<section class="panel"><h2>Your year so far</h2><p class="muted">Completed months only. Compare how cash, savings and debt change over time.</p><div class="table-wrap"><table><thead><tr><th scope="col">Month</th><th scope="col">Cash</th><th scope="col">Reserve</th><th scope="col">Debt</th><th scope="col">Interest charged*</th><th scope="col">Retirement</th></tr></thead><tbody id="history"></tbody></table></div><p class="muted" style="font-size:12px;margin:10px 0 0">*Cumulative interest charged under the simplified model; interest may remain in the balance until repayment.</p></section>
+</main><footer>Money Reboot Academy · Learn it. Practice it. Live it.</footer>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id),money=c=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(c/100);
+const events=[
+[2400,0,"A normal month","No unexpected bill. Practice building a financial cushion."],
+[2400,320,"Dental bill","A necessary dental visit costs $320 after fictional insurance."],
+[2050,0,"Reduced work hours","Take-home income drops by $350 this month."],
+[2400,180,"Essential replacement","A broken appliance requires a $180 replacement."],
+[2400,0,"Steady month","A chance to restore your emergency reserve or repay debt."],
+[2550,0,"Extra shift","You receive $150 additional take-home pay."],
+[2400,420,"Transportation repair","An essential repair costs $420."],
+[2200,0,"Fewer shifts","Your take-home pay falls by $200 this month."],
+[2400,100,"Annual fee","A necessary annual expense of $100 comes due."],
+[2600,0,"Pay increase","Take-home pay rises to $2,600."],
+[2600,250,"Medical expense","A necessary medical expense costs $250."],
+[2600,0,"Year-end review","One final month to practice your long-term priorities."]
+];
+let state={cash:30000,reserve:10000,debt:60000,retirement:0,interest:0},month=0,revealed=false;
+const fields=["food","optional","extra","saving","retirement","funding"];
+function calc(){
+ const e=events[month],v=id=>Number($(id).value)*100,interest=Math.round(state.debt*0.02),due=state.debt+interest;
+ const minimum=Math.min(5000,due),payment=Math.min(due,minimum+v("extra"));
+ const income=e[0]*100,shock=revealed?e[1]*100:0,saving=v("saving"),retirement=v("retirement");
+ const spend=132000+v("food")+v("optional"),before=state.cash+income-spend-payment-saving-retirement;
+ const method=revealed?$("funding").value:"cash",card=method==="card"?Math.min(shock,Math.max(0,200000-(due-payment))):0;
+ const need=Math.max(0,-(before-shock+card));
+ const withdraw=method==="reserve"?Math.min(state.reserve,need):0;
+ return {cash:before-shock+card+withdraw,reserve:state.reserve+saving-withdraw,debt:due-payment+card,retirement:state.retirement+retirement,interest:state.interest+interest,income,shock,payment,minimum,spend,saving,retirementContribution:retirement,charge:interest,card,withdraw};
+}
+function render(){
+ if(month===12)return;
+ const e=events[month],m=calc();
+ $("month-label").textContent="Month "+(month+1)+" of 12";$("progress").value=month;
+ $("month-heading").textContent=revealed?"Adapt to this month's event":"Build your monthly plan";
+ $("month-context").textContent="This month's take-home income is "+money(e[0]*100)+". Opening cash: "+money(state.cash)+". Opening debt: "+money(state.debt)+".";
+ for(const [id,value] of [["cash",m.cash],["reserve",m.reserve],["debt",m.debt],["longterm",m.retirement]]){$(id).textContent=money(value);$(id).classList.toggle("bad",value<0);}
+ $("reveal").hidden=revealed;$("event-panel").hidden=!revealed;
+ if(revealed){$("event-title").textContent=e[2];$("event-description").textContent=e[3];}
+ const items=[["Opening cash",state.cash],["Take-home income",m.income],["Living costs",m.spend],["Interest charged",m.charge],["Minimum payment",m.minimum],["Total debt payment",m.payment],["Emergency contribution",m.saving],["Retirement contribution",m.retirementContribution]];
+ if(revealed)items.push(["Event expense",m.shock],["Credit funding",m.card],["Reserve withdrawn",m.withdraw]);
+ $("ledger").replaceChildren(...items.map(([label,value])=>{const row=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=money(value);row.append(dt,dd);return row;}));
+ $("commit").disabled=!revealed||m.cash<0;
+ $("feedback").classList.toggle("bad",m.cash<0);
+ $("feedback").textContent=m.cash<0?"Unfunded shortfall of "+money(-m.cash)+". Reduce optional allocations or use available reserves before closing the month.":m.card>0?"This plan is funded, but adds "+money(m.card)+" in debt that can accrue interest next month.":m.withdraw>0?"This plan uses "+money(m.withdraw)+" of your existing reserve. Consider rebuilding it next month.":"This plan covers the month's expenses without new debt.";
+}
+function row(m,index){const tr=document.createElement("tr");for(const v of [String(index+1),money(m.cash),money(m.reserve),money(m.debt),money(m.interest),money(m.retirement)]){const td=document.createElement("td");td.textContent=v;tr.append(td);}return tr;}
+function finish(){
+ $("progress").value=12;$("month-label").textContent="12 of 12 months complete";$("month-heading").textContent="Your year in review";$("month-context").textContent="Compare your ending balances with the starting situation."; $("month-work").hidden=true;$("complete-summary").hidden=false;
+ const net=state.cash+state.reserve+state.retirement-state.debt,initial=30000+10000-60000;
+ $("year-review").textContent="You end with "+money(state.cash)+" cash, "+money(state.reserve)+" emergency savings, "+money(state.debt)+" debt and "+money(state.retirement)+" retirement savings. Simplified net worth changed by "+money(net-initial)+". Total interest charged: "+money(state.interest)+".";
+ const tips=[state.debt?"You still have credit card debt. Review how extra repayments and new charges affected your interest.":"You cleared the modeled card debt. Notice how fewer interest charges freed cash.",state.reserve>=132000+28000?"Your reserve could cover at least one month of the modeled essential living costs. Actual needs differ.":"Your reserve covers less than one month of the modeled minimum living costs. Consider gradually increasing it when feasible.","Compare the months with lower income and the largest expenses. What kept the plan affordable?","Retirement contributions are long-term allocations, not a substitute for accessible emergency money."];
+ $("year-tips").replaceChildren(...tips.map(t=>{const li=document.createElement("li");li.textContent=t;return li;}));$("month-heading").focus();
+}
+for(const id of fields)$(id).addEventListener("change",render);
+ $("reveal").addEventListener("click",()=>{revealed=true;render();$("funding").focus();});
+ $("commit").addEventListener("click",()=>{if(!revealed||month>=12)return;const m=calc();if(m.cash<0)return;state={cash:m.cash,reserve:m.reserve,debt:m.debt,retirement:m.retirement,interest:m.interest};$("history").append(row(state,month));month++;revealed=false;$("funding").value="cash";if(month===12)finish();else{render();$("month-heading").focus();}});
+ $("restart").addEventListener("click",()=>{state={cash:30000,reserve:10000,debt:60000,retirement:0,interest:0};month=0;revealed=false;$("history").replaceChildren();$("month-work").hidden=false;$("complete-summary").hidden=true;$("food").value="280";$("optional").value="80";$("extra").value="0";$("saving").value="100";$("retirement").value="0";$("funding").value="cash";render();$("month-heading").focus();});render();
+})();
+</script></body></html>

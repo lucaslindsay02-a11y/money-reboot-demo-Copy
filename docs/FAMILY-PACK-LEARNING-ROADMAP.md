@@ -86,3 +86,10 @@ Complete a COPPA and applicable child-privacy review before allowing child accou
 - An underfunded budget is explicitly identified as a shortfall rather than a successful payment; unfunded emergency contributions cannot be used to cover a surprise. Debt balances and other allocations are projections, not payment records. No interest, employer matches, growth, or real transfers are modeled.
 - The exercise does not add Academy Points, collect learner data, store progress or enable payments. Leaving the existing Academy catalog resets its visit-only progress. Fictional amounts are not localized cost estimates or recommendations.
 - Next expansion: multi-month cash flow, irregular income, payment timing, separate funded-versus-planned allocations, graded reflection and accessibility/educator review.
+
+
+## Your First Year — advanced independence challenge
+- Twelve sequential fictional months with carried cash, reserve, debt and retirement balances; known take-home pay changes, revealed expenses, and monthly revision before commitment.
+- Fixed modeled essentials of $1,320 plus adjustable food, discretionary spending, extra credit payments, reserve transfers and retirement transfers. Debt uses an explicitly simplified 2% monthly opening-balance interest charge (24% nominal APR), a $50 minimum capped at balance, and a fictional $2,000 limit on new charges. No actual account terms or investment growth are modeled.
+- Cash must be nonnegative to commit. Students may reduce discretionary allocations or use opening reserves; event-only credit funding increases debt. All transfers and payments are recorded in integer cents, with a cumulative monthly balance history and year-end feedback.
+- No points or rewards, real data, real transactions, learner identifiers, or persistence. It is a separate session-only practice lab; the first-month exercise remains available. Browser QA and educational review are required before release.
