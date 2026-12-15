@@ -39,7 +39,7 @@ main{padding-top:38px;padding-bottom:68px}h1{font-size:clamp(34px,5vw,51px);line
 footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 @media(max-width:860px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:grid;grid-template-columns:1fr 1fr;gap:15px}.sidebar .panel{margin:0}}
 @media(max-width:620px){.course-grid,.sidebar{grid-template-columns:1fr}header>div,main,footer{padding-left:17px;padding-right:17px}.panel{padding:19px}.course{min-height:0}.bank-balances{gap:8px}}
-</style></head><body>
+.filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:20px 0 6px}.filters label{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:6px;flex:1;min-width:180px}.filters select,.filters input{width:100%;font:inherit;border:1px solid #385b45;background:#12241a;color:var(--ink);padding:11px;border-radius:10px;min-height:44px}.filters input:focus-visible,.filters select:focus-visible{outline:3px solid var(--mint);outline-offset:2px}.catalog-result{font-size:12px;color:var(--dim);margin:10px 0}.course{min-height:225px}.course .desc{line-height:1.5}@media(max-width:620px){.filters{display:block}.filters label{margin-bottom:12px}}</style></head><body>
 <header><div><div class="wordmark">MONEY <b>REBOOT</b> <span class="pill">FAMILY LEARNING</span></div><a href="index.html">← Money Reboot</a></div></header>
 <main>
 <div class="eyebrow">Parent-guided classroom · Course preview</div>
@@ -49,8 +49,8 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 <div class="layout"><div>
 <section id="catalog" aria-labelledby="catalog-heading">
 <div class="eyebrow">Academy campus</div><h2 id="catalog-heading">Course catalog</h2>
-<p class="sub">Four introductory classes · Two guided lessons and a final course exam · No prerequisites</p>
-<div class="course-grid" id="course-grid"></div>
+<p class="sub">Browse classes by pathway, enter a classroom, and progress through lessons and the final exam. Choose your starting class.</p>
+<div class="filters"><label for="path-filter">Learning pathway<select id="path-filter"><option value="all">All pathways</option></select></label><label for="course-search">Find a class<input type="search" id="course-search" placeholder="Search topics and courses" maxlength="70" autocomplete="off"></label></div><p id="catalog-results" class="catalog-result" role="status"></p><div class="course-grid" id="course-grid"></div>
 </section>
 <section id="classroom" class="panel classroom hide" aria-labelledby="classroom-title">
 <button type="button" id="return-catalog" class="back">← Back to course catalog</button>
@@ -64,15 +64,16 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 <aside class="sidebar" aria-label="Learning progress">
 <section class="panel"><div class="eyebrow">Your transcript · This visit</div><h2>Academy Points</h2>
 <div class="stat" id="academy-points" aria-live="polite">0</div>
-<p class="sub">400 points available · 40 points per lesson + 20 per passed final exam</p>
+<p class="sub">Complete lessons and final assessments to earn points</p>
 <div class="progress"><span id="overall-progress" style="width:0"></span></div>
-<p class="sub" id="course-count" style="margin:9px 0 0">0 of 4 courses completed</p>
+<p class="sub" id="course-count" style="margin:9px 0 0">0 courses completed</p>
 <div class="milestones" id="academy-milestones"></div>
 </section>
 <section class="panel"><h3>A structured way to learn</h3><p class="sub">Choose a class → Study lessons in order → Pass knowledge checks → Take the final exam → Earn a completion certificate.</p><p class="sub">Points and achievement badges measure progress only. They are never cash, purchases, or real-world prizes.</p></section>
 </aside></div>
 </main>
 <footer>Money Reboot · Parent-guided educational prototype · Fictional scenarios only · Learning progress is not saved · Not a bank or accredited institution.</footer>
+<script src="academy-curriculum.js?v=20261215-v1"></script>
 <script>
 (()=>{
 "use strict";
@@ -98,7 +99,7 @@ const lessons=[
  {title:"Budget before buying",text:"A budget helps you decide what money should be used for before you spend it. Keeping track of the available balance is important. A purchase that exceeds a checking balance might be declined or trigger fees, depending on account terms.",question:"You have $25 available and want to buy something costing $40. What's a safer first step?",answers:["Ignore the account balance","Check your budget and change your plan","Assume every bank covers it for free"],correct:1,explain:"Reviewing your balance and budget avoids surprises."},
  {title:"Protect banking information",text:"Scammers may send urgent emails or texts asking you to reveal your password or verification code. Do not respond with private credentials. Instead open the institution's official app or contact it through a trusted number.",question:"A surprise text asks for your banking password. What should you do?",answers:["Share it quickly","Forward the password to a friend","Ignore the request and verify through the official app"],correct:2,explain:"Banks won't need your password through an unexpected message."}
 ]}];
-const completed=new Set(),examsPassed=new Set(),courseIds=lessons.map(x=>x.id),awards=[{at:40,label:"First Lesson"},{at:160,label:"Focused Learner"},{at:300,label:"Academy Scholar"}];
+const completed=new Set(),examsPassed=new Set(),courseIds=lessons.map(x=>x.id),awards=[{at:40,label:"First Lesson"},{at:400,label:"Focused Learner"},{at:1200,label:"Academy Scholar"},{at:3000,label:"Advanced Learner"}];
 const exams={
  money:[
  {question:"A family has $35 for groceries and wants a $15 game. Which approach plans for needs first?",options:["Buy the game first and hope groceries work out","Set aside grocery money before spending on the game","Treat groceries as optional"],correct:1},
@@ -117,6 +118,27 @@ const exams={
  {question:"Someone texts you asking for a one-time banking code. What should you do?",options:["Send the code","Use the bank's trusted official channel to check","Post it publicly"],correct:1},
  {question:"What is a useful reason to make a budget?",options:["To guarantee investment returns","To organize upcoming spending and savings","To avoid ever tracking money"],correct:1}]
 };
+// Load authored courses into the existing school-style classroom engine.
+const additions=Array.isArray(window.MoneyRebootAcademyCurriculum)?window.MoneyRebootAcademyCurriculum:[];
+for(const course of lessons){
+ course.path=course.id==="banking"?"Banking":course.id==="decisions"?"Safety":"Foundations";
+ course.level=course.path==="Foundations"?"Starter":"Builder";
+}
+for(const course of additions){
+ if(!course||!course.id||lessons.some(existing=>existing.id===course.id)||!Array.isArray(course.units)||course.units.length<3)continue;
+ lessons.push({...course,category:course.path.toUpperCase()+" · "+course.level});
+ exams[course.id]=course.units.map(unit=>({
+  question:"Course review: "+unit.question,
+  options:[unit.answers[1],unit.answers[2],unit.answers[0]],
+  correct:(unit.correct+2)%3
+ }));
+}
+const totalLessons=lessons.reduce((sum,course)=>sum+course.units.length,0);
+const totalPoints=totalLessons*40+lessons.length*20;
+for(const path of [...new Set(lessons.map(course=>course.path))].sort()){
+ const option=document.createElement("option");option.value=path;option.textContent=path;
+ $("path-filter").append(option);
+}
 let current=null,step=0,answer=null,bankChecking=60,bankSavings=20,bankTransferred=false;
 const key=(id,index)=>id+":"+index;
 const courseFinished=id=>examsPassed.has(id);
@@ -124,8 +146,8 @@ const earnedPoints=()=>completed.size*40+examsPassed.size*20;
 function updateStats(){
  const points=earnedPoints();$("academy-points").textContent=String(points);
  const finished=courseIds.filter(courseFinished).length;
- $("course-count").textContent=finished+" of 4 courses completed";
- $("overall-progress").style.width=(points/400*100)+"%";
+ $("course-count").textContent=finished+" of "+lessons.length+" courses completed";
+ $("overall-progress").style.width=(points/totalPoints*100)+"%";
  $("academy-milestones").replaceChildren();
  awards.forEach(m=>{const node=document.createElement("div");node.className="milestone"+(points>=m.at?" earned":"");
  node.textContent=(points>=m.at?"✓ ":"○ ")+m.label+" · "+m.at+" points";$("academy-milestones").append(node);});
@@ -133,11 +155,16 @@ function updateStats(){
 function catalog(){
  current=null;$("catalog").classList.remove("hide");$("classroom").classList.add("hide");
  const grid=$("course-grid");grid.replaceChildren();
- lessons.forEach(course=>{
+ const path=$("path-filter").value,query=$("course-search").value.trim().toLowerCase();
+ const matches=lessons.filter(course=>
+  (path==="all"||course.path===path)&&
+  (!query||(course.name+" "+course.description+" "+course.path+" "+course.units.map(u=>u.title).join(" ")).toLowerCase().includes(query)));
+ $("catalog-results").textContent="Showing "+matches.length+" of "+lessons.length+" courses · "+totalLessons+" lessons total";
+ matches.forEach(course=>{
   const finished=course.units.filter((_,i)=>completed.has(key(course.id,i))).length;
   const passed=examsPassed.has(course.id);
   const card=document.createElement("article");card.className="course";
-  const meta=document.createElement("div");meta.className="meta";meta.textContent=course.category;
+  const meta=document.createElement("div");meta.className="meta";meta.textContent=course.path.toUpperCase()+" · "+course.level;
   const title=document.createElement("h3");title.textContent=course.name;
   const desc=document.createElement("p");desc.className="desc";desc.textContent=course.description;
   const progress=document.createElement("div");progress.className="progress";progress.setAttribute("aria-label",finished+" of "+course.units.length+" lessons completed");
@@ -174,7 +201,7 @@ function renderClass(){
  if(step>=course.units.length&&!examsPassed.has(current)){renderFinalExam(root,course);return;}
  if(step>=course.units.length){
   const congratulations=el("div","complete");
-  congratulations.append(el("div","eyebrow","COURSE COMPLETED"),el("h3","",course.name+" · Passed"),el("p","muted","Both lessons and the final assessment are complete. This class awarded 100 Academy Points."));
+  congratulations.append(el("div","eyebrow","COURSE COMPLETED"),el("h3","",course.name+" · Passed"),el("p","muted","All lessons and the final assessment are complete. This class awarded "+(course.units.length*40+20)+" Academy Points."));
   const cert=el("section","certificate");cert.id="academy-certificate";
   cert.append(el("div","seal","✦"),el("div","eyebrow","MONEY REBOOT · LEARNING CERTIFICATE"),el("h3","","Certificate of Course Completion"),
     el("p","","Course: "+course.name),el("p","muted","Awarded for completing the guided lessons and passing the course's practice assessment."));
@@ -209,7 +236,7 @@ function renderClass(){
 function renderFinalExam(root,course){
  const section=el("section","lesson-card");section.id="final-exam";
  section.append(el("div","eyebrow","FINAL ASSESSMENT"),el("h3","",course.name+" · Final Exam"),
-  el("p","muted","Answer three new questions. You need at least two correct answers to pass. Passing earns 20 Academy Points, once per course. If you don't pass, review the lessons and try again."));
+  el("p","muted","Answer three course-review questions. You need at least two correct answers to pass. Passing earns 20 Academy Points, once per course. If you don't pass, review the lessons and try again."));
  const responses=new Array(exams[course.id].length).fill(null);
  exams[course.id].forEach((entry,index)=>{
   const field=el("fieldset","exam-question");const legend=el("legend","",String(index+1)+". "+entry.question);field.append(legend);
@@ -250,6 +277,8 @@ function renderBank(panel){
  bank.append(transfer,reset,result);panel.append(bank);
 }
 $("return-catalog").addEventListener("click",catalog);
+$("path-filter").addEventListener("change",catalog);
+$("course-search").addEventListener("input",catalog);
 catalog();
 })();
 </script></body></html>
