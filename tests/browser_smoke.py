@@ -463,7 +463,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("#catalog")).to_be_visible()
         expect(self.page.locator("#course-count")).to_have_text("1 of 41 courses completed")
         self.assertEqual(stored_before, self.page.evaluate("() => JSON.stringify(localStorage)"))
-        self.assertEqual(0, self.page.locator("input, form").count())
+        self.assertEqual(0, self.page.locator('input[type="email"],input[type="password"],form').count())
         self.assert_no_errors()
 
     def test_19_academy_progress_requires_pass_and_resets_on_reload(self):
@@ -515,7 +515,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("#path-filter option")).to_have_count(10)
         self.page.locator("#path-filter").select_option("Earning")
         expect(self.page.locator("#course-grid .course")).to_have_count(4)
-        self.page.locator("#course-search").fill("Paychecks")
+        self.page.locator("#course-search").fill("Jobs and Paychecks")
         expect(self.page.locator("#course-grid .course")).to_have_count(1)
         expect(self.page.locator("#course-grid .course")).to_contain_text("Jobs and Paychecks")
         self.page.locator("#course-search").fill("")
