@@ -28,3 +28,7 @@ Reference: https://supabase.com/docs/guides/database/postgres/row-level-security
 
 ## Session progress report preview
 The Academy now includes a parent-guided report calculated from the same in-memory practice state as the classroom. It shows lesson/exam/course totals, progress by pathway, next lessons, pending exams and projects, and completed certificates. The report introduces no personal data fields, authentication, storage, analytics, or network transmission; reload still resets progress. It is not an authenticated parent dashboard or a verified transcript. Browser coverage checks navigation and reset behavior before release.
+
+
+## Guided navigation
+The catalog recommends Money Fundamentals for a new visit, resumes an unfinished course with one action, and advances to the exam or project when ready. Course status filtering and a clear-filter empty state help users locate a specific class. The report is accessible directly from the catalog, including on mobile. Recommendations reflect current-visit state only; no persistence, age profiling or tracking is introduced.
