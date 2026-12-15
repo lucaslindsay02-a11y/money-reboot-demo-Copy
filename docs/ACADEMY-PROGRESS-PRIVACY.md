@@ -24,3 +24,7 @@ Use verified adult account identity; server establishes ownership from auth, nev
 The offline module academy/progress.mjs implements the bounded progress shape, merge and summary helpers; it neither authenticates users nor persists/transmits records. It is not a security boundary and must not be used alone to authorize a write.
 
 Reference: https://supabase.com/docs/guides/database/postgres/row-level-security
+
+
+## Session progress report preview
+The Academy now includes a parent-guided report calculated from the same in-memory practice state as the classroom. It shows lesson/exam/course totals, progress by pathway, next lessons, pending exams and projects, and completed certificates. The report introduces no personal data fields, authentication, storage, analytics, or network transmission; reload still resets progress. It is not an authenticated parent dashboard or a verified transcript. Browser coverage checks navigation and reset behavior before release.
