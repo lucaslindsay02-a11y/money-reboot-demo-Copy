@@ -55,3 +55,24 @@ export function eligibleSandboxFamilyPack({subscription,invoice,userId,customerI
   return matches.length===1;
  });
 }
+
+// Separate base-plan access from Family Pack eligibility: an unpaid add-on
+// must not revoke the already-paid base plan. Server mapping is mandatory.
+// Sandbox only; not wired to the production membership resolver.
+export function eligibleSandboxBaseWithOptionalFamily({subscription,invoice,userId,customerId,subscriptionId,plan,nowSeconds}){
+ if(!uuid.test(String(userId))||!id(customerId,"cus_")||!id(subscriptionId,"sub_")||!Number.isSafeInteger(nowSeconds)||nowSeconds<=0)return false;
+ if(subscription?.livemode!==false||subscription.id!==subscriptionId||ref(subscription.customer)!==customerId||subscription.metadata?.money_reboot_user_id!==userId||subscription.status!=="active"||subscription.pause_collection||(subscription.cancel_at&&subscription.cancel_at<=nowSeconds))return false;
+ const items=subscription.items?.data;
+ if(subscription.items?.has_more!==false||!Array.isArray(items)||items.length<1||items.length>2||items.some(x=>x.quantity!==1||!id(x.id,"si_")))return false;
+ const bases=items.filter(x=>basePriceMatches(x.price,plan));
+ if(bases.length!==1)return false;
+ const base=bases[0];
+ if(items.some(x=>x!==base&&(!matchesFamilyPackPrice(x.price)||x.id===base.id)))return false;
+ if(!Number.isSafeInteger(base.current_period_start)||!Number.isSafeInteger(base.current_period_end)||base.current_period_start>nowSeconds||base.current_period_end<=nowSeconds)return false;
+ if(invoice?.livemode!==false||!id(invoice.id,"in_")||ref(subscription.latest_invoice)!==invoice.id||ref(invoice.customer)!==customerId||ref(invoice.parent?.subscription_details?.subscription??invoice.subscription)!==subscriptionId||invoice.status!=="paid"||invoice.currency!=="usd"||invoice.paid_out_of_band===true||!Number.isSafeInteger(invoice.amount_paid)||invoice.amount_paid<base.price.unit_amount||invoice.lines?.has_more!==false||!Array.isArray(invoice.lines?.data))return false;
+ const matches=invoice.lines.data.filter(line=>{
+  const details=line.parent?.subscription_item_details;
+  return ref(details?.subscription_item??line.subscription_item)===base.id&&ref(line.pricing?.price_details?.price??line.price)===base.price.id&&(details?.proration??line.proration)===false&&line.quantity===1&&line.amount===base.price.unit_amount&&line.period?.start===base.current_period_start&&line.period?.end===base.current_period_end;
+ });
+ return matches.length===1;
+}
