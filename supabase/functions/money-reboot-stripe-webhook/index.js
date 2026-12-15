@@ -3,7 +3,10 @@
 // The endpoint stays unavailable until sandbox-only secrets are configured.
 const URL=Deno.env.get("SUPABASE_URL")||"";
 const ADMIN_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+// Legacy sandbox prices remain valid for existing paid test subscriptions only.
 const PRICES=Object.freeze({
+ "price_1Un2xZ3sMfEtaFyhQo3jK6uu":{plan:"basic",cents:699,product:"prod_Vo2U1aGj90k1xI"},
+ "price_1Un2xb3sMfEtaFyhmEIcUJOg":{plan:"plus",cents:1199,product:"prod_Vo2Uhu5OBQC4xJ"},
  "price_1UmQP33sMfEtaFyh6JNMRyit":{plan:"basic",cents:999,product:"prod_Vo2U1aGj90k1xI"},
  "price_1UmQP53sMfEtaFyhzLfYkktb":{plan:"plus",cents:1499,product:"prod_Vo2Uhu5OBQC4xJ"}
 });
