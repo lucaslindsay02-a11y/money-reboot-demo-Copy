@@ -36,6 +36,6 @@ test("saved sandbox prices align with contract and advertise exactly one monthly
     assert.equal(params.subscription_data.metadata.money_reboot_plan,tier);
     assert.equal(params.client_reference_id,userId);
   }
-  assert.equal(catalog.plans.basic.amountCents,999);
-  assert.equal(catalog.plans.plus.amountCents,1499);
+  assert.equal(catalog.plans.basic.amountCents,699);
+  assert.equal(catalog.plans.plus.amountCents,1199);
 });
