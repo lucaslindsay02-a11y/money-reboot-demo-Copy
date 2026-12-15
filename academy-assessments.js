@@ -237,11 +237,11 @@
   ],
   "weekly-budgets": [
     {
-      "question": "You receive $80. You set aside $35 for needs and $20 for savings. What remains?",
+      "question": "You receive $110 this week and already have $15 unspent from last week. Set aside $38 for transportation, $24 for lunch, $20 for a savings goal, and $12 for a bill due next week. How much is left for flexible spending?",
       "options": [
-        "$25",
-        "$55",
-        "$135"
+        "$31",
+        "$16",
+        "$43"
       ],
       "correct": 0
     },
@@ -324,20 +324,20 @@
   ],
   "housing-basics": [
     {
-      "question": "Rent is $900 and estimated utilities are $120. What is the combined monthly amount?",
+      "question": "You take home $2,450 per month. Rent is $985, utilities $145, groceries $310, transport $240, insurance $95 and required debt payments $125. After setting aside $200 for emergencies, how many dollars remain for everything else?",
       "options": [
-        "$1,020",
-        "$900",
-        "$780"
+        "$350",
+        "$550",
+        "$475"
       ],
       "correct": 0
     },
     {
-      "question": "A landlord requires $900 first month's rent and a $500 deposit. What is the initial total?",
+      "question": "To move into an apartment, you need $850 first-month rent, a deposit equal to one month's rent, $160 moving costs and $90 utility setup. You already have $1,300 saved. How much more cash do you need before moving?",
       "options": [
-        "$1,400",
+        "$650",
         "$500",
-        "$900"
+        "$1,950"
       ],
       "correct": 0
     },
@@ -353,20 +353,20 @@
   ],
   "job-pay": [
     {
-      "question": "A worker earns $14 hourly and works eight regular hours. What is gross pay before deductions?",
+      "question": "A fictional worker earns $16 per regular hour and $24 per overtime hour. This week they worked 40 regular hours and 5 overtime hours. Payroll deducts $108 in total. How much take-home pay should they budget?",
       "options": [
-        "$22",
-        "$84",
-        "$112"
+        "$760",
+        "$532",
+        "$652"
       ],
       "correct": 2
     },
     {
-      "question": "Gross pay is $300 and deductions total $45. What is net pay?",
+      "question": "Your net paycheck is $720 every two weeks. In a month with two paychecks, you owe $680 in rent, $110 in utilities, $180 in groceries and $120 in transportation. How much is left after those four bills?",
       "options": [
-        "$345",
-        "$45",
-        "$255"
+        "$1,070",
+        "$170",
+        "$350"
       ],
       "correct": 2
     },
@@ -440,11 +440,11 @@
   ],
   "freelance-basics": [
     {
-      "question": "A fictional project pays $90 and materials cost $35. What remains before other costs and taxes?",
+      "question": "You receive $480 for two freelance projects. Supplies cost $95, travel costs $35, and a platform fee is $24. For this fictional exercise you reserve 20% of the remaining profit for taxes. How much cash remains after those costs and that reserve?",
       "options": [
-        "$125",
-        "$35",
-        "$55"
+        "$326",
+        "$230",
+        "$260.80"
       ],
       "correct": 2
     },
@@ -469,11 +469,11 @@
   ],
   "borrow-basics": [
     {
-      "question": "A $100 loan requires $115 in total repayment. What is the extra borrowing cost?",
+      "question": "A fictional loan provides $1,200. You repay $115 per month for 12 months, plus a $35 upfront fee paid separately. What is the total borrowing cost above the $1,200 principal?",
       "options": [
-        "$100",
-        "$15",
-        "$115"
+        "$180",
+        "$215",
+        "$1,415"
       ],
       "correct": 1
     },
@@ -527,11 +527,11 @@
   ],
   "interest-math": [
     {
-      "question": "Using simple interest, $200 at 5% for one year costs how much before fees?",
+      "question": "A card starts with a $750 balance. For this exercise, interest equals 2% of the opening balance, then you make a $90 payment and add a $40 purchase. What is the closing balance?",
       "options": [
-        "$100",
-        "$5",
-        "$10"
+        "$700",
+        "$675",
+        "$715"
       ],
       "correct": 2
     },
@@ -701,11 +701,11 @@
   ],
   "compound-growth": [
     {
-      "question": "A fictional $100 grows 10% each year for two years without fees. What is the result?",
+      "question": "A fictional account starts with $500. It gains 6% in year one, then a $10 fee is deducted. In year two, it gains 6% on the remaining amount, with no additional fee or contributions. What is the final value?",
       "options": [
-        "$120",
-        "$110",
-        "$121"
+        "$561.80",
+        "$550",
+        "$551.20"
       ],
       "correct": 2
     },
@@ -875,20 +875,20 @@
   ],
   "pricing-profit": [
     {
-      "question": "A product costs $8 to make and sells for $12. What remains before other costs?",
+      "question": "You sell 15 handmade items for $18 each. Each costs $7 in materials and $2 in packaging. You also pay a $45 stall fee. What is your profit before taxes?",
       "options": [
-        "$20",
-        "$8",
-        "$4"
+        "$135",
+        "$225",
+        "$90"
       ],
       "correct": 2
     },
     {
-      "question": "A shop sells five $10 items and incurs $30 in costs. What is the basic profit?",
+      "question": "A small service business receives $780 for three jobs. Fuel costs $64, supplies cost $125, and an assistant costs $180. You set aside $100 from the remaining money for future taxes. How much cash remains after those expenses and that set-aside?",
       "options": [
-        "$50",
-        "$80",
-        "$20"
+        "$411",
+        "$491",
+        "$311"
       ],
       "correct": 2
     },
@@ -913,11 +913,11 @@
       "correct": 1
     },
     {
-      "question": "A supplier payment of $80 is due Friday and the balance is $100. What remains after paying?",
+      "question": "On Monday a business has $460 available. A $350 invoice is due to be paid next week. Before Friday, it must pay $275 for materials, $140 for labor and $95 for insurance. No other cash arrives before Friday. How much additional cash must it arrange to cover all three bills on time?",
       "options": [
-        "$80",
-        "$20",
-        "$180"
+        "$0",
+        "$50",
+        "$400"
       ],
       "correct": 1
     },
@@ -971,11 +971,11 @@
       "correct": 2
     },
     {
-      "question": "Tuition is $900, books $120 and travel $80. What is the total?",
+      "question": "A four-month training course costs $1,200 tuition, $180 for books, and $40 per month for travel. A confirmed $450 grant reduces the amount you must pay. If you already have $600 saved, how much more do you need?",
       "options": [
-        "$900",
-        "$1,020",
-        "$1,100"
+        "$1,090",
+        "$640",
+        "$490"
       ],
       "correct": 2
     },
@@ -991,11 +991,11 @@
   ],
   "transport-costs": [
     {
-      "question": "A vehicle payment is $200 and insurance and fuel total $150. What is the combined monthly cost before repairs?",
+      "question": "A fictional car payment is $210 monthly, insurance is $115, fuel is $90, and expected annual registration and maintenance total $780. What monthly transportation budget covers all four categories if you spread the annual costs evenly?",
       "options": [
-        "$150",
-        "$350",
-        "$200"
+        "$415",
+        "$480",
+        "$1,195"
       ],
       "correct": 1
     },
@@ -1029,11 +1029,11 @@
       "correct": 0
     },
     {
-      "question": "A covered claim is $900 and a $250 deductible applies. Ignoring other limits, what might the insurer pay?",
+      "question": "A fictional policy has a $500 annual deductible that has not yet been met, followed by 20% coinsurance on the remaining covered amount. A covered bill is $1,500. Assume no other limits or copays. How much does the insured person owe?",
       "options": [
-        "$650",
-        "$900",
-        "$250"
+        "$700",
+        "$500",
+        "$800"
       ],
       "correct": 0
     },
