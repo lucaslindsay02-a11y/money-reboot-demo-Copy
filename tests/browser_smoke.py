@@ -649,5 +649,57 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+
+    def test_25_academy_year_carries_balances_and_interest(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/academy-independence.html", wait_until="domcontentloaded")
+        self.page.locator("#first-year-link").click()
+        expect(self.page.locator("#cash")).to_have_text("$870.00")
+        expect(self.page.locator("#debt")).to_have_text("$562.00")
+        expect(self.page.locator("#reserve")).to_have_text("$200.00")
+        before=self.page.evaluate("() => JSON.stringify(localStorage)")
+        self.page.locator("#reveal").click()
+        self.page.locator("#commit").click()
+        expect(self.page.locator("#month-label")).to_have_text("Month 2 of 12")
+        expect(self.page.locator("#history tr")).to_have_count(1)
+        self.page.locator("#reveal").click()
+        expect(self.page.locator("#cash")).to_have_text("$1,120.00")
+        self.page.locator("#funding").select_option("card")
+        expect(self.page.locator("#cash")).to_have_text("$1,440.00")
+        expect(self.page.locator("#debt")).to_have_text("$843.24")
+        self.page.locator("#commit").click()
+        for _ in range(10):
+            self.page.locator("#reveal").click()
+            expect(self.page.locator("#commit")).to_be_enabled()
+            self.page.locator("#commit").click()
+        expect(self.page.locator("#history tr")).to_have_count(12)
+        expect(self.page.locator("#month-label")).to_have_text("12 of 12 months complete")
+        expect(self.page.locator("#year-review")).to_contain_text("Total interest charged")
+        self.assertEqual(before,self.page.evaluate("() => JSON.stringify(localStorage)"))
+        self.page.locator("#restart").click()
+        expect(self.page.locator("#history tr")).to_have_count(0)
+        expect(self.page.locator("#cash")).to_have_text("$870.00")
+        self.assert_no_errors()
+
+    def test_26_academy_year_prevents_unfunded_month(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/academy-first-year.html", wait_until="domcontentloaded")
+        for field,value in [("food","600"),("optional","400"),("extra","1000"),("saving","400"),("retirement","250")]:
+            self.page.locator("#"+field).select_option(value)
+        self.page.locator("#reveal").click()
+        expect(self.page.locator("#cash")).to_have_text("-$882.00")
+        expect(self.page.locator("#commit")).to_be_disabled()
+        self.page.locator("#funding").select_option("reserve")
+        expect(self.page.locator("#cash")).to_have_text("-$782.00")
+        expect(self.page.locator("#commit")).to_be_disabled()
+        self.page.locator("#extra").select_option("0")
+        self.page.locator("#optional").select_option("0")
+        expect(self.page.locator("#commit")).to_be_enabled()
+        self.page.locator("#commit").click()
+        expect(self.page.locator("#history tr")).to_have_count(1)
+        self.page.reload(wait_until="domcontentloaded")
+        expect(self.page.locator("#month-label")).to_have_text("Month 1 of 12")
+        expect(self.page.locator("#history tr")).to_have_count(0)
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
