@@ -848,5 +848,46 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+
+    def test_32_academy_session_report_tracks_and_resumes_without_storage(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        stored_before=self.page.evaluate("() => JSON.stringify(localStorage)")
+        self.page.locator("#open-parent-report").click()
+        expect(self.page.locator("#parent-report")).to_be_visible()
+        expect(self.page.locator("#report-lessons")).to_have_text("0 / 119")
+        expect(self.page.locator("#report-body [role=progressbar]")).to_have_count(9)
+        self.page.locator("#report-back").click()
+        self.page.locator("#course-grid .course").first.get_by_role("button",name="Enter class").click()
+        self.page.locator('#quiz-choices button[data-choice="0"]').click()
+        self.page.locator("#submit-lesson").click()
+        self.page.locator("#open-parent-report").click()
+        expect(self.page.locator("#report-lessons")).to_have_text("1 / 119")
+        expect(self.page.locator("#report-body")).to_contain_text("Next: Lesson 2")
+        self.page.locator("#report-body").get_by_role("button",name="Resume class").click()
+        expect(self.page.locator("#lesson-question")).to_contain_text("receive $42")
+        self.page.locator('#quiz-choices button[data-choice="1"]').click()
+        self.page.locator("#submit-lesson").click()
+        self.page.locator("#open-parent-report").click()
+        expect(self.page.locator("#report-body")).to_contain_text("Final exam ready")
+        self.page.locator("#report-body").get_by_role("button",name="Take exam").click()
+        for i,choice in enumerate((1,1,0)):
+            self.page.locator(f'input[name="academy-exam-{i}"][value="{choice}"]').check()
+        self.page.locator("#submit-exam").click()
+        self.page.locator("#open-parent-report").click()
+        expect(self.page.locator("#report-exams")).to_have_text("1 / 41")
+        expect(self.page.locator("#report-body")).to_contain_text("Parent-reviewed project pending")
+        self.page.locator("#report-body").get_by_role("button",name="View project").click()
+        self.page.locator("#confirm-project").click()
+        self.page.locator("#open-parent-report").click()
+        expect(self.page.locator("#report-completed")).to_have_text("1 / 41")
+        self.page.locator("#report-body").get_by_role("button",name="View certificate").click()
+        expect(self.page.locator("#academy-certificate")).to_be_visible()
+        self.assertEqual(stored_before,self.page.evaluate("() => JSON.stringify(localStorage)"))
+        self.page.reload(wait_until="domcontentloaded")
+        self.page.locator("#open-parent-report").click()
+        expect(self.page.locator("#report-lessons")).to_have_text("0 / 119")
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
