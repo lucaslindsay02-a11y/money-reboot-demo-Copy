@@ -41,6 +41,7 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 @media(max-width:620px){.course-grid,.sidebar{grid-template-columns:1fr}header>div,main,footer{padding-left:17px;padding-right:17px}.panel{padding:19px}.course{min-height:0}.bank-balances{gap:8px}}
 .filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:20px 0 6px}.filters label{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:6px;flex:1;min-width:180px}.filters select,.filters input{width:100%;font:inherit;border:1px solid #385b45;background:#12241a;color:var(--ink);padding:11px;border-radius:10px;min-height:44px}.filters input:focus-visible,.filters select:focus-visible{outline:3px solid var(--mint);outline-offset:2px}.catalog-result{font-size:12px;color:var(--dim);margin:10px 0}.course{min-height:225px}.course .desc{line-height:1.5}@media(max-width:620px){.filters{display:block}.filters label{margin-bottom:12px}}#calculated-answer{display:block;width:100%;max-width:320px;min-height:48px;padding:10px 12px;margin:8px 0 12px;border-radius:9px;border:1px solid #42624c;background:#102219;color:var(--ink);font:inherit}#calculated-answer:focus-visible{outline:3px solid var(--mint);outline-offset:2px} #quiz-choices label{font-weight:700}
 .exam-question .exam-numeric{display:block;width:100%;max-width:320px;min-height:48px;padding:10px 12px;border-radius:9px;border:1px solid #42624c;background:#102219;color:var(--ink);font:inherit}.exam-question .exam-numeric:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.report-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 24px}.report-stat{border:1px solid var(--stroke);border-radius:12px;padding:14px;background:var(--panel)}.report-stat strong{display:block;font-size:25px;color:var(--mint)}.report-paths{display:grid;gap:12px;margin:16px 0 24px}.report-path{display:grid;gap:5px}.report-course{border-top:1px solid var(--stroke);padding:14px 0;display:flex;gap:12px;align-items:center;justify-content:space-between}.report-course p{margin:0}.report-course button{flex-shrink:0}.report-empty{padding:15px;border:1px solid var(--stroke);border-radius:12px;color:var(--dim)}@media(max-width:620px){.report-stats{grid-template-columns:1fr 1fr}.report-course{align-items:start;flex-direction:column}.report-course button{width:100%}}@media print{#parent-report{display:none!important}}
 </style></head><body>
 <header><div><div class="wordmark">MONEY <b>REBOOT</b> <span class="pill">FAMILY LEARNING</span></div><a href="index.html">← Money Reboot</a></div></header>
 <main>
@@ -54,6 +55,13 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 <p class="sub">Browse classes by pathway, enter a classroom, and progress through lessons and the final exam. Choose your starting class.</p>
 <section class="panel" style="margin:18px 0" aria-labelledby="independence-lab-title"><div class="eyebrow">Practical learning lab · Future-ready</div><h3 id="independence-lab-title">Financial Independence Simulator</h3><p class="sub">Live through a fictional month: plan a paycheck, cover bills, respond to an unexpected expense, and review the consequences. Leaving this catalog resets session-only course progress.</p><a id="independence-lab-link" href="academy-independence.html">Enter the independence lab →</a></section>
 <div class="filters"><label for="path-filter">Learning pathway<select id="path-filter"><option value="all">All pathways</option></select></label><label for="course-search">Find a class<input type="search" id="course-search" placeholder="Search topics and courses" maxlength="70" autocomplete="off"></label></div><p id="catalog-results" class="catalog-result" role="status"></p><div class="course-grid" id="course-grid"></div>
+</section>
+<section id="parent-report" class="panel hide" aria-labelledby="parent-report-title">
+<button type="button" id="report-back" class="back">← Back to course catalog</button>
+<div class="eyebrow" style="margin-top:17px">Parent-guided preview · This visit only</div>
+<h2 id="parent-report-title" tabindex="-1">Learning progress report</h2>
+<p class="sub">Review practice milestones from this visit. No learner profiles, saved records, or verified grades exist yet. Completion reflects practice progress, not a validated measure of mastery.</p>
+<div id="report-body"></div>
 </section>
 <section id="classroom" class="panel classroom hide" aria-labelledby="classroom-title">
 <button type="button" id="return-catalog" class="back">← Back to course catalog</button>
@@ -70,7 +78,7 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 <p class="sub">Complete lessons and final assessments to earn points</p>
 <div class="progress"><span id="overall-progress" style="width:0"></span></div>
 <p class="sub" id="course-count" style="margin:9px 0 0">0 courses completed</p>
-<div class="milestones" id="academy-milestones"></div>
+<div class="milestones" id="academy-milestones"></div><button type="button" id="open-parent-report" style="width:100%;margin-top:16px">View learning report</button>
 </section>
 <section class="panel"><h3>A structured way to learn</h3><p class="sub">Choose a class → Pass each lesson → Pass the final exam → Finish a parent-reviewed class project → Earn a course certificate.</p><p class="sub">Points and achievement badges measure progress only. They are never cash, purchases, or real-world prizes.</p></section>
 </aside></div>
@@ -79,7 +87,8 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 <script src="academy-curriculum.js?v=20261215-v2"></script>
 <script src="academy-assessments.js?v=20261215-v2"></script>
 <script src="academy-projects.js?v=20261215-v1"></script>
-<script>
+<script type="module">
+import {validateProgress,summarizeProgress,nextStep} from "./academy/progress.mjs";
 (()=>{
 "use strict";
 const $=id=>document.getElementById(id);
@@ -162,7 +171,7 @@ function updateStats(){
  node.textContent=(points>=m.at?"✓ ":"○ ")+m.label+" · "+m.at+" points";$("academy-milestones").append(node);});
 }
 function catalog(){
- current=null;$("catalog").classList.remove("hide");$("classroom").classList.add("hide");
+ current=null;$("catalog").classList.remove("hide");$("classroom").classList.add("hide");$("parent-report").classList.add("hide");
  const grid=$("course-grid");grid.replaceChildren();
  const path=$("path-filter").value,query=$("course-search").value.trim().toLowerCase();
  const matches=lessons.filter(course=>
@@ -192,12 +201,46 @@ function openCourse(id){
  current=id;step=course.units.findIndex((_,i)=>!completed.has(key(id,i)));
  if(step<0)step=course.units.length;
  answer=null;bankChecking=60;bankSavings=20;bankTransferred=false;
- $("catalog").classList.add("hide");$("classroom").classList.remove("hide");
+ $("catalog").classList.add("hide");$("classroom").classList.remove("hide");$("parent-report").classList.add("hide");
  $("classroom-category").textContent=course.category;$("classroom-title").textContent=course.name;
  $("classroom-description").textContent=course.description;renderClass();
  $("classroom").scrollIntoView({block:"start",behavior:"instant"});
 }
 function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;}
+function renderParentReport(){
+ const snapshot={version:1,courses:Object.create(null)};
+ for(const course of lessons){
+  const count=course.units.filter((_,i)=>completed.has(key(course.id,i))).length;
+  if(count||examsPassed.has(course.id)||projectsCompleted.has(course.id))snapshot.courses[course.id]={lessons:count,exam:examsPassed.has(course.id),project:projectsCompleted.has(course.id)};
+ }
+ const report=validateProgress(snapshot,lessons),summary=summarizeProgress(report,lessons);
+ const root=$("report-body");root.replaceChildren();
+ const stats=el("div","report-stats");
+ for(const [label,value,id] of [["Lessons passed",summary.lessons+" / "+summary.totalLessons,"report-lessons"],["Exams passed",summary.exams+" / "+summary.totalCourses,"report-exams"],["Courses completed",summary.projects+" / "+summary.totalCourses,"report-completed"]]){
+  const item=el("div","report-stat");const number=el("strong","",value);number.id=id;item.append(number,el("span","sub",label));stats.append(item);
+ }root.append(stats,el("h3","","Pathway progress"));
+ const paths=el("div","report-paths");
+ for(const path of [...new Set(lessons.map(c=>c.path))].sort()){
+  const group=lessons.filter(c=>c.path===path),done=group.filter(c=>report.courses[c.id]?.project).length,passed=group.reduce((n,c)=>n+(report.courses[c.id]?.lessons||0),0),total=group.reduce((n,c)=>n+c.units.length,0);
+  const item=el("div","report-path");item.append(el("strong","",path),el("span","sub",passed+" / "+total+" lessons · "+done+" / "+group.length+" courses completed"));
+  const bar=el("div","progress");bar.setAttribute("role","progressbar");bar.setAttribute("aria-label",path+" lessons passed");bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax",String(total));bar.setAttribute("aria-valuenow",String(passed));const fill=el("span");fill.style.width=passed/total*100+"%";bar.append(fill);item.append(bar);paths.append(item);
+ }root.append(paths,el("h3","","Continue learning"));
+ const pending=lessons.filter(c=>report.courses[c.id]&&!report.courses[c.id].project);
+ const order={project:0,exam:1,lesson:2};
+ pending.sort((a,b)=>order[nextStep(report,lessons,a.id).kind]-order[nextStep(report,lessons,b.id).kind]);
+ if(!pending.length)root.append(el("p","report-empty","No unfinished courses in this visit. Start a class from the catalog to see its progress here."));
+ for(const course of pending){
+  const stepInfo=nextStep(report,lessons,course.id),row=el("div","report-course"),details=el("div");
+  const next=stepInfo.kind==="project"?"Parent-reviewed project pending":stepInfo.kind==="exam"?"Final exam ready":"Next: Lesson "+(stepInfo.index+1)+" · "+course.units[stepInfo.index].title;
+  details.append(el("strong","",course.name),el("p","sub",next));const button=el("button","primary",stepInfo.kind==="project"?"View project":stepInfo.kind==="exam"?"Take exam":"Resume class");button.type="button";button.addEventListener("click",()=>openCourse(course.id));row.append(details,button);root.append(row);
+ }
+ root.append(el("h3","","Completed courses"));
+ const done=lessons.filter(c=>report.courses[c.id]?.project);
+ if(!done.length)root.append(el("p","report-empty","No completed courses yet. Finish the lessons, exam and class project to earn a course certificate."));
+ for(const course of done){const row=el("div","report-course");row.append(el("strong","",course.name));const button=el("button","","View certificate");button.type="button";button.addEventListener("click",()=>openCourse(course.id));row.append(button);root.append(row);}
+ $("catalog").classList.add("hide");$("classroom").classList.add("hide");$("parent-report").classList.remove("hide");current=null;lastLessonFeedback="";
+ $("parent-report-title").focus();$("parent-report").scrollIntoView({block:"start",behavior:"instant"});
+}
 function renderClass(){
  const course=lessons.find(c=>c.id===current);if(!course)return;
  $("course-progress").style.width=((course.units.filter((_,i)=>completed.has(key(current,i))).length+(examsPassed.has(current)?1:0)+(projectsCompleted.has(current)?1:0))/(course.units.length+2)*100)+"%";
@@ -342,6 +385,8 @@ function renderBank(panel){
  bank.append(transfer,reset,result);panel.append(bank);
 }
 $("return-catalog").addEventListener("click",catalog);
+$("open-parent-report").addEventListener("click",renderParentReport);
+$("report-back").addEventListener("click",catalog);
 $("path-filter").addEventListener("change",catalog);
 $("course-search").addEventListener("input",catalog);
 catalog();
