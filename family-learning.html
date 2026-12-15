@@ -74,6 +74,7 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 </main>
 <footer>Money Reboot · Parent-guided educational prototype · Fictional scenarios only · Learning progress is not saved · Not a bank or accredited institution.</footer>
 <script src="academy-curriculum.js?v=20261215-v1"></script>
+<script src="academy-assessments.js?v=20261215-v1"></script>
 <script src="academy-projects.js?v=20261215-v1"></script>
 <script>
 (()=>{
@@ -128,7 +129,9 @@ for(const course of lessons){
 for(const course of additions){
  if(!course||!course.id||lessons.some(existing=>existing.id===course.id)||!Array.isArray(course.units)||course.units.length<3)continue;
  lessons.push({...course,category:course.path.toUpperCase()+" · "+course.level});
- exams[course.id]=course.units.map(unit=>({
+ const independent=window.MoneyRebootAcademyAssessments?.[course.id];
+ const valid=Array.isArray(independent)&&independent.length===3&&independent.every(q=>typeof q.question==="string"&&Array.isArray(q.options)&&q.options.length===3&&Number.isInteger(q.correct)&&q.correct>=0&&q.correct<3);
+ exams[course.id]=valid?independent:course.units.map(unit=>({
   question:"Course review: "+unit.question,
   options:[unit.answers[1],unit.answers[2],unit.answers[0]],
   correct:(unit.correct+2)%3
