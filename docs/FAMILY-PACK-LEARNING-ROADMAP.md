@@ -52,3 +52,12 @@ Complete a COPPA and applicable child-privacy review before allowing child accou
 - Points are **not money**, have no cash value, and cannot be redeemed, bought or transferred. Never connect them to paid rewards or behavior-based advertising.
 - This preview uses in-memory state only; refreshing or leaving resets points and badges. Persistent learner progress is **deliberately deferred** until child privacy controls, parental consent (where required), and server-side entitlements are reviewed.
 - Future concept: optional parent-approved printable progress certificate and lesson unlocks. No permanent child profile, rankings, public leaderboards, or social competition.
+
+## Course-based academy redesign — current prototype
+- **Replaced the open-ended playground** with a school-like **course catalog** and a dedicated classroom. Users must choose a course and enter it to access lessons and any practice tools.
+- Four introductory classes, two assessed lessons each: **Money Fundamentals**, **Saving & Goal Setting**, **Banking 101**, **Smart Spending & Safety**. No prerequisite course required; within each course, lessons proceed sequentially.
+- Each lesson contains an explanation, a multiple-choice knowledge check, retry feedback on incorrect answers, and a passed state. The next lesson is unlocked by correctly answering the current lesson's question.
+- **Banking practice is available only during Banking 101 lesson 2**. The lesson requires completing a fictional checking-to-savings transfer before its quiz can pass.
+- Points now reward **passing a lesson knowledge check**, not merely clicking a completion button: **40 points per lesson**, **320 total**. Milestone badges unlock at **40, 120 and 240 points**. Completed courses show on the visit-only transcript.
+- **No separate child accounts, persistent quiz data, backend analytics, subscription charges, or real financial transfers**. Progress and points remain session-only; refresh clears the in-memory transcript.
+- Course content is a starter educational prototype, not a full accredited curriculum. Further pedagogical and child-safety review is required before rollout.
