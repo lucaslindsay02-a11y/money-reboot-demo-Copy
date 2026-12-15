@@ -42,6 +42,7 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 .filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:20px 0 6px}.filters label{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:6px;flex:1;min-width:180px}.filters select,.filters input{width:100%;font:inherit;border:1px solid #385b45;background:#12241a;color:var(--ink);padding:11px;border-radius:10px;min-height:44px}.filters input:focus-visible,.filters select:focus-visible{outline:3px solid var(--mint);outline-offset:2px}.catalog-result{font-size:12px;color:var(--dim);margin:10px 0}.course{min-height:225px}.course .desc{line-height:1.5}@media(max-width:620px){.filters{display:block}.filters label{margin-bottom:12px}}#calculated-answer{display:block;width:100%;max-width:320px;min-height:48px;padding:10px 12px;margin:8px 0 12px;border-radius:9px;border:1px solid #42624c;background:#102219;color:var(--ink);font:inherit}#calculated-answer:focus-visible{outline:3px solid var(--mint);outline-offset:2px} #quiz-choices label{font-weight:700}
 .exam-question .exam-numeric{display:block;width:100%;max-width:320px;min-height:48px;padding:10px 12px;border-radius:9px;border:1px solid #42624c;background:#102219;color:var(--ink);font:inherit}.exam-question .exam-numeric:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
 .report-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 24px}.report-stat{border:1px solid var(--stroke);border-radius:12px;padding:14px;background:var(--panel)}.report-stat strong{display:block;font-size:25px;color:var(--mint)}.report-paths{display:grid;gap:12px;margin:16px 0 24px}.report-path{display:grid;gap:5px}.report-course{border-top:1px solid var(--stroke);padding:14px 0;display:flex;gap:12px;align-items:center;justify-content:space-between}.report-course p{margin:0}.report-course button{flex-shrink:0}.report-empty{padding:15px;border:1px solid var(--stroke);border-radius:12px;color:var(--dim)}@media(max-width:620px){.report-stats{grid-template-columns:1fr 1fr}.report-course{align-items:start;flex-direction:column}.report-course button{width:100%}}@media print{#parent-report{display:none!important}}
+.next-class{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:18px 0;padding:20px;border:1px solid #496b51;border-radius:14px;background:#172a20}.next-class p{margin:5px 0 0}.next-class .primary{flex-shrink:0}.catalog-heading-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.catalog-heading-row button{flex-shrink:0}.filter-empty{grid-column:1/-1;padding:22px;border:1px solid var(--stroke);border-radius:12px;background:var(--panel)}@media(max-width:620px){.next-class{flex-direction:column;align-items:stretch}.catalog-heading-row{flex-wrap:wrap}.next-class button{width:100%}}
 </style></head><body>
 <header><div><div class="wordmark">MONEY <b>REBOOT</b> <span class="pill">FAMILY LEARNING</span></div><a href="index.html">← Money Reboot</a></div></header>
 <main>
@@ -51,10 +52,11 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 <div class="notice" role="note"><strong>Parent-operated fictional preview.</strong> The lessons use invented examples, not real accounts or money. We do not request or save child names, ages, quiz results, or progress; everything resets when the page is reloaded. Family Pack is planned at +$2.99/month, but no purchase or child account is available. This is educational practice, not a bank or accredited school.</div>
 <div class="layout"><div>
 <section id="catalog" aria-labelledby="catalog-heading">
-<div class="eyebrow">Academy campus</div><h2 id="catalog-heading">Course catalog</h2>
+<div class="eyebrow">Academy campus</div><div class="catalog-heading-row"><h2 id="catalog-heading">Course catalog</h2><button id="catalog-learning-report" type="button">Learning report</button></div>
+<section id="recommended-class" class="next-class" aria-label="Recommended next class"></section>
 <p class="sub">Browse classes by pathway, enter a classroom, and progress through lessons and the final exam. Choose your starting class.</p>
 <section class="panel" style="margin:18px 0" aria-labelledby="independence-lab-title"><div class="eyebrow">Practical learning lab · Future-ready</div><h3 id="independence-lab-title">Financial Independence Simulator</h3><p class="sub">Live through a fictional month: plan a paycheck, cover bills, respond to an unexpected expense, and review the consequences. Leaving this catalog resets session-only course progress.</p><a id="independence-lab-link" href="academy-independence.html">Enter the independence lab →</a></section>
-<div class="filters"><label for="path-filter">Learning pathway<select id="path-filter"><option value="all">All pathways</option></select></label><label for="course-search">Find a class<input type="search" id="course-search" placeholder="Search topics and courses" maxlength="70" autocomplete="off"></label></div><p id="catalog-results" class="catalog-result" role="status"></p><div class="course-grid" id="course-grid"></div>
+<div class="filters"><label for="path-filter">Learning pathway<select id="path-filter"><option value="all">All pathways</option></select></label><label for="course-status-filter">Course status<select id="course-status-filter"><option value="all">All courses</option><option value="in-progress">In progress</option><option value="completed">Completed</option><option value="not-started">Not started</option></select></label><label for="course-search">Find a class<input type="search" id="course-search" placeholder="Search topics and courses" maxlength="70" autocomplete="off"></label></div><p id="catalog-results" class="catalog-result" role="status"></p><div class="course-grid" id="course-grid"></div>
 </section>
 <section id="parent-report" class="panel hide" aria-labelledby="parent-report-title">
 <button type="button" id="report-back" class="back">← Back to course catalog</button>
@@ -158,6 +160,7 @@ for(const path of [...new Set(lessons.map(course=>course.path))].sort()){
 }
 let current=null,step=0,answer=null,bankChecking=60,bankSavings=20,bankTransferred=false;
 let lastLessonFeedback="";
+let lastOpenedCourse=null;
 const key=(id,index)=>id+":"+index;
 const courseFinished=id=>projectsCompleted.has(id);
 const earnedPoints=()=>completed.size*40+examsPassed.size*20;
@@ -170,14 +173,29 @@ function updateStats(){
  awards.forEach(m=>{const node=document.createElement("div");node.className="milestone"+(points>=m.at?" earned":"");
  node.textContent=(points>=m.at?"✓ ":"○ ")+m.label+" · "+m.at+" points";$("academy-milestones").append(node);});
 }
+function renderRecommendedClass(){
+ const root=$("recommended-class");root.replaceChildren();
+ const pending=lessons.filter(c=>!projectsCompleted.has(c.id)&&(examsPassed.has(c.id)||c.units.some((_,i)=>completed.has(key(c.id,i)))));
+ const course=pending.find(c=>c.id===lastOpenedCourse)||pending.find(c=>examsPassed.has(c.id))||pending[0]||lessons.find(c=>!projectsCompleted.has(c.id));
+ const details=el("div","");
+ if(!course){details.append(el("div","eyebrow","All courses completed"),el("h3","","Great work"),el("p","sub","Review your course certificates and practice milestones."));const button=el("button","primary","View learning report");button.type="button";button.addEventListener("click",renderParentReport);root.append(details,button);return;}
+ const next=course.units.findIndex((_,i)=>!completed.has(key(course.id,i)));
+ const started=pending.includes(course);
+ const action=examsPassed.has(course.id)?"Finish project":next<0?"Take final exam":started?"Resume class":"Start class";
+ details.append(el("div","eyebrow",started?"Continue where you left off":courseIds.some(courseFinished)?"Suggested next course":"Start here · Foundations"),el("h3","",course.name),el("p","sub",examsPassed.has(course.id)?"Class project ready for parent review.":next<0?"All lessons passed. Your final exam is ready.":started?"Next: Lesson "+(next+1)+" · "+course.units[next].title:course.description));
+ const button=el("button","primary",action);button.id="recommended-class-action";button.type="button";button.addEventListener("click",()=>openCourse(course.id));root.append(details,button);
+}
 function catalog(){
  current=null;$("catalog").classList.remove("hide");$("classroom").classList.add("hide");$("parent-report").classList.add("hide");
  const grid=$("course-grid");grid.replaceChildren();
- const path=$("path-filter").value,query=$("course-search").value.trim().toLowerCase();
+ renderRecommendedClass();
+ const path=$("path-filter").value,status=$("course-status-filter").value,query=$("course-search").value.trim().toLowerCase();
  const matches=lessons.filter(course=>
   (path==="all"||course.path===path)&&
+  (status==="all"||(status==="completed"?projectsCompleted.has(course.id):status==="in-progress"?!projectsCompleted.has(course.id)&&(examsPassed.has(course.id)||course.units.some((_,i)=>completed.has(key(course.id,i)))):!examsPassed.has(course.id)&&!projectsCompleted.has(course.id)&&!course.units.some((_,i)=>completed.has(key(course.id,i)))))&&
   (!query||(course.name+" "+course.description+" "+course.path+" "+course.units.map(u=>u.title).join(" ")).toLowerCase().includes(query)));
  $("catalog-results").textContent="Showing "+matches.length+" of "+lessons.length+" courses · "+totalLessons+" lessons total";
+ if(!matches.length){const empty=el("div","filter-empty");empty.append(el("h3","","No matching courses"),el("p","sub","Try a different search or clear the filters."));const clear=el("button","","Clear filters");clear.type="button";clear.id="clear-course-filters";clear.addEventListener("click",()=>{$("path-filter").value="all";$("course-status-filter").value="all";$("course-search").value="";catalog();$("course-search").focus();});empty.append(clear);grid.append(empty);}
  matches.forEach(course=>{
   const finished=course.units.filter((_,i)=>completed.has(key(course.id,i))).length;
   const passed=projectsCompleted.has(course.id);
@@ -198,7 +216,7 @@ function catalog(){
 }
 function openCourse(id){
  const course=lessons.find(c=>c.id===id);if(!course)return;
- current=id;step=course.units.findIndex((_,i)=>!completed.has(key(id,i)));
+ lastOpenedCourse=id;current=id;step=course.units.findIndex((_,i)=>!completed.has(key(id,i)));
  if(step<0)step=course.units.length;
  answer=null;bankChecking=60;bankSavings=20;bankTransferred=false;
  $("catalog").classList.add("hide");$("classroom").classList.remove("hide");$("parent-report").classList.add("hide");
@@ -386,6 +404,8 @@ function renderBank(panel){
 }
 $("return-catalog").addEventListener("click",catalog);
 $("open-parent-report").addEventListener("click",renderParentReport);
+$("catalog-learning-report").addEventListener("click",renderParentReport);
+$("course-status-filter").addEventListener("change",catalog);
 $("report-back").addEventListener("click",catalog);
 $("path-filter").addEventListener("change",catalog);
 $("course-search").addEventListener("input",catalog);
