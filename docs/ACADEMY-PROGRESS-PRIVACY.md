@@ -1,0 +1,26 @@
+# Academy saved progress: privacy-first release contract
+
+Status: design and offline validation only. Do not enable collection in production.
+The current Academy remains a parent-operated fictional, session-only preview.
+The existing account app uses Supabase Auth in auth.js, verifies membership in plus-membership.js, and maintains financial workspace drafts in cloud/cloud_workspace.mjs. Academy must not share those financial records or infer authorization from the browser.
+
+## Minimal first release
+- An adult account explicitly enables Academy progress after reviewed consent and notices. No independent child sign-in.
+- Parent creates anonymous numbered learner slots; server-generated IDs, no names, ages, birthdays, contacts, school details, answers, free text, device fingerprints or precise activity logs.
+- Each record stores a curriculum version, a known course ID and bounded sequential completed-lesson count, exam-pass and parent-confirmed-project flags. Points and resume position are derived. Do not claim that client-reported completion proves mastery.
+- Separate Academy records from financial workspaces and subscription details. Parent can review, export and delete records without buying a subscription; entitlement is checked on the server for new paid course access, not as a condition of deletion.
+- No tracking or third-party analytics in learner pages; avoid embedding personal details in logs, URLs or error reports. No anonymous write access, local persistence, or automatically syncing existing demo state.
+
+## Security boundary
+Use verified adult account identity; server establishes ownership from auth, never a submitted owner ID. Require explicit authorization and parent consent state for learning writes, separate from payment. All exposed tables require row-level security and owner-scoped SELECT, INSERT, UPDATE and DELETE (UPDATE uses USING and WITH CHECK); anonymous access denied. Avoid user-editable metadata as authorization. Validate allowlisted, versioned progress server-side; cap slot counts and payload size. For parent-confirmed project status use an explicit parent-controlled workflow; never imply a child cannot access an unattended adult browser. No privileged keys in client code. Keep updates atomic and monotonic except deliberate reset/deletion; check revision when merging and prevent stale clients from resurrecting deleted records.
+
+## Release gates
+1. Review applicable child privacy and consent obligations with qualified counsel; establish data retention/deletion, parent notice and consent verification, breach response and provider terms. Parent-managed slots do not automatically eliminate child privacy obligations.
+2. Implement isolated staging schema and versioned curriculum mapping, owner isolation and entitlement checks; run database security advisors and test authenticated owner, other adult, anonymous and expired membership cases.
+3. Verify session isolation on logout/account switch, deletion, concurrent writes, malformed payloads, retry/resume and privacy notice accessibility. Audit logs and dependencies.
+4. Parent dashboard: current course, next lesson, completed courses, exams passed, projects pending, totals by pathway. Avoid collecting wrong answers or declaring skills mastered without evidence.
+5. Explicit release approval before enabling actual data storage or paid access.
+
+The offline module academy/progress.mjs implements the bounded progress shape, merge and summary helpers; it neither authenticates users nor persists/transmits records. It is not a security boundary and must not be used alone to authorize a write.
+
+Reference: https://supabase.com/docs/guides/database/postgres/row-level-security
