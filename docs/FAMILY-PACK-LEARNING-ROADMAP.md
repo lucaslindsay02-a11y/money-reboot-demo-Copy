@@ -61,3 +61,10 @@ Complete a COPPA and applicable child-privacy review before allowing child accou
 - Points now reward **passing a lesson knowledge check**, not merely clicking a completion button: **40 points per lesson**, **320 total**. Milestone badges unlock at **40, 120 and 240 points**. Completed courses show on the visit-only transcript.
 - **No separate child accounts, persistent quiz data, backend analytics, subscription charges, or real financial transfers**. Progress and points remain session-only; refresh clears the in-memory transcript.
 - Course content is a starter educational prototype, not a full accredited curriculum. Further pedagogical and child-safety review is required before rollout.
+
+## Final exams and certificates
+- After passing both lessons, the student enters a **three-question course final exam**. At least **two out of three** correct answers are required to pass. Unsuccessful attempts can be retried without any points awarded.
+- Final exams contain separate scenarios and cannot be accessed before the course's guided lessons are passed. Graduation and the course transcript now require a **passed final exam** rather than just finishing the lessons.
+- A passed final exam awards **20 additional Academy Points**, once per course. Each course earns up to **100 points** (2 × 40 lesson points + 20 final exam points). Across four courses the demonstration total is **400 points**.
+- Printable **course-completion certificates** are available only after a passed exam. Certificates intentionally have no child names, identifiers, stored records, accreditation claims or employment/academic credentials; printing stays local to the browser.
+- All course progress, achievements and exam answers remain in memory for the current page visit only; reload clears them. Do not promise permanent certificates or academic credit.
