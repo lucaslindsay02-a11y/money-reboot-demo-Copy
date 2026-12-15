@@ -156,3 +156,46 @@ test("deleting a missing record never reports success", async () => {
   await assert.rejects(second.removeDocument(), /another session changed/);
   assert.equal(second.getRevision(), 1);
 });
+
+
+test("account switch during cloud read cannot return previous user's plan",async()=>{
+  const {client,rows,identity}=createFakeBackend();
+  rows.set("tenant-a",{payload:emptyCloudDocument(),revision:3,updated_at:"2026-12-15"});
+  const from=client.from.bind(client);
+  client.from=(table)=>{
+    const query=from(table);
+    const original=query.maybeSingle.bind(query);
+    query.maybeSingle=async()=>{
+      const response=await original(); // read completes for account A
+      identity.id="tenant-b";           // then the user switches accounts
+      return response;
+    };
+    return query;
+  };
+  const store=createCloudDocumentStore(client);
+  await assert.rejects(store.load(),/Account changed during cloud load/);
+  assert.equal(store.getRevision(),null);
+  assert.equal(rows.has("tenant-a"),true);
+});
+
+test("account switch while saving never acknowledges an old account's write",async()=>{
+  const {client,rows,identity}=createFakeBackend();
+  const store=createCloudDocumentStore(client);
+  await store.load();
+  const from=client.from.bind(client);
+  client.from=(table)=>{
+    const query=from(table);
+    const original=query.single.bind(query);
+    query.single=async()=>{
+      const response=await original(); // prior account writes successfully
+      identity.id="tenant-b";
+      return response;
+    };
+    return query;
+  };
+  await assert.rejects(store.save(emptyCloudDocument()),/Account changed during cloud save/);
+  assert.equal(store.getRevision(),null);
+  assert.equal(rows.get("tenant-a").revision,1);
+  // The client does not reassign account A's revision to account B.
+  await assert.rejects(store.load(),/Account changed/);
+});
