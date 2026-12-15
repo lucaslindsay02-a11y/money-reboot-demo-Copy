@@ -1,7 +1,7 @@
 // Academy account-sync boundary: offline contract only, not connected to production.
 // The injected transport must verify the current authenticated adult, consent,
 // ownership and revision on every request. This module is NOT an authorization boundary.
-import {validateProgress} from "./progress.mjs";
+import {validateSequentialProgress} from "./progress.mjs";
 
 const clone=x=>JSON.parse(JSON.stringify(x));
 const validRevision=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
@@ -14,7 +14,7 @@ export function createProgressSync({catalog,transport}){
  function assertActive(e){if(e!==epoch)throw failure("session_changed");}
  function normalized(row,slot){
   if(!row||row.slot!==slot||!validRevision(row.revision))throw failure("invalid_response");
-  return {slot,revision:row.revision,progress:validateProgress(row.progress,catalog)};
+  return {slot,revision:row.revision,progress:validateSequentialProgress(row.progress,catalog)};
  }
  function snapshot(){return active?clone(active):null;}
  async function open(slot){
@@ -31,7 +31,7 @@ export function createProgressSync({catalog,transport}){
   if(!active)throw failure("not_open");
   if(busy)throw failure("busy");
   const e=epoch,{slot,revision}=active;
-  const validated=validateProgress(progress,catalog);busy=true;
+  const validated=validateSequentialProgress(progress,catalog);busy=true;
   try{
    // No submitted user ID, email or consent assertion. No blind upserts/retries.
    const row=await transport.save({slot,expectedRevision:revision,progress:clone(validated)});
