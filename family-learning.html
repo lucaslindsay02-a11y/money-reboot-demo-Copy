@@ -44,6 +44,7 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 .report-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 24px}.report-stat{border:1px solid var(--stroke);border-radius:12px;padding:14px;background:var(--panel)}.report-stat strong{display:block;font-size:25px;color:var(--mint)}.report-paths{display:grid;gap:12px;margin:16px 0 24px}.report-path{display:grid;gap:5px}.report-course{border-top:1px solid var(--stroke);padding:14px 0;display:flex;gap:12px;align-items:center;justify-content:space-between}.report-course p{margin:0}.report-course button{flex-shrink:0}.report-empty{padding:15px;border:1px solid var(--stroke);border-radius:12px;color:var(--dim)}@media(max-width:620px){.report-stats{grid-template-columns:1fr 1fr}.report-course{align-items:start;flex-direction:column}.report-course button{width:100%}}@media print{#parent-report{display:none!important}}
 .next-class{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:18px 0;padding:20px;border:1px solid #496b51;border-radius:14px;background:#172a20}.next-class p{margin:5px 0 0}.next-class .primary{flex-shrink:0}.catalog-heading-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.catalog-heading-row button{flex-shrink:0}.filter-empty{grid-column:1/-1;padding:22px;border:1px solid var(--stroke);border-radius:12px;background:var(--panel)}@media(max-width:620px){.next-class{flex-direction:column;align-items:stretch}.catalog-heading-row{flex-wrap:wrap}.next-class button{width:100%}}
 .backup-section{border:1px solid var(--stroke);padding:16px;border-radius:12px;background:var(--panel);margin:18px 0 24px}.backup-section label{display:block;margin:12px 0 5px}.backup-section input{max-width:100%;color:var(--ink);font:inherit}.backup-section input::file-selector-button{font:inherit;min-height:44px;background:#193124;color:var(--ink);border:1px solid #365540;border-radius:8px;padding:8px}.backup-section .actions{margin-top:12px}.backup-section #backup-status{margin:10px 0 0}
+.learner-switcher{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 24px;padding:16px 20px;background:var(--panel);border:1px solid var(--stroke);border-radius:14px}.learner-switcher label{font-weight:700}.learner-switcher select{font:inherit;color:var(--ink);background:#12241a;border:1px solid #385b45;border-radius:10px;min-height:44px;padding:10px 12px}.learner-switcher p{flex-basis:100%;margin:0}.learner-switcher .slot-actions{display:flex;gap:8px;flex-wrap:wrap}.learner-switcher select:focus-visible{outline:3px solid var(--mint);outline-offset:3px}@media(max-width:620px){.learner-switcher{align-items:stretch;padding:14px}.learner-switcher label{flex-basis:100%}.learner-switcher select{flex:1}.learner-switcher .slot-actions{flex-basis:100%}.learner-switcher .slot-actions button{flex:1}}@media print{.learner-switcher{display:none!important}}
 </style></head><body>
 <header><div><div class="wordmark">MONEY <b>REBOOT</b> <span class="pill">FAMILY LEARNING</span></div><a href="index.html">← Money Reboot</a></div></header>
 <main>
@@ -51,6 +52,11 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 <h1>Build financial confidence, one class at a time.</h1>
 <p class="muted" style="max-width:720px;font-size:17px">Choose a course, study each lesson in order, and pass a knowledge check to earn Academy Points. You decide which class to take next.</p>
 <div class="notice" role="note"><strong>Parent-operated fictional preview.</strong> The lessons use invented examples, not real accounts or money. We do not request child names, ages or individual quiz answers. Progress is not automatically saved and resets when reloaded. A parent may explicitly download a private practice-progress file and restore it later. Family Pack is planned at +$2.99/month, but no purchase or child account is available. This is educational practice, not a bank or accredited school.</div>
+<section class="learner-switcher" aria-label="Parent-managed practice learners">
+<label for="learner-select">Practice learner</label><select id="learner-select" aria-describedby="learner-help"><option value="1">Learner 1</option></select>
+<div class="slot-actions"><button id="add-learner" type="button">Add learner</button><button id="remove-learner" type="button" disabled>Remove learner</button><button id="cancel-remove-learner" type="button" hidden>Cancel</button></div>
+<p id="learner-help" class="sub">Up to six anonymous learners. Each has separate practice progress for this visit. No names or accounts needed. Download each learner's backup before leaving.</p>
+<p id="learner-status" class="sub" role="status"></p></section>
 <div class="layout"><div>
 <section id="catalog" aria-labelledby="catalog-heading">
 <div class="eyebrow">Academy campus</div><div class="catalog-heading-row"><h2 id="catalog-heading">Course catalog</h2><button id="catalog-learning-report" type="button">Learning report</button></div>
@@ -63,7 +69,7 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 <button type="button" id="report-back" class="back">← Back to course catalog</button>
 <div class="eyebrow" style="margin-top:17px">Parent-guided preview · This visit only</div>
 <h2 id="parent-report-title" tabindex="-1">Learning progress report</h2>
-<p class="sub">Review practice milestones from this visit or a file you restored. No online learner profiles, automatic saving, or verified grades exist yet. Completion reflects practice progress, not a validated measure of mastery.</p>
+<p class="sub">Review practice milestones from this visit or a file you restored. No online learner accounts, automatic saving, or verified grades exist yet. Completion reflects practice progress, not a validated measure of mastery.</p>
 <div id="report-body"></div>
 </section>
 <section id="classroom" class="panel classroom hide" aria-labelledby="classroom-title">
@@ -162,6 +168,50 @@ for(const path of [...new Set(lessons.map(course=>course.path))].sort()){
 let current=null,step=0,answer=null,bankChecking=60,bankSavings=20,bankTransferred=false;
 let lastLessonFeedback="";
 let lastOpenedCourse=null;
+let activeLearner=1,removePending=false;
+const learnerSlots=new Map([[1,{progress:{version:1,courses:{}},lastOpened:null}]]);
+function applyProgress(record){
+ const restored=validateProgress(record,lessons);
+ completed.clear();examsPassed.clear();projectsCompleted.clear();
+ for(const [id,p] of Object.entries(restored.courses)){
+  for(let i=0;i<p.lessons;i++)completed.add(key(id,i));
+  if(p.exam)examsPassed.add(id);
+  if(p.project)projectsCompleted.add(id);
+ }
+}
+function renderLearners(){
+ const select=$("learner-select");select.replaceChildren();
+ for(const number of [...learnerSlots.keys()].sort((a,b)=>a-b)){const option=el("option","","Learner "+number);option.value=String(number);select.append(option);}
+ select.value=String(activeLearner);
+ $("add-learner").disabled=learnerSlots.size>=6;
+ $("remove-learner").disabled=learnerSlots.size<=1;
+ $("remove-learner").textContent=removePending?"Confirm remove learner":"Remove learner";
+ $("cancel-remove-learner").hidden=!removePending;
+}
+function changeLearner(number,{discard=false}={}){
+ if(!learnerSlots.has(number)||number===activeLearner)return;
+ if(!discard)learnerSlots.set(activeLearner,{progress:snapshotProgress(),lastOpened:lastOpenedCourse});
+ const target=learnerSlots.get(number);
+ backupGeneration++;activeLearner=number;removePending=false;
+ applyProgress(target.progress);lastOpenedCourse=target.lastOpened;lastLessonFeedback="";
+ current=null;step=0;answer=null;bankChecking=60;bankSavings=20;bankTransferred=false;
+ $("course-content").replaceChildren();$("report-body").replaceChildren();
+ $("path-filter").value="all";$("course-status-filter").value="all";$("course-search").value="";
+ renderLearners();catalog();$("learner-status").textContent="Now practicing as Learner "+number+".";
+}
+function addLearner(){
+ if(learnerSlots.size>=6)return;
+ const number=[1,2,3,4,5,6].find(n=>!learnerSlots.has(n));
+ learnerSlots.set(number,{progress:{version:1,courses:{}},lastOpened:null});
+ changeLearner(number);$("learner-status").textContent="Learner "+number+" added. Progress is separate from other learners.";
+}
+function removeLearner(){
+ if(learnerSlots.size<=1)return;
+ if(!removePending){removePending=true;renderLearners();$("learner-status").textContent="Remove Learner "+activeLearner+" and erase this visit's practice progress for that learner? Download a backup first if needed.";return;}
+ const old=activeLearner;learnerSlots.delete(old);
+ changeLearner([...learnerSlots.keys()].sort((a,b)=>a-b)[0],{discard:true});
+ $("learner-status").textContent="Learner "+old+" removed from this visit. Previously downloaded files are unchanged.";
+}
 const key=(id,index)=>id+":"+index;
 const courseFinished=id=>projectsCompleted.has(id);
 const earnedPoints=()=>completed.size*40+examsPassed.size*20;
@@ -241,11 +291,11 @@ function renderBackupControls(root,report){
  const label=el("label","sub","Choose an Academy progress file");label.htmlFor="restore-progress-file";
  const file=el("input","");file.type="file";file.id="restore-progress-file";file.accept=".json,application/json";
  const status=el("p","sub","Choose a file to review before restoring.");status.id="backup-status";status.setAttribute("role","status");
- const confirm=el("button","","Replace this visit with file");confirm.type="button";confirm.id="confirm-progress-restore";confirm.disabled=true;
+ const confirm=el("button","","Replace current learner with file");confirm.type="button";confirm.id="confirm-progress-restore";confirm.disabled=true;
  let candidate=null;
  save.addEventListener("click",()=>{
   const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"});
-  const url=URL.createObjectURL(blob),link=el("a","");link.href=url;link.download="money-reboot-academy-progress.json";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const url=URL.createObjectURL(blob),link=el("a","");link.href=url;link.download=activeLearner===1?"money-reboot-academy-progress.json":"money-reboot-academy-learner-"+activeLearner+"-progress.json";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   status.textContent="Download requested. Keep the file private. This website did not upload or automatically save it.";
  });
  file.addEventListener("change",async()=>{
@@ -256,7 +306,7 @@ function renderBackupControls(root,report){
    const record=validateProgress(JSON.parse(await selected.text()),lessons);
    if(generation!==backupGeneration||!section.isConnected)return;
    const totals=summarizeProgress(record,lessons);
-   candidate=record;confirm.disabled=false;status.textContent="File ready: "+totals.lessons+" lessons, "+totals.exams+" exams and "+totals.projects+" completed courses. Restoring replaces this visit's progress. Download your current progress first if you want to keep it.";
+   candidate=record;confirm.disabled=false;status.textContent="File ready: "+totals.lessons+" lessons, "+totals.exams+" exams and "+totals.projects+" completed courses. Restoring replaces the current learner's progress. Download your current progress first if you want to keep it.";
   }catch{
    if(generation!==backupGeneration||!section.isConnected)return;
    status.textContent="This is not a valid Academy progress file for the current curriculum. No progress was changed.";
@@ -265,12 +315,7 @@ function renderBackupControls(root,report){
  confirm.addEventListener("click",()=>{
   if(!candidate)return;
   const restored=validateProgress(candidate,lessons);
-  completed.clear();examsPassed.clear();projectsCompleted.clear();
-  for(const [id,record] of Object.entries(restored.courses)){
-   for(let i=0;i<record.lessons;i++)completed.add(key(id,i));
-   if(record.exam)examsPassed.add(id);
-   if(record.project)projectsCompleted.add(id);
-  }
+  applyProgress(restored);
   backupGeneration++;lastOpenedCourse=null;lastLessonFeedback="";updateStats();renderParentReport();
   $("backup-status").textContent="Practice progress restored for this visit. Keep your file to restore again later.";
  });
@@ -304,6 +349,7 @@ function renderParentReport(){
  if(!done.length)root.append(el("p","report-empty","No completed courses yet. Finish the lessons, exam and class project to earn a course certificate."));
  for(const course of done){const row=el("div","report-course");row.append(el("strong","",course.name));const button=el("button","","View certificate");button.type="button";button.addEventListener("click",()=>openCourse(course.id));row.append(button);root.append(row);}
  $("catalog").classList.add("hide");$("classroom").classList.add("hide");$("parent-report").classList.remove("hide");current=null;lastLessonFeedback="";
+ $("parent-report-title").textContent="Learning progress report · Learner "+activeLearner;
  $("parent-report-title").focus();$("parent-report").scrollIntoView({block:"start",behavior:"instant"});
 }
 function renderClass(){
@@ -456,6 +502,10 @@ $("course-status-filter").addEventListener("change",catalog);
 $("report-back").addEventListener("click",catalog);
 $("path-filter").addEventListener("change",catalog);
 $("course-search").addEventListener("input",catalog);
-catalog();
+$("learner-select").addEventListener("change",()=>changeLearner(Number($("learner-select").value)));
+$("add-learner").addEventListener("click",addLearner);
+$("remove-learner").addEventListener("click",removeLearner);
+$("cancel-remove-learner").addEventListener("click",()=>{removePending=false;renderLearners();$("learner-status").textContent="Removal canceled.";});
+renderLearners();catalog();
 })();
 </script></body></html>
