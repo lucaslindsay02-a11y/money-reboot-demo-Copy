@@ -99,7 +99,7 @@ const lessons=[
  {title:"Budget before buying",text:"A budget helps you decide what money should be used for before you spend it. Keeping track of the available balance is important. A purchase that exceeds a checking balance might be declined or trigger fees, depending on account terms.",question:"You have $25 available and want to buy something costing $40. What's a safer first step?",answers:["Ignore the account balance","Check your budget and change your plan","Assume every bank covers it for free"],correct:1,explain:"Reviewing your balance and budget avoids surprises."},
  {title:"Protect banking information",text:"Scammers may send urgent emails or texts asking you to reveal your password or verification code. Do not respond with private credentials. Instead open the institution's official app or contact it through a trusted number.",question:"A surprise text asks for your banking password. What should you do?",answers:["Share it quickly","Forward the password to a friend","Ignore the request and verify through the official app"],correct:2,explain:"Banks won't need your password through an unexpected message."}
 ]}];
-const completed=new Set(),examsPassed=new Set(),courseIds=lessons.map(x=>x.id),awards=[{at:40,label:"First Lesson"},{at:400,label:"Focused Learner"},{at:1200,label:"Academy Scholar"},{at:3000,label:"Advanced Learner"}];
+const completed=new Set(),examsPassed=new Set(),awards=[{at:40,label:"First Lesson"},{at:400,label:"Focused Learner"},{at:1200,label:"Academy Scholar"},{at:3000,label:"Advanced Learner"}];
 const exams={
  money:[
  {question:"A family has $35 for groceries and wants a $15 game. Which approach plans for needs first?",options:["Buy the game first and hope groceries work out","Set aside grocery money before spending on the game","Treat groceries as optional"],correct:1},
@@ -133,6 +133,7 @@ for(const course of additions){
   correct:(unit.correct+2)%3
  }));
 }
+const courseIds=lessons.map(x=>x.id);
 const totalLessons=lessons.reduce((sum,course)=>sum+course.units.length,0);
 const totalPoints=totalLessons*40+lessons.length*20;
 for(const path of [...new Set(lessons.map(course=>course.path))].sort()){
