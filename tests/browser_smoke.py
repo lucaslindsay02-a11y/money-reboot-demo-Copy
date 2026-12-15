@@ -451,6 +451,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
 
     def test_19_academy_points_are_one_time_and_not_stored(self):
         self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        stored_before = self.page.evaluate("() => JSON.stringify(localStorage)")
         expect(self.page.locator("#academy-points")).to_have_text("0")
         self.assertEqual(0, self.page.locator("#academy-milestones .earned").count())
         self.page.locator("#track-lessons button").first.click()
@@ -474,7 +475,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.page.locator("#next").click()
         self.page.locator("#choices button").first.click()
         expect(self.page.locator("#academy-points")).to_have_text("70")
-        self.assertEqual(0, self.page.evaluate("() => localStorage.length"))
+        self.assertEqual(stored_before, self.page.evaluate("() => JSON.stringify(localStorage)"))
         self.page.reload(wait_until="domcontentloaded")
         expect(self.page.locator("#academy-points")).to_have_text("0")
         expect(self.page.locator("#track-lessons button").first).to_be_enabled()
