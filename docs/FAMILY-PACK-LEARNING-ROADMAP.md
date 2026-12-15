@@ -38,3 +38,10 @@ Complete a COPPA and applicable child-privacy review before allowing child accou
 3. Parent feedback and naming/trademark review.
 4. Consent and privacy/security engineering for child profiles, only if justified.
 5. Separate release approval for any paid family functionality.
+
+## Prototype implementation (December 15, 2026)
+- Added `family-learning.html`, a self-contained, parent-operated preview with three difficulty tracks, two fictional banking balances, deposit/save/spend/reset actions, and three discussion scenarios.
+- The main app exposes only a subdued **Family learning · Preview** link in the account utility row. The adult dashboard and existing membership gates are unchanged.
+- This page does not collect names, ages, addresses, financial account details, answers or learning progress; it uses in-memory fictional numbers only and no cloud backend. It has an explicit non-accredited, non-banking, no-real-money disclosure and `noindex` metadata.
+- Added a browser regression test for the link, learning tracks, banking transfers, decision prompts and unchanged browser storage.
+- **Not a child-directed launch**: no child accounts, no real banking integration, and no Family Pack payment activation. Current public-facing label remains generic pending trademark review of Money Reboot Academy.
