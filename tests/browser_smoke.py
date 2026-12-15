@@ -820,5 +820,33 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+
+    def test_31_academy_offline_progress_contract(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        result=self.page.evaluate("""async () => {
+            const m=await import('./academy/progress.mjs');
+            const catalog=[{id:'money',units:[{},{}]},{id:'saving',units:[{},{},{}]}];
+            const a={version:1,courses:{money:{lessons:1,exam:false,project:false}}};
+            const b={version:1,courses:{money:{lessons:2,exam:true,project:false},saving:{lessons:1,exam:false,project:false}}};
+            const merged=m.mergeProgress(a,b,catalog);
+            const rejected=[
+              {version:1,courses:{money:{lessons:1,exam:true,project:false}}},
+              {version:1,courses:{money:{lessons:2,exam:false,project:true}}},
+              {version:1,courses:{money:{lessons:3,exam:false,project:false}}},
+              {version:1,courses:{unknown:{lessons:1,exam:false,project:false}}},
+              {version:1,courses:{money:{lessons:1,exam:false,project:false,name:'fictional'}}},
+              {version:1,courses:{},points:9000},
+              {version:2,courses:{}}
+            ].every(p=>{try{m.validateProgress(p,catalog);return false;}catch{return true;}});
+            return {summary:m.summarizeProgress(merged,catalog),next:m.nextStep(merged,catalog,'money'),saving:m.nextStep(merged,catalog,'saving'),rejected,stable:JSON.stringify(merged)===JSON.stringify(m.mergeProgress(merged,a,catalog))};
+        }""")
+        self.assertEqual({"lessons":3,"exams":1,"projects":0,"totalLessons":5,"totalCourses":2,"points":140},result["summary"])
+        self.assertEqual({"kind":"project"},result["next"])
+        self.assertEqual({"kind":"lesson","index":1},result["saving"])
+        self.assertTrue(result["rejected"])
+        self.assertTrue(result["stable"])
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
