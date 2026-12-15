@@ -10,7 +10,7 @@ const base=price(STRIPE_SANDBOX_CATALOG.plans.basic);
 const item=(id,price)=>({id,price,quantity:1,current_period_start:nowSeconds-100,current_period_end:nowSeconds+1000});
 const items=[item("si_base",base),item("si_family",family)];
 const line=i=>({parent:{subscription_item_details:{subscription_item:i.id,proration:false}},pricing:{price_details:{price:i.price.id}},quantity:1,amount:i.price.unit_amount,period:{start:i.current_period_start,end:i.current_period_end}});
-const invoice={id:"in_test",livemode:false,customer:customerId,parent:{subscription_details:{subscription:subscriptionId}},status:"paid",currency:"usd",amount_paid:1298,lines:{data:items.map(line),has_more:false}};
+const invoice={id:"in_test",livemode:false,customer:customerId,parent:{subscription_details:{subscription:subscriptionId}},status:"paid",currency:"usd",amount_paid:998,lines:{data:items.map(line),has_more:false}};
 const subscription={id:subscriptionId,livemode:false,customer:customerId,metadata:{money_reboot_user_id:userId},status:"active",latest_invoice:invoice.id,items:{data:items,has_more:false}};
 const context={userId,customerId,subscriptionId,plan:"basic",nowSeconds,subscription,invoice};
 const check=overrides=>eligibleSandboxFamilyPack({...context,...overrides});
@@ -36,13 +36,13 @@ test("Eligible family membership requires two distinct licensed items and a matc
  for(const bad of [{...subscription,status:"past_due"},{...subscription,livemode:true},{...subscription,pending_update:{}},{...subscription,customer:"cus_other"},{...subscription,items:{data:[items[0]],has_more:false}},{...subscription,items:{data:[items[0],items[1],items[1]],has_more:false}},{...subscription,items:{data:[items[0],{...items[1],quantity:2}],has_more:false}},{...subscription,items:{data:items,has_more:true}}])assert.equal(check({subscription:bad}),false);
 });
 test("Reject unpaid, unrelated, partial, discounted, duplicate, prorated or incomplete invoice evidence",()=>{
- for(const bad of [{...invoice,status:"open"},{...invoice,customer:"cus_other"},{...invoice,amount_paid:999},{...invoice,lines:{data:[line(items[0])],has_more:false}},{...invoice,lines:{data:invoice.lines.data,has_more:true}},{...invoice,lines:{data:[...invoice.lines.data,line(items[1])],has_more:false}},{...invoice,lines:{data:[line(items[0]),{...line(items[1]),parent:{subscription_item_details:{subscription_item:items[1].id,proration:true}}}],has_more:false}}])assert.equal(check({invoice:bad}),false);
+ for(const bad of [{...invoice,status:"open"},{...invoice,customer:"cus_other"},{...invoice,amount_paid:699},{...invoice,lines:{data:[line(items[0])],has_more:false}},{...invoice,lines:{data:invoice.lines.data,has_more:true}},{...invoice,lines:{data:[...invoice.lines.data,line(items[1])],has_more:false}},{...invoice,lines:{data:[line(items[0]),{...line(items[1]),parent:{subscription_item_details:{subscription_item:items[1].id,proration:true}}}],has_more:false}}])assert.equal(check({invoice:bad}),false);
  assert.equal(check({userId:"22222222-2222-4222-8222-222222222222"}),false);
  assert.equal(check({nowSeconds:nowSeconds+1001}),false);
 });
 
 test("adding an unpaid Family Pack preserves Basic access without unlocking Academy",()=>{
- const baseInvoice={...invoice,amount_paid:999,lines:{data:[line(items[0])],has_more:false}};
+ const baseInvoice={...invoice,amount_paid:699,lines:{data:[line(items[0])],has_more:false}};
  assert.equal(eligibleSandboxBaseWithOptionalFamily({...context,invoice:baseInvoice}),true);
  assert.equal(eligibleSandboxFamilyPack({...context,invoice:baseInvoice}),false);
  assert.equal(eligibleSandboxBaseWithOptionalFamily(context),true);
