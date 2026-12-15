@@ -793,5 +793,32 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+
+    def test_30_academy_multistep_paycheck_final(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        self.page.locator("#course-search").fill("Jobs and Paychecks")
+        self.page.locator("#course-grid .course").first.get_by_role("button",name="Enter class").click()
+        self.page.locator("#calculated-answer").fill("234")
+        self.page.locator("#submit-lesson").click()
+        self.page.locator("#calculated-answer").fill("408")
+        self.page.locator("#submit-lesson").click()
+        self.page.locator('#quiz-choices button[data-choice="2"]').click()
+        self.page.locator("#submit-lesson").click()
+        expect(self.page.locator("#final-exam")).to_contain_text("5 overtime hours")
+        expect(self.page.locator("#final-exam")).to_contain_text("two paychecks")
+        expect(self.page.locator("#academy-points")).to_have_text("120")
+        self.page.locator("#academy-exam-number-0").fill("760")
+        self.page.locator("#academy-exam-number-1").fill("350")
+        self.page.locator('input[name="academy-exam-2"][value="0"]').check()
+        self.page.locator("#submit-exam").click()
+        expect(self.page.locator("#exam-feedback")).to_contain_text("2 of 3 correctly")
+        expect(self.page.locator("#academy-points")).to_have_text("120")
+        self.page.locator("#academy-exam-number-0").fill("652")
+        self.page.locator("#submit-exam").click()
+        expect(self.page.locator("#academy-points")).to_have_text("140")
+        expect(self.page.locator("#class-project")).to_be_visible()
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
