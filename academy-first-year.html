@@ -27,7 +27,7 @@
 <aside class="panel"><div class="eyebrow">Projected end-of-month balances</div><h2>Financial snapshot</h2><div class="metrics" aria-live="polite">
 <div class="metric"><small>Cash</small><strong id="cash"></strong></div><div class="metric"><small>Emergency reserve</small><strong id="reserve"></strong></div><div class="metric"><small>Credit card debt</small><strong id="debt"></strong></div><div class="metric"><small>Retirement savings</small><strong id="longterm"></strong></div></div>
 <dl id="ledger" class="ledger"></dl><p class="muted" style="font-size:12px;margin:13px 0 0">Starting cash: $300. Starting emergency reserve: $100. Starting credit card debt: $600. Negative cash means your plan is not funded; it cannot be committed.</p></aside></div>
-<section class="panel"><h2>Your year so far</h2><p class="muted">Completed months only. Compare how cash, savings and debt change over time.</p><div class="table-wrap"><table><thead><tr><th scope="col">Month</th><th scope="col">Cash</th><th scope="col">Reserve</th><th scope="col">Debt</th><th scope="col">Interest paid*</th><th scope="col">Retirement</th></tr></thead><tbody id="history"></tbody></table></div><p class="muted" style="font-size:12px;margin:10px 0 0">*Cumulative interest charged under the simplified model; interest may remain in the balance until repayment.</p></section>
+<section class="panel"><h2>Your year so far</h2><p class="muted">Completed months only. Compare how cash, savings and debt change over time.</p><div class="table-wrap"><table><thead><tr><th scope="col">Month</th><th scope="col">Cash</th><th scope="col">Reserve</th><th scope="col">Debt</th><th scope="col">Interest charged*</th><th scope="col">Retirement</th></tr></thead><tbody id="history"></tbody></table></div><p class="muted" style="font-size:12px;margin:10px 0 0">*Cumulative interest charged under the simplified model; interest may remain in the balance until repayment.</p></section>
 </main><footer>Money Reboot Academy · Learn it. Practice it. Live it.</footer>
 <script>
 (()=>{
@@ -47,7 +47,7 @@ const events=[
 [2600,250,"Medical expense","A necessary medical expense costs $250."],
 [2600,0,"Year-end review","One final month to practice your long-term priorities."]
 ];
-let state={cash:30000,reserve:10000,debt:60000,retirement:0,interest:0},month=0,revealed=false,history=[];
+let state={cash:30000,reserve:10000,debt:60000,retirement:0,interest:0},month=0,revealed=false;
 const fields=["food","optional","extra","saving","retirement","funding"];
 function calc(){
  const e=events[month],v=id=>Number($(id).value)*100,interest=Math.round(state.debt*0.02),due=state.debt+interest;
@@ -85,7 +85,7 @@ function finish(){
 }
 for(const id of fields)$(id).addEventListener("change",render);
  $("reveal").addEventListener("click",()=>{revealed=true;render();$("funding").focus();});
- $("commit").addEventListener("click",()=>{if(!revealed||month>=12)return;const m=calc();if(m.cash<0)return;state={cash:m.cash,reserve:m.reserve,debt:m.debt,retirement:m.retirement,interest:m.interest};history.push({...state});$("history").append(row(state,month));month++;revealed=false;$("funding").value="cash";if(month===12)finish();else{render();$("month-heading").focus();}});
- $("restart").addEventListener("click",()=>{state={cash:30000,reserve:10000,debt:60000,retirement:0,interest:0};month=0;revealed=false;history=[];$("history").replaceChildren();$("month-work").hidden=false;$("complete-summary").hidden=true;$("food").value="280";$("optional").value="80";$("extra").value="0";$("saving").value="100";$("retirement").value="0";$("funding").value="cash";render();$("month-heading").focus();});render();
+ $("commit").addEventListener("click",()=>{if(!revealed||month>=12)return;const m=calc();if(m.cash<0)return;state={cash:m.cash,reserve:m.reserve,debt:m.debt,retirement:m.retirement,interest:m.interest};$("history").append(row(state,month));month++;revealed=false;$("funding").value="cash";if(month===12)finish();else{render();$("month-heading").focus();}});
+ $("restart").addEventListener("click",()=>{state={cash:30000,reserve:10000,debt:60000,retirement:0,interest:0};month=0;revealed=false;$("history").replaceChildren();$("month-work").hidden=false;$("complete-summary").hidden=true;$("food").value="280";$("optional").value="80";$("extra").value="0";$("saving").value="100";$("retirement").value="0";$("funding").value="cash";render();$("month-heading").focus();});render();
 })();
 </script></body></html>
