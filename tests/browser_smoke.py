@@ -420,5 +420,34 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+    def test_18_family_learning_parent_preview_stays_fictional(self):
+        preview = self.page.locator("#mr-family-learning-link")
+        expect(preview).to_be_visible()
+        self.assertEqual("family-learning.html", preview.get_attribute("href"))
+        before = self.page.evaluate("() => JSON.stringify(localStorage)")
+        preview.click()
+        expect(self.page.get_by_role("heading", level=1)).to_contain_text("next generation")
+        expect(self.page.locator("#checking")).to_have_text("$60.00")
+        expect(self.page.locator("#savings")).to_have_text("$20.00")
+        self.page.locator("#save").click()
+        expect(self.page.locator("#checking")).to_have_text("$50.00")
+        expect(self.page.locator("#savings")).to_have_text("$30.00")
+        self.page.locator("#earn").click()
+        expect(self.page.locator("#checking")).to_have_text("$60.00")
+        self.page.locator("#spend").click()
+        expect(self.page.locator("#checking")).to_have_text("$50.00")
+        self.page.locator('#track-buttons button[data-track="future"]').click()
+        expect(self.page.locator("#track-lessons")).to_contain_text("paycheck")
+        self.page.locator("#choices button").first.click()
+        expect(self.page.locator("#quiz-feedback")).to_contain_text("Good thinking")
+        self.page.locator("#reset").click()
+        expect(self.page.locator("#checking")).to_have_text("$60.00")
+        expect(self.page.locator("#savings")).to_have_text("$20.00")
+        self.assertEqual(before, self.page.evaluate("() => JSON.stringify(localStorage)"))
+        self.assertEqual(0, self.page.locator('input[type="email"],input[type="password"],form').count())
+        self.assert_no_errors()
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
