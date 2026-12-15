@@ -6,8 +6,8 @@ const URL = Deno.env.get("SUPABASE_URL") || "";
 const PUBLIC_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const ADMIN_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const PRICE = Object.freeze({
- basic: {id:"price_1UmQP33sMfEtaFyh6JNMRyit", product:"prod_Vo2U1aGj90k1xI",cents:999},
- plus: {id:"price_1UmQP53sMfEtaFyhzLfYkktb", product:"prod_Vo2Uhu5OBQC4xJ",cents:1499}
+ basic: {id:"price_1Un2xZ3sMfEtaFyhQo3jK6uu", product:"prod_Vo2U1aGj90k1xI",cents:699},
+ plus: {id:"price_1Un2xb3sMfEtaFyhmEIcUJOg", product:"prod_Vo2Uhu5OBQC4xJ",cents:1199}
 });
 const PORTAL_CONFIG = "bpc_1UmQQn3sMfEtaFyhU1v0KvOl";
 const cors = {
@@ -95,8 +95,10 @@ async function checkout(user,plan){
  if(!claimed){
   const old=await pending(user.id);
   if(old?.plan===plan && old.session_id && Date.parse(old.expires_at)>Date.now()){
-   const existing=await stripe("GET","/checkout/sessions/"+encodeURIComponent(old.session_id));
-   if(existing.status==="open" && typeof existing.url==="string")
+   const existing=await stripe("GET","/checkout/sessions/"+encodeURIComponent(old.session_id)+"?expand%5B%5D=line_items");
+   const lines=existing.line_items;
+   // Never return a pre-migration checkout URL with the former price.
+   if(existing.status==="open" && existing.livemode===false && typeof existing.url==="string" && lines?.has_more===false && lines.data?.length===1 && lines.data[0]?.price?.id===PRICE[plan].id && lines.data[0]?.quantity===1)
     return reply(200,{url:existing.url,environment:"test"});
   }
   return reply(409,{error:"A test checkout is already in progress. Try again after it expires."});
