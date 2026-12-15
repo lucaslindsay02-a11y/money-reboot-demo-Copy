@@ -457,6 +457,9 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
             self.page.locator(f'input[name="academy-exam-{i}"][value="{choice}"]').check()
         self.page.locator("#submit-exam").click()
         expect(self.page.locator("#academy-points")).to_have_text("100")
+        expect(self.page.locator("#class-project")).to_be_visible()
+        expect(self.page.locator("#academy-certificate")).to_have_count(0)
+        self.page.locator("#confirm-project").click()
         expect(self.page.locator("#course-content")).to_contain_text("COURSE COMPLETED")
         expect(self.page.locator("#academy-certificate")).to_contain_text("Certificate of Course Completion")
         self.page.get_by_role("button", name="Choose another course").click()
@@ -495,6 +498,9 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
             self.page.locator(f'input[name="academy-exam-{i}"][value="{choice}"]').check()
         self.page.locator("#submit-exam").click()
         expect(self.page.locator("#academy-points")).to_have_text("100")
+        expect(self.page.locator("#class-project")).to_be_visible()
+        expect(self.page.locator("#academy-certificate")).to_have_count(0)
+        self.page.locator("#confirm-project").click()
         expect(self.page.locator("#course-content")).to_contain_text("COURSE COMPLETED")
         self.page.locator("#return-catalog").click()
         self.page.locator("#course-grid .course").first.get_by_role("button", name="Review course").click()
@@ -535,8 +541,31 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
             self.page.locator(f'input[name="academy-exam-{question_index}"][value="{option}"]').check()
         self.page.locator("#submit-exam").click()
         expect(self.page.locator("#academy-points")).to_have_text("140")
+        expect(self.page.locator("#class-project")).to_be_visible()
+        self.page.locator("#confirm-project").click()
         expect(self.page.locator("#academy-certificate")).to_contain_text("Money Math Workshop")
         self.assertEqual(0, self.page.locator("form").count())
+        self.assert_no_errors()
+
+
+    def test_21_academy_projects_exist_for_all_courses(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        inventory=self.page.evaluate("""() => {
+            const original=["money","saving","banking","decisions"];
+            const expanded=window.MoneyRebootAcademyCurriculum||[];
+            const projects=window.MoneyRebootAcademyProjects||{};
+            const keys=[...original,...expanded.map(c=>c.id)];
+            return {
+              courseCount:keys.length,
+              uniqueCount:new Set(keys).size,
+              allProjects:keys.every(id=>Array.isArray(projects[id])&&projects[id][2].length>=3),
+              lessonCount:8+expanded.reduce((n,c)=>n+c.units.length,0)
+            };
+        }""")
+        self.assertEqual(41,inventory["courseCount"])
+        self.assertEqual(41,inventory["uniqueCount"])
+        self.assertTrue(inventory["allProjects"])
+        self.assertEqual(119,inventory["lessonCount"])
         self.assert_no_errors()
 
 
