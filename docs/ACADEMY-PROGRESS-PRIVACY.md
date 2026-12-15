@@ -32,3 +32,7 @@ The Academy now includes a parent-guided report calculated from the same in-memo
 
 ## Guided navigation
 The catalog recommends Money Fundamentals for a new visit, resumes an unfinished course with one action, and advances to the exam or project when ready. Course status filtering and a clear-filter empty state help users locate a specific class. The report is accessible directly from the catalog, including on mobile. Recommendations reflect current-visit state only; no persistence, age profiling or tracking is introduced.
+
+
+## Optional parent-held practice backup
+An explicit download saves a versioned JSON file to the parent's own device. The file is unencrypted and editable, contains only course IDs and bounded milestone flags/counts, and is not a verified transcript. Restore is manual, reads the selected file locally, rejects invalid or oversized records, shows a summary, and requires an explicit replacement confirmation. No uploads, browser persistence, online profiles, or automatic save are enabled. Parents must keep the file private and use a separate file for each learner. Restoring does not prove assessment integrity, and cloud learner storage still requires the release gates above.
