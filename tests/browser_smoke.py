@@ -932,5 +932,39 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+
+    def test_34_academy_private_backup_restore_is_explicit_and_validated(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        stored_before=self.page.evaluate("() => JSON.stringify(localStorage)")
+        self.page.locator("#recommended-class-action").click()
+        self.page.locator('#quiz-choices button[data-choice="0"]').click()
+        self.page.locator("#submit-lesson").click()
+        self.page.locator("#open-parent-report").click()
+        expect(self.page.locator("#report-lessons")).to_have_text("1 / 119")
+        with self.page.expect_download() as info:
+            self.page.locator("#download-progress").click()
+        download=info.value
+        self.assertEqual("money-reboot-academy-progress.json",download.suggested_filename)
+        with open(download.path(),"rb") as handle:
+            backup=handle.read()
+        import json
+        self.assertEqual({"version":1,"courses":{"money":{"lessons":1,"exam":False,"project":False}}},json.loads(backup))
+        self.page.reload(wait_until="domcontentloaded")
+        self.page.locator("#open-parent-report").click()
+        expect(self.page.locator("#report-lessons")).to_have_text("0 / 119")
+        self.page.locator("#restore-progress-file").set_input_files({"name":"bad.json","mimeType":"application/json","buffer":b'{"version":1,"courses":{"money":{"lessons":1,"exam":true,"project":false}}}'})
+        expect(self.page.locator("#backup-status")).to_contain_text("not a valid")
+        expect(self.page.locator("#confirm-progress-restore")).to_be_disabled()
+        self.page.locator("#restore-progress-file").set_input_files({"name":"progress.json","mimeType":"application/json","buffer":backup})
+        expect(self.page.locator("#backup-status")).to_contain_text("File ready: 1 lessons")
+        expect(self.page.locator("#report-lessons")).to_have_text("0 / 119")
+        self.page.locator("#confirm-progress-restore").click()
+        expect(self.page.locator("#report-lessons")).to_have_text("1 / 119")
+        self.page.locator("#report-body").get_by_role("button",name="Resume class").click()
+        expect(self.page.locator("#lesson-question")).to_contain_text("receive $42")
+        self.assertEqual(stored_before,self.page.evaluate("() => JSON.stringify(localStorage)"))
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
