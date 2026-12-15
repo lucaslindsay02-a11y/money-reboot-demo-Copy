@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/academy_progress_sync.test.mjs
+      - run: node --test tests/academy_progress_sync.test.mjs tests/academy_supabase_transport.test.mjs
 
   isolated-postgres-security:
     runs-on: ubuntu-latest
@@ -35,6 +35,6 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for script in tests/academy_db_fixture.sql docs/staging/academy-progress-schema.sql tests/academy_db_security.sql; do
+          for script in tests/academy_db_fixture.sql docs/staging/academy-progress-schema.sql tests/academy_db_security.sql docs/staging/academy-progress-rpc.sql tests/academy_rpc_security.sql; do
             docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$script"
           done
