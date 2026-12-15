@@ -15,3 +15,26 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/academy_progress_sync.test.mjs
+
+  isolated-postgres-security:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ephemeral-test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify schema on a disposable database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for script in tests/academy_db_fixture.sql docs/staging/academy-progress-schema.sql tests/academy_db_security.sql; do
+            docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$script"
+          done
