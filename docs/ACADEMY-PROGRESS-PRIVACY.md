@@ -36,3 +36,7 @@ The catalog recommends Money Fundamentals for a new visit, resumes an unfinished
 
 ## Optional parent-held practice backup
 An explicit download saves a versioned JSON file to the parent's own device. The file is unencrypted and editable, contains only course IDs and bounded milestone flags/counts, and is not a verified transcript. Restore is manual, reads the selected file locally, rejects invalid or oversized records, shows a summary, and requires an explicit replacement confirmation. No uploads, browser persistence, online profiles, or automatic save are enabled. Parents must keep the file private and use a separate file for each learner. Restoring does not prove assessment integrity, and cloud learner storage still requires the release gates above.
+
+
+## Anonymous current-visit learner slots
+Up to six numbered practice learners can switch independently within the parent-guided preview. Each slot has a separate validated in-memory progress snapshot and next-course pointer. Switching clears stale classroom and report state, and removal requires explicit confirmation. No names, identifiers beyond session-only slot numbers, accounts, automatic persistence or network writes are introduced. Reload resets all slots; the parent can manually keep separate progress backups. This is not authenticated multi-user access control and does not replace the required privacy and cloud-storage review.
