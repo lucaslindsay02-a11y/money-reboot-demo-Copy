@@ -45,3 +45,10 @@ Complete a COPPA and applicable child-privacy review before allowing child accou
 - This page does not collect names, ages, addresses, financial account details, answers or learning progress; it uses in-memory fictional numbers only and no cloud backend. It has an explicit non-accredited, non-banking, no-real-money disclosure and `noindex` metadata.
 - Added a browser regression test for the link, learning tracks, banking transfers, decision prompts and unchanged browser storage.
 - **Not a child-directed launch**: no child accounts, no real banking integration, and no Family Pack payment activation. Current public-facing label remains generic pending trademark review of Money Reboot Academy.
+
+## Academy Points prototype
+- Learners earn **50 Academy Points** when a parent marks each lesson complete and **20 Academy Points** for a correct decision challenge. Each lesson and challenge can award points only once per page visit.
+- Three non-monetary milestones award **achievement badges at 50, 150 and 300 points**; there are 360 points available in the current six-lesson/three-scenario demonstration.
+- Points are **not money**, have no cash value, and cannot be redeemed, bought or transferred. Never connect them to paid rewards or behavior-based advertising.
+- This preview uses in-memory state only; refreshing or leaving resets points and badges. Persistent learner progress is **deliberately deferred** until child privacy controls, parental consent (where required), and server-side entitlements are reviewed.
+- Future concept: optional parent-approved printable progress certificate and lesson unlocks. No permanent child profile, rankings, public leaderboards, or social competition.
