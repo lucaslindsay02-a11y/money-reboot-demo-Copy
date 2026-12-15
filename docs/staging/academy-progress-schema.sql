@@ -41,7 +41,7 @@ begin
   end loop;
   return true;
 end;
-$;
+$$;
 
 -- Only a reviewed privileged workflow may create approval records. An
 -- account's subscription or editable profile is not evidence of consent.
