@@ -43,26 +43,27 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 .exam-question .exam-numeric{display:block;width:100%;max-width:320px;min-height:48px;padding:10px 12px;border-radius:9px;border:1px solid #42624c;background:#102219;color:var(--ink);font:inherit}.exam-question .exam-numeric:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
 .report-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 24px}.report-stat{border:1px solid var(--stroke);border-radius:12px;padding:14px;background:var(--panel)}.report-stat strong{display:block;font-size:25px;color:var(--mint)}.report-paths{display:grid;gap:12px;margin:16px 0 24px}.report-path{display:grid;gap:5px}.report-course{border-top:1px solid var(--stroke);padding:14px 0;display:flex;gap:12px;align-items:center;justify-content:space-between}.report-course p{margin:0}.report-course button{flex-shrink:0}.report-empty{padding:15px;border:1px solid var(--stroke);border-radius:12px;color:var(--dim)}@media(max-width:620px){.report-stats{grid-template-columns:1fr 1fr}.report-course{align-items:start;flex-direction:column}.report-course button{width:100%}}@media print{#parent-report{display:none!important}}
 .next-class{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:18px 0;padding:20px;border:1px solid #496b51;border-radius:14px;background:#172a20}.next-class p{margin:5px 0 0}.next-class .primary{flex-shrink:0}.catalog-heading-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.catalog-heading-row button{flex-shrink:0}.filter-empty{grid-column:1/-1;padding:22px;border:1px solid var(--stroke);border-radius:12px;background:var(--panel)}@media(max-width:620px){.next-class{flex-direction:column;align-items:stretch}.catalog-heading-row{flex-wrap:wrap}.next-class button{width:100%}}
+.backup-section{border:1px solid var(--stroke);padding:16px;border-radius:12px;background:var(--panel);margin:18px 0 24px}.backup-section label{display:block;margin:12px 0 5px}.backup-section input{max-width:100%;color:var(--ink);font:inherit}.backup-section input::file-selector-button{font:inherit;min-height:44px;background:#193124;color:var(--ink);border:1px solid #365540;border-radius:8px;padding:8px}.backup-section .actions{margin-top:12px}.backup-section #backup-status{margin:10px 0 0}
 </style></head><body>
 <header><div><div class="wordmark">MONEY <b>REBOOT</b> <span class="pill">FAMILY LEARNING</span></div><a href="index.html">← Money Reboot</a></div></header>
 <main>
 <div class="eyebrow">Parent-guided classroom · Course preview</div>
 <h1>Build financial confidence, one class at a time.</h1>
 <p class="muted" style="max-width:720px;font-size:17px">Choose a course, study each lesson in order, and pass a knowledge check to earn Academy Points. You decide which class to take next.</p>
-<div class="notice" role="note"><strong>Parent-operated fictional preview.</strong> The lessons use invented examples, not real accounts or money. We do not request or save child names, ages, quiz results, or progress; everything resets when the page is reloaded. Family Pack is planned at +$2.99/month, but no purchase or child account is available. This is educational practice, not a bank or accredited school.</div>
+<div class="notice" role="note"><strong>Parent-operated fictional preview.</strong> The lessons use invented examples, not real accounts or money. We do not request child names, ages or individual quiz answers. Progress is not automatically saved and resets when reloaded. A parent may explicitly download a private practice-progress file and restore it later. Family Pack is planned at +$2.99/month, but no purchase or child account is available. This is educational practice, not a bank or accredited school.</div>
 <div class="layout"><div>
 <section id="catalog" aria-labelledby="catalog-heading">
 <div class="eyebrow">Academy campus</div><div class="catalog-heading-row"><h2 id="catalog-heading">Course catalog</h2><button id="catalog-learning-report" type="button">Learning report</button></div>
 <section id="recommended-class" class="next-class" aria-label="Recommended next class"></section>
 <p class="sub">Browse classes by pathway, enter a classroom, and progress through lessons and the final exam. Choose your starting class.</p>
-<section class="panel" style="margin:18px 0" aria-labelledby="independence-lab-title"><div class="eyebrow">Practical learning lab · Future-ready</div><h3 id="independence-lab-title">Financial Independence Simulator</h3><p class="sub">Live through a fictional month: plan a paycheck, cover bills, respond to an unexpected expense, and review the consequences. Leaving this catalog resets session-only course progress.</p><a id="independence-lab-link" href="academy-independence.html">Enter the independence lab →</a></section>
+<section class="panel" style="margin:18px 0" aria-labelledby="independence-lab-title"><div class="eyebrow">Practical learning lab · Future-ready</div><h3 id="independence-lab-title">Financial Independence Simulator</h3><p class="sub">Live through a fictional month: plan a paycheck, cover bills, respond to an unexpected expense, and review the consequences. Leaving this catalog resets current-visit course progress. A parent may keep a progress file from the learning report before leaving.</p><a id="independence-lab-link" href="academy-independence.html">Enter the independence lab →</a></section>
 <div class="filters"><label for="path-filter">Learning pathway<select id="path-filter"><option value="all">All pathways</option></select></label><label for="course-status-filter">Course status<select id="course-status-filter"><option value="all">All courses</option><option value="in-progress">In progress</option><option value="completed">Completed</option><option value="not-started">Not started</option></select></label><label for="course-search">Find a class<input type="search" id="course-search" placeholder="Search topics and courses" maxlength="70" autocomplete="off"></label></div><p id="catalog-results" class="catalog-result" role="status"></p><div class="course-grid" id="course-grid"></div>
 </section>
 <section id="parent-report" class="panel hide" aria-labelledby="parent-report-title">
 <button type="button" id="report-back" class="back">← Back to course catalog</button>
 <div class="eyebrow" style="margin-top:17px">Parent-guided preview · This visit only</div>
 <h2 id="parent-report-title" tabindex="-1">Learning progress report</h2>
-<p class="sub">Review practice milestones from this visit. No learner profiles, saved records, or verified grades exist yet. Completion reflects practice progress, not a validated measure of mastery.</p>
+<p class="sub">Review practice milestones from this visit or a file you restored. No online learner profiles, automatic saving, or verified grades exist yet. Completion reflects practice progress, not a validated measure of mastery.</p>
 <div id="report-body"></div>
 </section>
 <section id="classroom" class="panel classroom hide" aria-labelledby="classroom-title">
@@ -85,7 +86,7 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 <section class="panel"><h3>A structured way to learn</h3><p class="sub">Choose a class → Pass each lesson → Pass the final exam → Finish a parent-reviewed class project → Earn a course certificate.</p><p class="sub">Points and achievement badges measure progress only. They are never cash, purchases, or real-world prizes.</p></section>
 </aside></div>
 </main>
-<footer>Money Reboot · Parent-guided educational prototype · Fictional scenarios only · Learning progress is not saved · Not a bank or accredited institution.</footer>
+<footer>Money Reboot · Parent-guided educational prototype · Fictional scenarios only · Progress is not automatically saved · Not a bank or accredited institution.</footer>
 <script src="academy-curriculum.js?v=20261215-v2"></script>
 <script src="academy-assessments.js?v=20261215-v2"></script>
 <script src="academy-projects.js?v=20261215-v1"></script>
@@ -186,7 +187,7 @@ function renderRecommendedClass(){
  const button=el("button","primary",action);button.id="recommended-class-action";button.type="button";button.addEventListener("click",()=>openCourse(course.id));root.append(details,button);
 }
 function catalog(){
- current=null;$("catalog").classList.remove("hide");$("classroom").classList.add("hide");$("parent-report").classList.add("hide");
+ backupGeneration++;current=null;$("catalog").classList.remove("hide");$("classroom").classList.add("hide");$("parent-report").classList.add("hide");
  const grid=$("course-grid");grid.replaceChildren();
  renderRecommendedClass();
  const path=$("path-filter").value,status=$("course-status-filter").value,query=$("course-search").value.trim().toLowerCase();
@@ -216,7 +217,7 @@ function catalog(){
 }
 function openCourse(id){
  const course=lessons.find(c=>c.id===id);if(!course)return;
- lastOpenedCourse=id;current=id;step=course.units.findIndex((_,i)=>!completed.has(key(id,i)));
+ backupGeneration++;lastOpenedCourse=id;current=id;step=course.units.findIndex((_,i)=>!completed.has(key(id,i)));
  if(step<0)step=course.units.length;
  answer=null;bankChecking=60;bankSavings=20;bankTransferred=false;
  $("catalog").classList.add("hide");$("classroom").classList.remove("hide");$("parent-report").classList.add("hide");
@@ -225,18 +226,64 @@ function openCourse(id){
  $("classroom").scrollIntoView({block:"start",behavior:"instant"});
 }
 function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;}
-function renderParentReport(){
+function snapshotProgress(){
  const snapshot={version:1,courses:Object.create(null)};
  for(const course of lessons){
   const count=course.units.filter((_,i)=>completed.has(key(course.id,i))).length;
   if(count||examsPassed.has(course.id)||projectsCompleted.has(course.id))snapshot.courses[course.id]={lessons:count,exam:examsPassed.has(course.id),project:projectsCompleted.has(course.id)};
  }
- const report=validateProgress(snapshot,lessons),summary=summarizeProgress(report,lessons);
+ return validateProgress(snapshot,lessons);
+}
+let backupGeneration=0;
+function renderBackupControls(root,report){
+ const section=el("section","backup-section");section.id="progress-backup";section.append(el("h3","","Keep your practice progress"),el("p","sub","Parent option: download a small, unencrypted progress file to a private device, and restore it on a future visit. It contains only course IDs and milestone counts, not names, individual answers or financial records. Do not share it publicly. The file is editable and is not a verified transcript."));
+ const save=el("button","primary","Download progress file");save.type="button";save.id="download-progress";save.disabled=!Object.keys(report.courses).length;
+ const label=el("label","sub","Choose an Academy progress file");label.htmlFor="restore-progress-file";
+ const file=el("input","");file.type="file";file.id="restore-progress-file";file.accept=".json,application/json";
+ const status=el("p","sub","Choose a file to review before restoring.");status.id="backup-status";status.setAttribute("role","status");
+ const confirm=el("button","","Replace this visit with file");confirm.type="button";confirm.id="confirm-progress-restore";confirm.disabled=true;
+ let candidate=null;
+ save.addEventListener("click",()=>{
+  const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob),link=el("a","");link.href=url;link.download="money-reboot-academy-progress.json";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  status.textContent="Download requested. Keep the file private. This website did not upload or automatically save it.";
+ });
+ file.addEventListener("change",async()=>{
+  const generation=++backupGeneration;candidate=null;confirm.disabled=true;
+  const selected=file.files?.[0];if(!selected){status.textContent="Choose a file to review before restoring.";return;}
+  if(selected.size>16384){status.textContent="File is too large. Select an Academy progress file under 16 KB.";return;}
+  try{
+   const record=validateProgress(JSON.parse(await selected.text()),lessons);
+   if(generation!==backupGeneration||!section.isConnected)return;
+   const totals=summarizeProgress(record,lessons);
+   candidate=record;confirm.disabled=false;status.textContent="File ready: "+totals.lessons+" lessons, "+totals.exams+" exams and "+totals.projects+" completed courses. Restoring replaces this visit's progress. Download your current progress first if you want to keep it.";
+  }catch{
+   if(generation!==backupGeneration||!section.isConnected)return;
+   status.textContent="This is not a valid Academy progress file for the current curriculum. No progress was changed.";
+  }
+ });
+ confirm.addEventListener("click",()=>{
+  if(!candidate)return;
+  const restored=validateProgress(candidate,lessons);
+  completed.clear();examsPassed.clear();projectsCompleted.clear();
+  for(const [id,record] of Object.entries(restored.courses)){
+   for(let i=0;i<record.lessons;i++)completed.add(key(id,i));
+   if(record.exam)examsPassed.add(id);
+   if(record.project)projectsCompleted.add(id);
+  }
+  backupGeneration++;lastOpenedCourse=null;lastLessonFeedback="";updateStats();renderParentReport();
+  $("backup-status").textContent="Practice progress restored for this visit. Keep your file to restore again later.";
+ });
+ const buttons=el("div","actions");buttons.append(save,confirm);section.append(label,file,buttons,status);root.append(section);
+}
+function renderParentReport(){
+ backupGeneration++;
+ const report=snapshotProgress(),summary=summarizeProgress(report,lessons);
  const root=$("report-body");root.replaceChildren();
  const stats=el("div","report-stats");
  for(const [label,value,id] of [["Lessons passed",summary.lessons+" / "+summary.totalLessons,"report-lessons"],["Exams passed",summary.exams+" / "+summary.totalCourses,"report-exams"],["Courses completed",summary.projects+" / "+summary.totalCourses,"report-completed"]]){
   const item=el("div","report-stat");const number=el("strong","",value);number.id=id;item.append(number,el("span","sub",label));stats.append(item);
- }root.append(stats,el("h3","","Pathway progress"));
+ }root.append(stats);renderBackupControls(root,report);root.append(el("h3","","Pathway progress"));
  const paths=el("div","report-paths");
  for(const path of [...new Set(lessons.map(c=>c.path))].sort()){
   const group=lessons.filter(c=>c.path===path),done=group.filter(c=>report.courses[c.id]?.project).length,passed=group.reduce((n,c)=>n+(report.courses[c.id]?.lessons||0),0),total=group.reduce((n,c)=>n+c.units.length,0);
