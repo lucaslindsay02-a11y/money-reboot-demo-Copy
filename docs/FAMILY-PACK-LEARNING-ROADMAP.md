@@ -110,3 +110,9 @@ Complete a COPPA and applicable child-privacy review before allowing child accou
 ## Applied final exams
 - 30 quantitative final questions across 23 courses now require calculated numeric entries instead of answer recognition. Mixed exams require all three answers correct before a course project unlocks; other exams retain their existing two-of-three threshold. Retakes remain available without penalty.
 - Numeric input accepts ordinary dollar formatting and up to two decimal places; incorrect or invalid attempts do not reveal solutions or award points. No learner input is saved. Tests verify the revised Money Math exam and project gate.
+
+
+## Multi-step applied final scenarios
+- Replaced 15 simple quantitative final questions across 12 existing courses with multi-step fictional problems: housing affordability and moving costs, gross-to-net pay including stated overtime rates, loan fees and card interest, growth after fees, business profit and cash-flow timing, education grants, annual vehicle costs, insurance deductibles/coinsurance, freelance tax set-asides, and weekly budget allocations.
+- Each problem provides the assumptions needed for its calculation. The dollar amounts and rates are fictional examples, not current market, payroll, tax or insurance guidance. Existing numeric entry and mastery requirements remain unchanged.
+- Browser test covers the new paycheck exam and checks that a gross-pay response does not pass a take-home-pay question. Broader educational review remains recommended.
