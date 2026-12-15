@@ -480,10 +480,14 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.page.locator("#submit-lesson").click()
         expect(self.page.locator("#academy-points")).to_have_text("0")
         expect(self.page.locator("#course-content")).to_contain_text("Needs and wants")
+        expect(self.page.locator("#lesson-question")).to_contain_text("School lunch costs $12")
+        expect(self.page.locator("#lesson-feedback")).not_to_contain_text("after covering it")
         self.page.locator('#quiz-choices button[data-choice="0"]').click()
         self.page.locator("#submit-lesson").click()
         expect(self.page.locator("#academy-points")).to_have_text("40")
         expect(self.page.locator("#academy-milestones .earned")).to_have_count(1)
+        expect(self.page.locator("#lesson-recap")).to_contain_text("$8 remains")
+        expect(self.page.locator("#lesson-question")).to_contain_text("receive $42")
         self.page.locator('#quiz-choices button[data-choice="1"]').click()
         self.page.locator("#submit-lesson").click()
         expect(self.page.locator("#academy-points")).to_have_text("80")
@@ -698,6 +702,40 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.page.reload(wait_until="domcontentloaded")
         expect(self.page.locator("#month-label")).to_have_text("Month 1 of 12")
         expect(self.page.locator("#history tr")).to_have_count(0)
+        self.assert_no_errors()
+
+
+
+    def test_27_academy_applied_questions_have_distinct_prompts_and_feedback(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        quality=self.page.evaluate("""() => {
+            const courses=window.MoneyRebootAcademyCurriculum||[];
+            const finals=window.MoneyRebootAcademyAssessments||{};
+            const units=courses.flatMap(c=>c.units);
+            const questions=new Set(units.map(u=>u.question));
+            const finalQuestions=Object.values(finals).flat().map(q=>q.question);
+            return {
+                count:units.length,
+                unique:questions.size,
+                valid:units.every(u=>u.question.length>20&&!u.text.includes(u.question)&&u.answers.length===3&&new Set(u.answers).size===3&&u.explain.length>10),
+                distinctFinals:finalQuestions.every(q=>!questions.has(q))
+            };
+        }""")
+        self.assertEqual(111,quality["count"])
+        self.assertEqual(111,quality["unique"])
+        self.assertTrue(quality["valid"])
+        self.assertTrue(quality["distinctFinals"])
+        self.page.locator("#course-search").fill("Money Math Workshop")
+        self.page.locator("#course-grid .course").first.get_by_role("button",name="Enter class").click()
+        expect(self.page.locator("#lesson-question")).to_contain_text("balance is $72")
+        self.page.locator('#quiz-choices button[data-choice="1"]').click()
+        self.page.locator("#submit-lesson").click()
+        expect(self.page.locator("#academy-points")).to_have_text("0")
+        expect(self.page.locator("#lesson-feedback")).not_to_contain_text("53")
+        self.page.locator('#quiz-choices button[data-choice="0"]').click()
+        self.page.locator("#submit-lesson").click()
+        expect(self.page.locator("#lesson-recap")).to_contain_text("72 − 19 = 53")
+        expect(self.page.locator("#academy-points")).to_have_text("40")
         self.assert_no_errors()
 
 
