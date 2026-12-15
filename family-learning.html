@@ -40,6 +40,7 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 @media(max-width:860px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:grid;grid-template-columns:1fr 1fr;gap:15px}.sidebar .panel{margin:0}}
 @media(max-width:620px){.course-grid,.sidebar{grid-template-columns:1fr}header>div,main,footer{padding-left:17px;padding-right:17px}.panel{padding:19px}.course{min-height:0}.bank-balances{gap:8px}}
 .filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:20px 0 6px}.filters label{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:6px;flex:1;min-width:180px}.filters select,.filters input{width:100%;font:inherit;border:1px solid #385b45;background:#12241a;color:var(--ink);padding:11px;border-radius:10px;min-height:44px}.filters input:focus-visible,.filters select:focus-visible{outline:3px solid var(--mint);outline-offset:2px}.catalog-result{font-size:12px;color:var(--dim);margin:10px 0}.course{min-height:225px}.course .desc{line-height:1.5}@media(max-width:620px){.filters{display:block}.filters label{margin-bottom:12px}}#calculated-answer{display:block;width:100%;max-width:320px;min-height:48px;padding:10px 12px;margin:8px 0 12px;border-radius:9px;border:1px solid #42624c;background:#102219;color:var(--ink);font:inherit}#calculated-answer:focus-visible{outline:3px solid var(--mint);outline-offset:2px} #quiz-choices label{font-weight:700}
+.exam-question .exam-numeric{display:block;width:100%;max-width:320px;min-height:48px;padding:10px 12px;border-radius:9px;border:1px solid #42624c;background:#102219;color:var(--ink);font:inherit}.exam-question .exam-numeric:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
 </style></head><body>
 <header><div><div class="wordmark">MONEY <b>REBOOT</b> <span class="pill">FAMILY LEARNING</span></div><a href="index.html">← Money Reboot</a></div></header>
 <main>
@@ -281,12 +282,22 @@ function renderCapstone(root,course){
 }
 function renderFinalExam(root,course){
  const section=el("section","lesson-card");section.id="final-exam";
+ const questions=exams[course.id];
+ const calculatedIndices=({"money-habits":[0],"money-math":[0,1],"smart-choices":[2],"savings-routines":[0,1],"debit-cards":[0,1],"bank-statements":[0],"bank-fees":[0,2],"weekly-budgets":[0],"bills-calendar":[1],"food-budgets":[2],"housing-basics":[0,1],"job-pay":[0,1],"freelance-basics":[0],"borrow-basics":[0],"interest-math":[0],"online-shopping":[1],"compound-growth":[0],"business-ideas":[2],"pricing-profit":[0,1],"business-cashflow":[1],"education-planning":[1],"transport-costs":[0],"insurance-concepts":[1]}[course.id]||[]);
+ const isCalculated=(entry,index)=>calculatedIndices.includes(index)&&/^\$[\d,.]+$|^\d+(?:\.\d+)?%$/.test(entry.options[entry.correct]);
+ const required=calculatedIndices.length?questions.length:2;
  section.append(el("div","eyebrow","FINAL ASSESSMENT"),el("h3","",course.name+" · Final Exam"),
-  el("p","muted","Answer three course-review questions. You need at least two correct answers to pass. Passing earns 20 Academy Points, once per course. If you don't pass, review the lessons and try again."));
- const responses=new Array(exams[course.id].length).fill(null);
- exams[course.id].forEach((entry,index)=>{
+  el("p","muted","Answer all three independent course-review questions. "+(required===questions.length?"All three must be correct to pass. Calculate numeric answers yourself.":"You need at least two correct answers to pass.")+" Passing earns 20 Academy Points, once per course. Review the lessons and retry if needed."));
+ const responses=new Array(questions.length).fill(null);
+ questions.forEach((entry,index)=>{
   const field=el("fieldset","exam-question");const legend=el("legend","",String(index+1)+". "+entry.question);field.append(legend);
-  entry.options.forEach((option,choice)=>{
+  if(isCalculated(entry,index)){
+   const percent=entry.options[entry.correct].endsWith("%");
+   const label=el("label","",percent?"Your answer (%)":"Your answer ($)");label.htmlFor="academy-exam-number-"+index;
+   const input=document.createElement("input");input.type="text";input.id=label.htmlFor;input.className="exam-numeric";input.inputMode="decimal";input.maxLength=16;input.autocomplete="off";input.spellcheck=false;
+   input.addEventListener("input",()=>{responses[index]=input.value.trim()||null;});
+   field.append(label,input);
+  }else entry.options.forEach((option,choice)=>{
    const label=el("label","");const input=document.createElement("input");input.type="radio";
    input.name="academy-exam-"+index;input.value=String(choice);
    input.addEventListener("change",()=>{responses[index]=choice;});
@@ -298,9 +309,17 @@ function renderFinalExam(root,course){
  const submit=el("button","primary","Grade final exam");submit.type="button";submit.id="submit-exam";
  submit.addEventListener("click",()=>{
   if(responses.some(value=>value===null)){feedback.textContent="Please answer all three questions.";return;}
-  const score=responses.filter((value,index)=>value===exams[course.id][index].correct).length;
-  if(score<2){
-   feedback.textContent="You answered "+score+" of 3 correctly. You need 2 correct to pass. Review the material and try again.";
+  let invalid=false;
+  const score=responses.filter((value,index)=>{
+   const entry=questions[index];if(!isCalculated(entry,index))return value===entry.correct;
+   const expected=entry.options[entry.correct],percent=expected.endsWith("%");
+   const cleaned=percent?String(value).replace(/%$/,""):String(value).replace(/^\$/,"");
+   if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(cleaned)){invalid=true;return false;}
+   return Math.round(Number(cleaned.replace(/,/g,""))*100)===Math.round(Number(expected.replace(/[$,%]/g,""))*100);
+  }).length;
+  if(invalid){feedback.textContent="Enter valid numeric answers using up to two decimal places.";return;}
+  if(score<required){
+   feedback.textContent="You answered "+score+" of "+questions.length+" correctly. You need "+required+" correct to pass. Review the material and try again.";
    return;
   }
   if(!examsPassed.has(course.id))examsPassed.add(course.id);
