@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run local-only adapter and contract tests
-        run: node --test tests/cloud_store.mjs tests/cloud_workspace.mjs tests/reboot_ai.mjs tests/plus_membership.mjs tests/stripe_contract.mjs
+        run: node --test tests/cloud_store.mjs tests/cloud_workspace.mjs tests/reboot_ai.mjs tests/plus_membership.mjs tests/stripe_contract.mjs tests/stripe_sandbox_catalog.mjs
 
   browser:
     name: Chromium local demo browser tests

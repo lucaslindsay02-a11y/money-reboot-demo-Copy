@@ -280,8 +280,8 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(page).to_be_visible()
         expect(page.locator("#mr-plus-basic-title")).to_have_text("Money Reboot Basic")
         expect(page.locator("#mr-plus-premium-title")).to_contain_text("Your Plus upgrades")
-        expect(page).to_contain_text("$9.99")
-        expect(page).to_contain_text("$14.99")
+        expect(page.locator(".mr-plus-price-tier").first).to_contain_text("$6.99")
+        expect(page.locator(".mr-plus-price-tier-featured")).to_contain_text("$11.99")
         expect(page).to_contain_text("Stripe Tax")
         expect(page).to_contain_text("Subscriptions coming soon")
         expect(page).to_contain_text("What Plus adds to Basic")
@@ -406,6 +406,18 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assertFalse(self.page.evaluate("Boolean(window.__mr_injected)"))
         self.assert_no_errors()
 
+
+
+    def test_17_public_landing_pricing_and_demo_disclosures(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/welcome.html", wait_until="domcontentloaded")
+        expect(self.page.get_by_role("heading", level=1)).to_have_text("Give your money a fresh start.")
+        expect(self.page.locator("main")).to_contain_text("$6.99")
+        expect(self.page.locator("main")).to_contain_text("$11.99")
+        expect(self.page.locator("main")).to_contain_text("No paid subscription is available yet.")
+        self.assertEqual(0, self.page.locator("form, input").count())
+        self.page.get_by_role("link", name="Explore the free demo").click()
+        expect(self.page.locator("#nav")).to_be_visible()
+        self.assert_no_errors()
 
 
 if __name__ == "__main__":
