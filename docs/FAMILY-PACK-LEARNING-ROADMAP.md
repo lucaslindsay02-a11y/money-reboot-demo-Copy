@@ -99,3 +99,9 @@ Complete a COPPA and applicable child-privacy review before allowing child accou
 - Rewrite all 119 lesson checks with new scenarios or numbers instead of copying worked examples or asking students to repeat definitions. Distractors should reflect plausible misconceptions and the correct answer must be unambiguous under stated assumptions.
 - Display the actual question, give non-answer-revealing retry guidance after a wrong choice, and explain the reasoning after a correct choice. Preserve existing points, project and final-assessment requirements.
 - Automated checks cover visible prompts, feedback and structural distinction between lesson questions and final assessments; they do not replace human educational review or prove assessment difficulty.
+
+
+## Calculated responses for advanced lessons
+- 25 quantitative checks across 18 courses require an entered dollar amount or percentage rather than selecting from a list. Questions cover pay, debt, interest, compounding, business profit, emergency costs, and other practical applications.
+- Accept conventional numeric formatting, validate cents or percentage precision, award points only after a correct response, and preserve post-success reasoning. Other qualitative lessons retain multiple choice. No answers or entered values are transmitted or saved.
+- The exercises are educational practice, not validated professional assessments. New browser tests cover wrong answers, invalid input, keyboard submission, cents and percentages.
