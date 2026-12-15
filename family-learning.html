@@ -39,7 +39,8 @@ main{padding-top:38px;padding-bottom:68px}h1{font-size:clamp(34px,5vw,51px);line
 footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 @media(max-width:860px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:grid;grid-template-columns:1fr 1fr;gap:15px}.sidebar .panel{margin:0}}
 @media(max-width:620px){.course-grid,.sidebar{grid-template-columns:1fr}header>div,main,footer{padding-left:17px;padding-right:17px}.panel{padding:19px}.course{min-height:0}.bank-balances{gap:8px}}
-.filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:20px 0 6px}.filters label{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:6px;flex:1;min-width:180px}.filters select,.filters input{width:100%;font:inherit;border:1px solid #385b45;background:#12241a;color:var(--ink);padding:11px;border-radius:10px;min-height:44px}.filters input:focus-visible,.filters select:focus-visible{outline:3px solid var(--mint);outline-offset:2px}.catalog-result{font-size:12px;color:var(--dim);margin:10px 0}.course{min-height:225px}.course .desc{line-height:1.5}@media(max-width:620px){.filters{display:block}.filters label{margin-bottom:12px}}</style></head><body>
+.filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:20px 0 6px}.filters label{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:6px;flex:1;min-width:180px}.filters select,.filters input{width:100%;font:inherit;border:1px solid #385b45;background:#12241a;color:var(--ink);padding:11px;border-radius:10px;min-height:44px}.filters input:focus-visible,.filters select:focus-visible{outline:3px solid var(--mint);outline-offset:2px}.catalog-result{font-size:12px;color:var(--dim);margin:10px 0}.course{min-height:225px}.course .desc{line-height:1.5}@media(max-width:620px){.filters{display:block}.filters label{margin-bottom:12px}}#calculated-answer{display:block;width:100%;max-width:320px;min-height:48px;padding:10px 12px;margin:8px 0 12px;border-radius:9px;border:1px solid #42624c;background:#102219;color:var(--ink);font:inherit}#calculated-answer:focus-visible{outline:3px solid var(--mint);outline-offset:2px} #quiz-choices label{font-weight:700}
+</style></head><body>
 <header><div><div class="wordmark">MONEY <b>REBOOT</b> <span class="pill">FAMILY LEARNING</span></div><a href="index.html">← Money Reboot</a></div></header>
 <main>
 <div class="eyebrow">Parent-guided classroom · Course preview</div>
@@ -223,20 +224,39 @@ function renderClass(){
   const back=el("button","primary","Choose another course");back.type="button";back.addEventListener("click",catalog);congratulations.append(back);root.append(congratulations);return;
  }
  const unit=course.units[step];
+ const calculated=({"housing-basics":[1],"job-pay":[0,1],"work-benefits":[1,2],"freelance-basics":[0],"borrow-basics":[0],"interest-math":[0,2],"debt-planning":[2],"compound-growth":[0,2],"risk-and-diversification":[0],"retirement-basics":[0,2],"investment-costs":[0],"business-ideas":[2],"pricing-profit":[0,1],"business-cashflow":[0,1],"education-planning":[1],"transport-costs":[2],"insurance-concepts":[1],"emergency-plans":[0]}[course.id]||[]).includes(step);
+ const expected=calculated?unit.answers[unit.correct]:"";
+ const percent=calculated&&expected.endsWith("%");
+ const numericTarget=calculated?Number(expected.replace(/[$,%]/g,"")):null;
  const panel=el("section","lesson-card");panel.append(el("div","eyebrow","Lesson "+(step+1)+" of "+course.units.length),el("h3","",unit.title),el("p","",unit.text));
  if(unit.practice)renderBank(panel);
- panel.append(el("h3","", "Apply what you learned")); const prompt=el("p","",unit.question); prompt.id="lesson-question"; panel.append(prompt,el("p","sub","Choose the best answer for this new scenario."));
+ panel.append(el("h3","", "Apply what you learned")); const prompt=el("p","",unit.question); prompt.id="lesson-question"; panel.append(prompt,el("p","sub",calculated?"Calculate the amount yourself. Enter a number"+(percent?" as a percentage.":" in dollars."):"Choose the best answer for this new scenario."));
  const choices=el("div","");choices.id="quiz-choices";
- unit.answers.forEach((label,i)=>{const b=el("button","choice",label);b.type="button";b.dataset.choice=String(i);
+ if(calculated){
+  const label=el("label","",percent?"Your answer (%)":"Your answer ($)");label.htmlFor="calculated-answer";
+  const entry=el("input","");entry.id="calculated-answer";entry.type="text";entry.inputMode="decimal";entry.maxLength=16;entry.autocomplete="off";entry.spellcheck=false;entry.placeholder=percent?"Enter percentage":"Enter dollar amount";entry.setAttribute("aria-describedby","lesson-question lesson-feedback");
+  choices.append(label,entry);
+ }else unit.answers.forEach((label,i)=>{const b=el("button","choice",label);b.type="button";b.dataset.choice=String(i);
  b.setAttribute("aria-pressed",String(answer===i));
  b.addEventListener("click",()=>{answer=i;for(const child of choices.children)child.setAttribute("aria-pressed",String(Number(child.dataset.choice)===i));const feedback=$("lesson-feedback");feedback.textContent="Answer selected. Submit to check your understanding.";});
  choices.append(b);});panel.append(choices);
  const feedback=el("div","answer","Use the lesson to reason through the new situation.");feedback.id="lesson-feedback";feedback.setAttribute("role","status");panel.append(feedback);
- const actions=el("div","actions");const submit=el("button","primary","Submit answer · 40 points");submit.type="button";submit.id="submit-lesson";
+ const actions=el("div","actions");const submit=el("button","primary","Submit answer · 40 points");submit.type="button";submit.id="submit-lesson";if(calculated)choices.querySelector("#calculated-answer").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submit.click();}});
  submit.addEventListener("click",()=>{
-  if(answer===null){feedback.textContent="Choose an answer before submitting.";return;}
+  let correctResponse=false;
+  if(calculated){
+   const raw=$("calculated-answer").value.trim();
+   const cleaned=percent?raw.replace(/%$/,""):raw.replace(/^\$/,"");
+   if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(cleaned)){
+    feedback.textContent="Enter a valid numeric answer using up to two decimal places.";return;
+   }
+   correctResponse=Math.round(Number(cleaned.replace(/,/g,""))*100)===Math.round(numericTarget*100);
+  }else{
+   if(answer===null){feedback.textContent="Choose an answer before submitting.";return;}
+   correctResponse=answer===unit.correct;
+  }
   if(unit.practice&&!bankTransferred){feedback.textContent="First complete the simulated $10 savings transfer above.";return;}
-  if(answer!==unit.correct){feedback.textContent="Not quite. Review the lesson and work through the scenario again. Your answer has not earned points.";return;}
+  if(!correctResponse){feedback.textContent="Not quite. Review the lesson and work through the scenario again. Your answer has not earned points.";return;}
   const id=key(current,step);if(!completed.has(id))completed.add(id);
   lastLessonFeedback="Correct! "+unit.explain+" +40 Academy Points.";
   updateStats();step++;answer=null;bankChecking=60;bankSavings=20;bankTransferred=false;
