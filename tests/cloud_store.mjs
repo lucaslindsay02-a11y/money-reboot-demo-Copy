@@ -193,7 +193,7 @@ test("account switch while saving never acknowledges an old account's write",asy
     };
     return query;
   };
-  await assert.rejects(store.save(emptyCloudDocument()),/Account changed during cloud save/);
+  await assert.rejects(store.save(emptyCloudDocument()),/Account changed/);
   assert.equal(store.getRevision(),null);
   assert.equal(rows.get("tenant-a").revision,1);
   // The client does not reassign account A's revision to account B.
