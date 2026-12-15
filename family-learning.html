@@ -1,156 +1,190 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#0b1613">
-<title>Family learning preview | Money Reboot</title>
-<meta name="description" content="A parent-operated preview of fictional money lessons and simulated banking.">
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b1512">
+<title>Family Learning Courses | Money Reboot</title>
+<meta name="description" content="Parent-guided, fictional financial education course preview.">
 <style>
-:root{color-scheme:dark;--bg:#09120f;--panel:#111e19;--panel2:#15251e;--line:#294339;--ink:#edf7f0;--muted:#b7cbbf;--mint:#8af0b8;--dim:#153c2c}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#18372a 0,transparent 45%),var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-a{color:var(--mint)}button,input,select{font:inherit}button{cursor:pointer;min-height:42px;border:1px solid var(--line);border-radius:10px;background:#182b22;color:var(--ink);padding:9px 15px}button:hover{background:#254735}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
-button.primary{background:var(--mint);color:#0b2618;border:0;font-weight:750}button.primary:hover{background:#b7f9d4}
-button[aria-pressed="true"]{border-color:var(--mint);background:#24533b}
-header{border-bottom:1px solid var(--line);background:#0c1813cc}header .bar,main,footer{max-width:1080px;margin:auto;padding:20px 26px}header .bar{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:850;letter-spacing:.1em;font-size:13px}.brand span{color:var(--mint)}.back{font-size:13px;text-decoration:none}
-main{padding-top:42px;padding-bottom:60px}h1{font-size:clamp(34px,6vw,54px);line-height:1.08;letter-spacing:-.045em;margin:10px 0 12px}h2{font-size:23px;letter-spacing:-.02em;margin:0 0 8px}h3{font-size:17px;margin:0 0 8px}p{margin:0 0 14px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--mint);text-transform:uppercase}.lede{font-size:17px;color:var(--muted);max-width:730px}.notice{margin:24px 0;padding:13px 17px;background:#172b22;border:1px solid #416a52;border-radius:10px;color:#d9f1e2;font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.panel{min-width:0;border:1px solid var(--line);background:linear-gradient(145deg,#14241d,#0e1a15);padding:23px;border-radius:17px;margin-top:18px}.muted{color:var(--muted)}.section-lead{margin-top:6px;font-size:13px;color:var(--muted)}.tracks{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 5px}.lesson-number{color:var(--mint);font-size:12px;font-weight:750}.lesson{padding:17px;border:1px solid var(--line);background:#101f18;border-radius:12px;margin-top:13px}.lesson strong{display:block;margin:4px 0}.lesson p{color:var(--muted);margin-bottom:0}.stat{font-size:34px;line-height:1.2;font-weight:800;letter-spacing:-.04em;color:var(--mint)}.balance-row{display:flex;gap:25px;flex-wrap:wrap;margin:18px 0}.balance-row>div{flex:1;min-width:100px}.balance-row span{display:block;font-size:12px;color:var(--muted)}.controls{display:flex;flex-wrap:wrap;gap:9px}.controls button{flex:1;white-space:nowrap}.help{color:var(--muted);font-size:12px;margin-top:12px}.feedback{border-left:3px solid var(--mint);padding:8px 12px;margin-top:16px;background:#163527;color:#e6f7ec;min-height:40px}.choice{display:block;width:100%;text-align:left;margin-top:10px}
-.points-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center}
-.points-total{font-size:38px;letter-spacing:-.04em;font-weight:850;color:var(--mint);line-height:1.1}
-.milestone-list{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
-.milestone{border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--muted);font-size:12px}
-.milestone.earned{border-color:#70bb8f;background:#173a29;color:#e7ffed}
-.lesson button{margin-top:13px}
-.lesson small{display:block;color:var(--muted);margin-top:9px;font-size:12px}
-@media(max-width:480px){.points-summary{grid-template-columns:1fr}}
-.choice[disabled]{cursor:default;opacity:.7}footer{border-top:1px solid var(--line);font-size:12px;color:var(--muted)}.badge{display:inline-block;border:1px solid #42684f;color:#c5e9d3;border-radius:40px;padding:3px 11px;font-size:12px}
-@media(max-width:760px){.grid{grid-template-columns:1fr}header .bar,main,footer{padding-left:18px;padding-right:18px}.panel{padding:19px}.controls button{white-space:normal}}
-@media(prefers-reduced-motion:no-preference){button{transition:background .14s ease}}
-</style>
-</head>
-<body>
-<header><div class="bar"><div class="brand">MONEY <span>REBOOT</span> <span class="badge">FAMILY LEARNING</span></div><a class="back" href="index.html">Back to Money Reboot</a></div></header>
+:root{color-scheme:dark;--bg:#08120e;--panel:#111e18;--panel2:#17291f;--stroke:#294535;--ink:#ecf8f0;--dim:#b5c9bc;--mint:#8df4ba;--green:#174d32}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 90% 0,#193929 0,transparent 45%),var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1px solid #365540;background:#193124;color:var(--ink);padding:10px 16px}button:hover:not(:disabled){background:#294b36}button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,a:focus-visible{outline:3px solid var(--mint);outline-offset:3px}button.primary{background:var(--mint);color:#0c2718;border:0;font-weight:800}button.primary:hover:not(:disabled){background:#bdffda}a{color:var(--mint)}p{margin:0 0 14px}
+header{border-bottom:1px solid var(--stroke);background:#0b1a12}header>div,main,footer{max-width:1130px;margin:auto;padding:20px 26px}
+header>div{display:flex;justify-content:space-between;align-items:center;gap:12px}.wordmark{font-size:14px;font-weight:900;letter-spacing:.06em}.wordmark b{color:var(--mint)}header a{text-decoration:none;font-size:13px}
+main{padding-top:38px;padding-bottom:68px}h1{font-size:clamp(34px,5vw,51px);line-height:1.1;letter-spacing:-.05em;margin:7px 0 13px}h2{font-size:24px;letter-spacing:-.025em;margin:0 0 9px}h3{font-size:19px;margin:0 0 8px;letter-spacing:-.02em}
+.eyebrow{color:var(--mint);font-size:11px;font-weight:850;letter-spacing:.15em;text-transform:uppercase}.muted{color:var(--dim)}.sub{font-size:13px;color:var(--dim)}
+.notice{border:1px solid #496b51;background:#193023;border-radius:10px;color:#d9efe0;padding:12px 16px;font-size:12px;margin:22px 0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:22px;align-items:start}
+.panel{border:1px solid var(--stroke);border-radius:17px;background:linear-gradient(140deg,#15251c,#0d1913);padding:23px}.panel+.panel{margin-top:16px}
+.course-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:22px}.course{border:1px solid var(--stroke);border-radius:15px;background:var(--panel);padding:22px;display:flex;flex-direction:column;gap:8px;min-height:238px}
+.course:hover{border-color:#4e9b6a}.course .meta{color:var(--mint);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em}.course .desc{color:var(--dim);font-size:13px;flex:1}.course .foot{display:flex;align-items:center;justify-content:space-between;gap:10px}.course .foot button{min-width:108px}
+.pill{border:1px solid #40644d;border-radius:40px;padding:4px 10px;font-size:11px;color:#d8f2e2;display:inline-block}.progress{width:100%;height:8px;border-radius:10px;background:#263e30;overflow:hidden}.progress>span{display:block;height:100%;border-radius:10px;background:var(--mint)}
+.stat{font-size:33px;font-weight:850;color:var(--mint);line-height:1.15}.sidebar{position:sticky;top:15px}.sidebar .panel{margin:0 0 16px}
+.milestones{display:grid;gap:8px;margin-top:17px}.milestone{font-size:12px;padding:9px 11px;border:1px solid var(--stroke);border-radius:10px;color:var(--dim)}
+.milestone.earned{background:#163c28;border-color:#5da97e;color:#e7f7ed}
+.classroom{min-height:350px}.outline{margin:20px 0;display:grid;gap:10px}.outline-item{border:1px solid var(--stroke);border-radius:10px;padding:13px 15px;display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.outline-item strong{font-weight:650}.lesson-card{margin:20px 0;border:1px solid #416b50;border-radius:15px;background:#152920;padding:23px}.lesson-card p{font-size:16px;line-height:1.75}
+.choice{display:block;text-align:left;width:100%;margin-top:10px}.choice[aria-pressed="true"]{border-color:var(--mint);background:#224734}
+.answer{margin-top:13px;padding:13px 14px;border-left:3px solid var(--mint);background:#123422;border-radius:4px;font-size:13px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.actions button{flex:0 1 auto}
+.bank{margin:18px 0;border:1px solid #355a42;border-radius:12px;padding:16px;background:#0e1a14}.bank-balances{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px 0 18px}
+.bank-balances strong{font-size:27px;color:var(--mint);display:block}.bank-balances small{color:var(--dim)}.bank button{margin-right:8px;margin-bottom:8px}
+.back{padding:0;background:transparent;border:0;min-height:35px;color:var(--mint);text-decoration:underline}.hide{display:none!important}.complete{border:1px solid #56926f;background:#163725;border-radius:13px;padding:21px;margin:18px 0}footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
+@media(max-width:860px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:grid;grid-template-columns:1fr 1fr;gap:15px}.sidebar .panel{margin:0}}
+@media(max-width:620px){.course-grid,.sidebar{grid-template-columns:1fr}header>div,main,footer{padding-left:17px;padding-right:17px}.panel{padding:19px}.course{min-height:0}.bank-balances{gap:8px}}
+</style></head><body>
+<header><div><div class="wordmark">MONEY <b>REBOOT</b> <span class="pill">FAMILY LEARNING</span></div><a href="index.html">← Money Reboot</a></div></header>
 <main>
-<div class="eyebrow">Parent-guided experience · Prototype 01</div>
-<h1>Give the next generation a head start with money.</h1>
-<p class="lede">Practical lessons, everyday financial decisions, and a banking simulator that teaches how money moves — without moving any real money.</p>
-<div class="notice" role="note"><strong>Adult-operated preview only.</strong> Use this together with a parent or guardian. Every balance and transaction is fictional. No names, birthdates, account details, answers, or learning activity are saved or sent to a server. This is not banking or financial advice. Family Pack is planned at <strong>+$2.99/month</strong>; no purchase or child accounts are available.</div>
-<section class="panel" aria-labelledby="points-title">
-<div class="points-summary"><div><div class="eyebrow">Learning progress · This visit only</div><h2 id="points-title">Academy Points</h2><p class="section-lead">Earn 50 points for each completed lesson and 20 for each correctly solved practice challenge. Each earns points only once per visit.</p></div><div><output id="academy-points" class="points-total" aria-live="polite">0</output><div class="muted" style="font-size:12px">of 360 possible</div></div></div>
-<div id="academy-milestones" class="milestone-list" aria-label="Learning achievements"></div>
-<p class="feedback" id="points-feedback" role="status">Complete a lesson or answer a challenge correctly to earn points.</p>
-<p class="help">Points unlock achievement badges here only; they have no cash value and cannot be exchanged for rewards. Progress is not saved and resets when you leave or reload this page.</p>
+<div class="eyebrow">Parent-guided classroom · Course preview</div>
+<h1>Build financial confidence, one class at a time.</h1>
+<p class="muted" style="max-width:720px;font-size:17px">Choose a course, study each lesson in order, and pass a knowledge check to earn Academy Points. You decide which class to take next.</p>
+<div class="notice" role="note"><strong>Parent-operated fictional preview.</strong> The lessons use invented examples, not real accounts or money. We do not request or save child names, ages, quiz results, or progress; everything resets when the page is reloaded. Family Pack is planned at +$2.99/month, but no purchase or child account is available. This is educational practice, not a bank or accredited school.</div>
+<div class="layout"><div>
+<section id="catalog" aria-labelledby="catalog-heading">
+<div class="eyebrow">Academy campus</div><h2 id="catalog-heading">Course catalog</h2>
+<p class="sub">Four introductory classes · Two guided lessons and a knowledge check in each · No prerequisites</p>
+<div class="course-grid" id="course-grid"></div>
 </section>
-<section class="panel" aria-labelledby="level-title"><div class="eyebrow">Choose a learning track</div><h2 id="level-title">Learn at your own pace</h2><p class="section-lead">These are lesson difficulty levels, not requests for a child's age.</p>
-<div class="tracks" id="track-buttons" role="group" aria-label="Lesson difficulty">
-<button type="button" data-track="starter" aria-pressed="true">Starter · Ages 6–9</button>
-<button type="button" data-track="builder" aria-pressed="false">Builder · Ages 10–13</button>
-<button type="button" data-track="future" aria-pressed="false">Future-ready · Ages 14–17</button>
-</div>
-<div id="track-lessons" aria-live="polite"></div></section>
-<div class="grid">
-<section class="panel" aria-labelledby="bank-title"><div class="eyebrow">Interactive practice</div><h2 id="bank-title">My first banking simulator</h2><p class="section-lead">Try deposits, spending, and moving fictional money into savings. No real bank accounts are connected.</p>
-<div class="balance-row"><div><span>Practice checking</span><output class="stat" id="checking" aria-live="polite">$60.00</output></div><div><span>Practice savings</span><output class="stat" id="savings" aria-live="polite">$20.00</output></div></div>
-<p class="muted" id="transaction-label">Choose an action below. Each action changes the simulated balances by $10.</p>
-<div class="controls" aria-label="Simulated banking actions"><button class="primary" type="button" id="earn">Earn $10</button><button type="button" id="save">Save $10</button><button type="button" id="spend">Spend $10</button><button type="button" id="reset">Reset</button></div>
-<p class="feedback" id="bank-feedback" role="status">Start with $60 in checking and $20 in savings.</p>
-<p class="help">Learning tip: moving money to savings changes where you keep it, not how much you have in total. Spending decreases the total.</p></section>
-<section class="panel" aria-labelledby="challenge-title"><div class="eyebrow">Decision practice</div><h2 id="challenge-title">Make a money decision</h2><p class="section-lead" id="scenario">You have $20. A book costs $12 and you want to save for a bicycle. What could you do?</p>
-<div id="choices" role="group" aria-label="Practice decision choices"></div>
-<p class="feedback" id="quiz-feedback" role="status">Choose an answer to explore the trade-offs.</p>
-<button type="button" id="next" style="margin-top:12px">Next scenario</button>
+<section id="classroom" class="panel classroom hide" aria-labelledby="classroom-title">
+<button type="button" id="return-catalog" class="back">← Back to course catalog</button>
+<p class="eyebrow" id="classroom-category" style="margin-top:17px"></p>
+<h2 id="classroom-title"></h2>
+<p class="muted" id="classroom-description"></p>
+<div class="progress" aria-label="Course completion"><span id="course-progress" style="width:0"></span></div>
+<div id="course-content"></div>
 </section>
 </div>
-<section class="panel" aria-labelledby="parents-title"><div class="eyebrow">For parents and guardians</div><h2 id="parents-title">Turn lessons into conversations</h2><p class="muted">Ask: “What changes when you save instead of spend?” “Which expenses are needs?” “Why should we check the balance before buying?”</p><p class="section-lead">This prototype deliberately uses no accounts or learning history. Child-directed features require privacy review and parent controls before release.</p></section>
+<aside class="sidebar" aria-label="Learning progress">
+<section class="panel"><div class="eyebrow">Your transcript · This visit</div><h2>Academy Points</h2>
+<div class="stat" id="academy-points" aria-live="polite">0</div>
+<p class="sub">320 points available · 40 points per passed lesson</p>
+<div class="progress"><span id="overall-progress" style="width:0"></span></div>
+<p class="sub" id="course-count" style="margin:9px 0 0">0 of 4 courses completed</p>
+<div class="milestones" id="academy-milestones"></div>
+</section>
+<section class="panel"><h3>A structured way to learn</h3><p class="sub">Choose a class → Read the lesson → Answer the question → Unlock the next lesson → Complete the course.</p><p class="sub">Points and achievement badges measure progress only. They are never cash, purchases, or real-world prizes.</p></section>
+</aside></div>
 </main>
-<footer>Money Reboot · Family learning preview. Fictional balances only · No real financial services · Not a school or accredited program.</footer>
+<footer>Money Reboot · Parent-guided educational prototype · Fictional scenarios only · Learning progress is not saved · Not a bank or accredited institution.</footer>
 <script>
 (()=>{
 "use strict";
 const $=id=>document.getElementById(id);
-const money=value=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value);
-const lessons={
-starter:[["Needs versus wants","A need is something important for living, like food. A want is something fun or optional."],["Build a savings habit","Saving a little at a time can help you work toward a bigger goal."]],
-builder:[["Plan a weekly budget","Give spending, savings, and upcoming needs a job before buying something."],["Read a practice bank statement","Deposits increase a balance; purchases and withdrawals reduce it."]],
-future:[["Understand a paycheck","Your take-home pay may be lower than gross pay because of taxes and other deductions."],["Protect your information","A bank won't need your password in a text message. Verify unexpected requests independently."]]
-};
-let track="starter",checking=60,savings=20,question=0;
-const completedLessons=new Set();
-const completedChallenges=new Set();
-const achievements=[
- {at:50,label:"First lesson"},
- {at:150,label:"Smart planner"},
- {at:300,label:"Money mentor"}
-];
-let academyPoints=0;
-function renderPoints(){
- $("academy-points").textContent=String(academyPoints);
- const container=$("academy-milestones");container.replaceChildren();
- for(const achievement of achievements){
-  const badge=document.createElement("span");
-  badge.className="milestone"+(academyPoints>=achievement.at?" earned":"");
-  badge.textContent=(academyPoints>=achievement.at?"✓ ":"○ ")+achievement.label+" · "+achievement.at+" pts";
-  container.append(badge);
+const lessons=[
+{id:"money",name:"Money Fundamentals",category:"FOUNDATIONS · BEGINNER",description:"Learn the difference between needs, wants, income and spending.",topic:"Everyday money decisions",
+ units:[
+ {title:"Needs and wants",text:"A need is something important for everyday life, like food or basic shelter. A want is something enjoyable but optional. Making a plan for needs first can help keep money available for important expenses.",question:"Which purchase is usually a need?",answers:["Groceries for the week","A new video game","Concert merchandise"],correct:0,explain:"Groceries are an everyday necessity. Wants can still fit in a budget after needs are planned for."},
+ {title:"Income and expenses",text:"Income is money you receive, such as earnings from a job. Expenses are money you spend. If your income is $30 and your expenses are $12, you have $18 remaining before any other spending or saving.",question:"You earn $30 and spend $12. How much is left?",answers:["$42","$18","$12"],correct:1,explain:"$30 minus $12 equals $18. Tracking both income and expenses shows what is available."}
+]},
+{id:"saving",name:"Saving & Goal Setting",category:"FOUNDATIONS · BEGINNER",description:"Make a realistic savings plan and understand trade-offs.",topic:"Planning for future purchases",
+ units:[
+ {title:"Set a money goal",text:"A savings goal tells you how much you need and what you're saving for. A realistic plan breaks a larger goal into smaller contributions. Saving $5 per week for eight weeks adds up to $40.",question:"If you save $5 each week for eight weeks, what will you have?",answers:["$13","$45","$40"],correct:2,explain:"Eight deposits of $5 add up to $40, assuming no withdrawals."},
+ {title:"Choose your trade-offs",text:"Every dollar used on one thing can't also be used somewhere else. That is called an opportunity cost. Before spending, compare how much the purchase matters to you with the progress you'll make toward your savings goal.",question:"What is an opportunity cost?",answers:["What you give up when choosing something else","A fee charged by every bank","A guaranteed investment profit"],correct:0,explain:"Making one choice means giving up at least one alternative."}
+]},
+{id:"banking",name:"Banking 101",category:"PRACTICAL SKILLS · INTERMEDIATE",description:"Understand checking, savings and the movement of fictional funds.",topic:"Practice accounts and balances",
+ units:[
+ {title:"Checking and savings",text:"Checking accounts are often used for everyday payments. Savings accounts are generally used to hold money for goals and future needs. Moving $10 between your own accounts changes where your money sits, not the combined amount.",question:"You move $10 from checking to savings. What happens to your total?",answers:["It increases by $10","It stays the same","It decreases by $10"],correct:1,explain:"A transfer moves funds between accounts without creating or spending money."},
+ {title:"Practice a transfer",text:"A checking balance shows money available in that account. Before a transfer or purchase, check the balance. In this fictional bank, move $10 from checking into savings, then answer the question to finish the lesson.",practice:true,question:"If checking starts at $60 and savings at $20, what is savings after transferring $10?",answers:["$10","$20","$30"],correct:2,explain:"Savings increases to $30, checking decreases to $50, and the combined balance remains $80."}
+]},
+{id:"decisions",name:"Smart Spending & Safety",category:"REAL-LIFE SKILLS · INTERMEDIATE",description:"Build purchasing judgment and recognize suspicious messages.",topic:"Safer daily money choices",
+ units:[
+ {title:"Budget before buying",text:"A budget helps you decide what money should be used for before you spend it. Keeping track of the available balance is important. A purchase that exceeds a checking balance might be declined or trigger fees, depending on account terms.",question:"You have $25 available and want to buy something costing $40. What's a safer first step?",answers:["Ignore the account balance","Check your budget and change your plan","Assume every bank covers it for free"],correct:1,explain:"Reviewing your balance and budget avoids surprises."},
+ {title:"Protect banking information",text:"Scammers may send urgent emails or texts asking you to reveal your password or verification code. Do not respond with private credentials. Instead open the institution's official app or contact it through a trusted number.",question:"A surprise text asks for your banking password. What should you do?",answers:["Share it quickly","Forward the password to a friend","Ignore the request and verify through the official app"],correct:2,explain:"Banks won't need your password through an unexpected message."}
+]}];
+const completed=new Set(),courseIds=lessons.map(x=>x.id),awards=[{at:40,label:"First Class"},{at:120,label:"Focused Learner"},{at:240,label:"Academy Scholar"}];
+let current=null,step=0,answer=null,bankChecking=60,bankSavings=20,bankTransferred=false;
+const key=(id,index)=>id+":"+index;
+const courseFinished=id=>{const course=lessons.find(c=>c.id===id);return course.units.every((_,i)=>completed.has(key(id,i)))};
+const earnedPoints=()=>completed.size*40;
+function updateStats(){
+ const points=earnedPoints();$("academy-points").textContent=String(points);
+ const finished=courseIds.filter(courseFinished).length;
+ $("course-count").textContent=finished+" of 4 courses completed";
+ $("overall-progress").style.width=(points/320*100)+"%";
+ $("academy-milestones").replaceChildren();
+ awards.forEach(m=>{const node=document.createElement("div");node.className="milestone"+(points>=m.at?" earned":"");
+ node.textContent=(points>=m.at?"✓ ":"○ ")+m.label+" · "+m.at+" points";$("academy-milestones").append(node);});
+}
+function catalog(){
+ current=null;$("catalog").classList.remove("hide");$("classroom").classList.add("hide");
+ const grid=$("course-grid");grid.replaceChildren();
+ lessons.forEach(course=>{
+  const finished=course.units.filter((_,i)=>completed.has(key(course.id,i))).length;
+  const card=document.createElement("article");card.className="course";
+  const meta=document.createElement("div");meta.className="meta";meta.textContent=course.category;
+  const title=document.createElement("h3");title.textContent=course.name;
+  const desc=document.createElement("p");desc.className="desc";desc.textContent=course.description;
+  const progress=document.createElement("div");progress.className="progress";progress.setAttribute("aria-label",finished+" of "+course.units.length+" lessons completed");
+  const fill=document.createElement("span");fill.style.width=(finished/course.units.length*100)+"%";progress.append(fill);
+  const foot=document.createElement("div");foot.className="foot";
+  const label=document.createElement("span");label.className="sub";label.textContent=finished+"/"+course.units.length+" lessons";
+  const button=document.createElement("button");button.type="button";button.className="primary";button.textContent=finished===course.units.length?"Review course":finished?"Continue class":"Enter class";
+  button.addEventListener("click",()=>openCourse(course.id));foot.append(label,button);
+  card.append(meta,title,desc,progress,foot);grid.append(card);
+ });
+ updateStats();
+}
+function openCourse(id){
+ const course=lessons.find(c=>c.id===id);if(!course)return;
+ current=id;step=course.units.findIndex((_,i)=>!completed.has(key(id,i)));
+ if(step<0)step=course.units.length;
+ answer=null;bankChecking=60;bankSavings=20;bankTransferred=false;
+ $("catalog").classList.add("hide");$("classroom").classList.remove("hide");
+ $("classroom-category").textContent=course.category;$("classroom-title").textContent=course.name;
+ $("classroom-description").textContent=course.description;renderClass();
+ $("classroom").scrollIntoView({block:"start",behavior:"instant"});
+}
+function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;}
+function renderClass(){
+ const course=lessons.find(c=>c.id===current);if(!course)return;
+ $("course-progress").style.width=(course.units.filter((_,i)=>completed.has(key(current,i))).length/course.units.length*100)+"%";
+ const root=$("course-content");root.replaceChildren();
+ const outline=el("div","outline");
+ course.units.forEach((unit,i)=>{
+  const item=el("div","outline-item");const label=el("strong","",String(i+1).padStart(2,"0")+" · "+unit.title);
+  const done=el("span","sub",completed.has(key(current,i))?"✓ Passed":i===step?"Current lesson":"Locked");
+  item.append(label,done);outline.append(item);
+ });root.append(outline);
+ if(step>=course.units.length){
+  const congratulations=el("div","complete");
+  congratulations.append(el("div","eyebrow","COURSE COMPLETED"),el("h3","",course.name+" · Passed"),el("p","muted","Both knowledge checks passed. You earned 80 Academy Points in this course. Choose another class from the catalog."));
+  const back=el("button","primary","Choose another course");back.type="button";back.addEventListener("click",catalog);congratulations.append(back);root.append(congratulations);return;
  }
+ const unit=course.units[step];
+ const panel=el("section","lesson-card");panel.append(el("div","eyebrow","Lesson "+(step+1)+" of "+course.units.length),el("h3","",unit.title),el("p","",unit.text));
+ if(unit.practice)renderBank(panel);
+ panel.append(el("h3","", "Knowledge check"),el("p","sub","Choose one answer. A correct answer passes the lesson and awards 40 points."));
+ const choices=el("div","");choices.id="quiz-choices";
+ unit.answers.forEach((label,i)=>{const b=el("button","choice",label);b.type="button";b.dataset.choice=String(i);
+ b.setAttribute("aria-pressed",String(answer===i));
+ b.addEventListener("click",()=>{answer=i;for(const child of choices.children)child.setAttribute("aria-pressed",String(Number(child.dataset.choice)===i));const feedback=$("lesson-feedback");feedback.textContent="Answer selected. Submit to check your understanding.";});
+ choices.append(b);});panel.append(choices);
+ const feedback=el("div","answer","Read the material above and select an answer.");feedback.id="lesson-feedback";feedback.setAttribute("role","status");panel.append(feedback);
+ const actions=el("div","actions");const submit=el("button","primary","Submit answer · 40 points");submit.type="button";submit.id="submit-lesson";
+ submit.addEventListener("click",()=>{
+  if(answer===null){feedback.textContent="Choose an answer before submitting.";return;}
+  if(unit.practice&&!bankTransferred){feedback.textContent="First complete the simulated $10 savings transfer above.";return;}
+  if(answer!==unit.correct){feedback.textContent="Not quite. "+unit.explain+" Try another answer.";return;}
+  const id=key(current,step);if(!completed.has(id))completed.add(id);
+  feedback.textContent="Correct! "+unit.explain+" +40 Academy Points.";
+  updateStats();step++;answer=null;bankChecking=60;bankSavings=20;bankTransferred=false;
+  renderClass();
+ });actions.append(submit);panel.append(actions);root.append(panel);
 }
-function earnPoints(uniqueKey,points,label){
- const set=uniqueKey.startsWith("lesson:")?completedLessons:completedChallenges;
- if(set.has(uniqueKey))return false;
- set.add(uniqueKey);
- academyPoints+=points;
- const earned=achievements.filter(m=>academyPoints>=m.at&&academyPoints-points<m.at);
- $("points-feedback").textContent="+"+points+" Academy Points for "+label+"."+
-   (earned.length?" New achievement: "+earned.map(x=>x.label).join(", ")+".":"");
- renderPoints();return true;
+function renderBank(panel){
+ const bank=el("div","bank");bank.id="bank-practice";bank.append(el("div","eyebrow","Required classroom exercise"));
+ const balances=el("div","bank-balances");
+ const checking=el("div");checking.append(el("small","","Practice checking"),el("strong","", "$60.00"));checking.lastChild.id="checking";
+ const savings=el("div");savings.append(el("small","","Practice savings"),el("strong","", "$20.00"));savings.lastChild.id="savings";
+ balances.append(checking,savings);bank.append(balances);
+ const transfer=el("button","primary","Transfer $10 to savings");transfer.id="save";transfer.type="button";
+ const reset=el("button","","Reset practice");reset.id="reset";reset.type="button";
+ const result=el("p","sub","Transfer $10 from checking into savings to unlock the knowledge check.");result.id="bank-feedback";result.setAttribute("role","status");
+ const update=()=>{$("checking").textContent="$"+bankChecking.toFixed(2);$("savings").textContent="$"+bankSavings.toFixed(2)};
+ transfer.addEventListener("click",()=>{if(bankTransferred)return;bankChecking-=10;bankSavings+=10;bankTransferred=true;update();transfer.disabled=true;result.textContent="Transfer completed. Your combined fictional balance is still $80. Now answer the question below.";});
+ reset.addEventListener("click",()=>{bankChecking=60;bankSavings=20;bankTransferred=false;transfer.disabled=false;update();result.textContent="Practice reset. Transfer $10 to savings again.";});
+ bank.append(transfer,reset,result);panel.append(bank);
 }
-const cases=[
-{prompt:"You have $20. A book costs $12 and you want to save for a bicycle. What could you do?",answers:["Buy the book and save $8","Spend all $20 without checking","Borrow money without a plan"],correct:0,explain:"You can enjoy the book and still set aside $8. The best choice depends on your priorities."},
-{prompt:"You have $30 in practice checking and try to buy something for $40. What should you do?",answers:["Check your balance and wait or change the plan","Assume the bank will cover it for free","Ignore the balance"],correct:0,explain:"Checking your available balance helps you avoid declined payments and possible overdraft fees."},
-{prompt:"You receive a message asking for your online banking password to unlock a prize. What's safest?",answers:["Reply with the password","Open the bank's app or official website yourself","Share the message with everyone"],correct:1,explain:"Never share passwords in unexpected messages. Contact the institution through a trusted official channel."}
-];
-function renderLessons(){
- const list=$("track-lessons");list.replaceChildren();
- lessons[track].forEach(([title,description],index)=>{
-  const article=document.createElement("article");article.className="lesson";
-  const number=document.createElement("span");number.className="lesson-number";number.textContent="LESSON "+(index+1);
-  const heading=document.createElement("strong");heading.textContent=title;
-  const copy=document.createElement("p");copy.textContent=description;
-  const key="lesson:"+track+":"+index;
-  const button=document.createElement("button");button.type="button";
-  button.textContent=completedLessons.has(key)?"Completed · +50 points":"Mark lesson complete · +50 points";
-  button.disabled=completedLessons.has(key);
-  button.setAttribute("aria-label","Mark "+title+" complete and earn 50 Academy Points");
-  button.addEventListener("click",()=>{
-   if(earnPoints(key,50,title)){button.disabled=true;button.textContent="Completed · +50 points";}
-  });
-  const note=document.createElement("small");note.textContent="Review the lesson together before marking it complete.";
-  article.append(number,heading,copy,button,note);list.append(article);
- });
- for(const btn of $("track-buttons").querySelectorAll("button"))btn.setAttribute("aria-pressed",String(btn.dataset.track===track));
-}
-function showBalances(){$("checking").textContent=money(checking);$("savings").textContent=money(savings);}
-$("track-buttons").addEventListener("click",event=>{const btn=event.target.closest("button[data-track]");if(!btn||!lessons[btn.dataset.track])return;track=btn.dataset.track;renderLessons();});
-$("earn").addEventListener("click",()=>{checking+=10;showBalances();$("bank-feedback").textContent="Deposited $10 in practice checking. Your total fictional money increased by $10.";});
-$("save").addEventListener("click",()=>{if(checking<10){$("bank-feedback").textContent="There isn't enough in practice checking to transfer $10.";return;}checking-=10;savings+=10;showBalances();$("bank-feedback").textContent="Transferred $10 to savings. Your total fictional money stayed the same.";});
-$("spend").addEventListener("click",()=>{if(checking<10){$("bank-feedback").textContent="You can't spend $10 because practice checking has less than $10.";return;}checking-=10;showBalances();$("bank-feedback").textContent="Spent $10 from checking. Your total fictional money decreased by $10.";});
-$("reset").addEventListener("click",()=>{checking=60;savings=20;showBalances();$("bank-feedback").textContent="Practice balances reset. Nothing was saved.";});
-function renderQuestion(){
- const scenario=cases[question];$("scenario").textContent=scenario.prompt;$("choices").replaceChildren();$("quiz-feedback").textContent="Choose an answer to explore the trade-offs.";
- scenario.answers.forEach((answer,index)=>{
-  const btn=document.createElement("button");btn.type="button";btn.className="choice";btn.textContent=answer;
-  btn.addEventListener("click",()=>{
-   $("quiz-feedback").textContent=(index===scenario.correct?"Good thinking. ":"Try another approach. ")+scenario.explain;
-   if(index===scenario.correct){
-     const credited=earnPoints("challenge:"+question,20,"this practice challenge");
-     if(!credited)$("quiz-feedback").textContent+=" You've already earned points for this challenge.";
-   }
-   for(const item of $("choices").querySelectorAll("button"))item.disabled=true;
-  });
-  $("choices").append(btn);
- });
-}
-$("next").addEventListener("click",()=>{question=(question+1)%cases.length;renderQuestion();});
-renderLessons();showBalances();renderQuestion();renderPoints();
+$("return-catalog").addEventListener("click",catalog);
+catalog();
 })();
 </script></body></html>
