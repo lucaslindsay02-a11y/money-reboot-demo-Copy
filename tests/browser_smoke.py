@@ -739,5 +739,48 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+
+    def test_28_academy_calculated_answers_require_actual_math(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        self.page.locator("#course-search").fill("Jobs and Paychecks")
+        self.page.locator("#course-grid .course").first.get_by_role("button",name="Enter class").click()
+        expect(self.page.locator("#calculated-answer")).to_be_visible()
+        expect(self.page.locator("#quiz-choices button")).to_have_count(0)
+        self.page.locator("#calculated-answer").fill("not a number")
+        self.page.locator("#submit-lesson").click()
+        expect(self.page.locator("#lesson-feedback")).to_contain_text("valid numeric")
+        self.page.locator("#calculated-answer").fill("233")
+        self.page.locator("#submit-lesson").click()
+        expect(self.page.locator("#academy-points")).to_have_text("0")
+        expect(self.page.locator("#lesson-feedback")).not_to_contain_text("234")
+        self.page.locator("#calculated-answer").fill("$234")
+        self.page.locator("#calculated-answer").press("Enter")
+        expect(self.page.locator("#academy-points")).to_have_text("40")
+        expect(self.page.locator("#lesson-recap")).to_contain_text("234")
+        self.page.locator("#calculated-answer").fill("408.00")
+        self.page.locator("#submit-lesson").click()
+        expect(self.page.locator("#academy-points")).to_have_text("80")
+        expect(self.page.locator("#quiz-choices button")).to_have_count(3)
+        self.assert_no_errors()
+
+    def test_29_academy_calculated_decimal_and_percent_answers(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        self.page.locator("#course-search").fill("The Power of Compounding")
+        self.page.locator("#course-grid .course").first.get_by_role("button",name="Enter class").click()
+        self.page.locator("#calculated-answer").fill("220")
+        self.page.locator("#submit-lesson").click()
+        expect(self.page.locator("#academy-points")).to_have_text("0")
+        self.page.locator("#calculated-answer").fill("220.50")
+        self.page.locator("#submit-lesson").click()
+        expect(self.page.locator("#academy-points")).to_have_text("40")
+        self.page.locator("#return-catalog").click()
+        self.page.locator("#course-search").fill("Risk & Diversification")
+        self.page.locator("#course-grid .course").first.get_by_role("button",name="Enter class").click()
+        self.page.locator("#calculated-answer").fill("15%")
+        self.page.locator("#submit-lesson").click()
+        expect(self.page.locator("#academy-points")).to_have_text("80")
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
