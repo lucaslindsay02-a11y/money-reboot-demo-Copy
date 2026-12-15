@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {FAMILY_PACK_SANDBOX,matchesFamilyPackPrice,buildFamilyPackSandboxCheckout,eligibleSandboxFamilyPack} from "../billing/family_pack_contract.mjs";
+import {FAMILY_PACK_SANDBOX,matchesFamilyPackPrice,buildFamilyPackSandboxCheckout,eligibleSandboxFamilyPack,eligibleSandboxBaseWithOptionalFamily} from "../billing/family_pack_contract.mjs";
 import {STRIPE_SANDBOX_CATALOG} from "../billing/stripe_sandbox_catalog.mjs";
 const userId="11111111-1111-4111-8111-111111111111",customerId="cus_test",subscriptionId="sub_test";
 const nowSeconds=1800000000;
@@ -39,4 +39,17 @@ test("Reject unpaid, unrelated, partial, discounted, duplicate, prorated or inco
  for(const bad of [{...invoice,status:"open"},{...invoice,customer:"cus_other"},{...invoice,amount_paid:999},{...invoice,lines:{data:[line(items[0])],has_more:false}},{...invoice,lines:{data:invoice.lines.data,has_more:true}},{...invoice,lines:{data:[...invoice.lines.data,line(items[1])],has_more:false}},{...invoice,lines:{data:[line(items[0]),{...line(items[1]),parent:{subscription_item_details:{subscription_item:items[1].id,proration:true}}}],has_more:false}}])assert.equal(check({invoice:bad}),false);
  assert.equal(check({userId:"22222222-2222-4222-8222-222222222222"}),false);
  assert.equal(check({nowSeconds:nowSeconds+1001}),false);
+});
+
+test("adding an unpaid Family Pack preserves Basic access without unlocking Academy",()=>{
+ const baseInvoice={...invoice,amount_paid:999,lines:{data:[line(items[0])],has_more:false}};
+ assert.equal(eligibleSandboxBaseWithOptionalFamily({...context,invoice:baseInvoice}),true);
+ assert.equal(eligibleSandboxFamilyPack({...context,invoice:baseInvoice}),false);
+ assert.equal(eligibleSandboxBaseWithOptionalFamily(context),true);
+ const removed={...subscription,items:{data:[items[0]],has_more:false}};
+ assert.equal(eligibleSandboxBaseWithOptionalFamily({...context,subscription:removed}),true);
+ assert.equal(eligibleSandboxFamilyPack({...context,subscription:removed}),false);
+ assert.equal(eligibleSandboxBaseWithOptionalFamily({...context,invoice:{...invoice,status:"open"}}),false);
+ assert.equal(eligibleSandboxBaseWithOptionalFamily({...context,userId:"22222222-2222-4222-8222-222222222222"}),false);
+ assert.equal(eligibleSandboxBaseWithOptionalFamily({...context,subscription:{...subscription,items:{data:[items[0],{...items[1],price:{...family,unit_amount:1}}],has_more:false}}}),false);
 });
