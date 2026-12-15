@@ -40,3 +40,7 @@ An explicit download saves a versioned JSON file to the parent's own device. The
 
 ## Anonymous current-visit learner slots
 Up to six numbered practice learners can switch independently within the parent-guided preview. Each slot has a separate validated in-memory progress snapshot and next-course pointer. Switching clears stale classroom and report state, and removal requires explicit confirmation. No names, identifiers beyond session-only slot numbers, accounts, automatic persistence or network writes are introduced. Reload resets all slots; the parent can manually keep separate progress backups. This is not authenticated multi-user access control and does not replace the required privacy and cloud-storage review.
+
+
+## Ordered curriculum
+Only the first unfinished course may be entered; completing its lessons, final exam and parent-reviewed project unlocks the next course. Completed courses remain available for certificate review. Search and pathway filters do not bypass the lock. Each learner has an independent sequence. Backups with progress outside the ordered prefix are rejected without changing current progress; older non-sequential backups may therefore require reconciliation. The preview is still client-controlled and its editable backup files do not prove that assessments were actually passed. Server-side milestone verification and authenticated storage remain release requirements.
