@@ -74,7 +74,7 @@ footer{border-top:1px solid var(--stroke);font-size:12px;color:var(--dim)}
 </aside></div>
 </main>
 <footer>Money Reboot · Parent-guided educational prototype · Fictional scenarios only · Learning progress is not saved · Not a bank or accredited institution.</footer>
-<script src="academy-curriculum.js?v=20261215-v1"></script>
+<script src="academy-curriculum.js?v=20261215-v2"></script>
 <script src="academy-assessments.js?v=20261215-v1"></script>
 <script src="academy-projects.js?v=20261215-v1"></script>
 <script>
@@ -84,23 +84,23 @@ const $=id=>document.getElementById(id);
 const lessons=[
 {id:"money",name:"Money Fundamentals",category:"FOUNDATIONS · BEGINNER",description:"Learn the difference between needs, wants, income and spending.",topic:"Everyday money decisions",
  units:[
- {title:"Needs and wants",text:"A need is something important for everyday life, like food or basic shelter. A want is something enjoyable but optional. Making a plan for needs first can help keep money available for important expenses.",question:"Which purchase is usually a need?",answers:["Groceries for the week","A new video game","Concert merchandise"],correct:0,explain:"Groceries are an everyday necessity. Wants can still fit in a budget after needs are planned for."},
- {title:"Income and expenses",text:"Income is money you receive, such as earnings from a job. Expenses are money you spend. If your income is $30 and your expenses are $12, you have $18 remaining before any other spending or saving.",question:"You earn $30 and spend $12. How much is left?",answers:["$42","$18","$12"],correct:1,explain:"$30 minus $12 equals $18. Tracking both income and expenses shows what is available."}
+ {title:"Needs and wants",text:"A need is something important for everyday life, like food or basic shelter. A want is something enjoyable but optional. Making a plan for needs first can help keep money available for important expenses.",question:"You have $20. School lunch costs $12 and a movie ticket costs $10. Which plan covers your lunch without borrowing?",answers:["Set aside $12 for lunch and save the remaining $8 toward the movie","Buy the movie ticket and use the remaining $10 for lunch","Spend $10 on each and hope lunch costs less"],correct:0,explain:"The lunch costs $12; after covering it, $8 remains."},
+ {title:"Income and expenses",text:"Income is money you receive, such as earnings from a job. Expenses are money you spend. If your income is $30 and your expenses are $12, you have $18 remaining before any other spending or saving.",question:"You receive $42 for chores and spend $17 on supplies. How much remains?",answers:["$59","$25","$17"],correct:1,explain:"Subtract $17 from the $42 received."}
 ]},
 {id:"saving",name:"Saving & Goal Setting",category:"FOUNDATIONS · BEGINNER",description:"Make a realistic savings plan and understand trade-offs.",topic:"Planning for future purchases",
  units:[
- {title:"Set a money goal",text:"A savings goal tells you how much you need and what you're saving for. A realistic plan breaks a larger goal into smaller contributions. Saving $5 per week for eight weeks adds up to $40.",question:"If you save $5 each week for eight weeks, what will you have?",answers:["$13","$45","$40"],correct:2,explain:"Eight deposits of $5 add up to $40, assuming no withdrawals."},
- {title:"Choose your trade-offs",text:"Every dollar used on one thing can't also be used somewhere else. That is called an opportunity cost. Before spending, compare how much the purchase matters to you with the progress you'll make toward your savings goal.",question:"What is an opportunity cost?",answers:["What you give up when choosing something else","A fee charged by every bank","A guaranteed investment profit"],correct:0,explain:"Making one choice means giving up at least one alternative."}
+ {title:"Set a money goal",text:"A savings goal tells you how much you need and what you're saving for. A realistic plan breaks a larger goal into smaller contributions. Saving $5 per week for eight weeks adds up to $40.",question:"You want a $54 item and already have $18. If you save $6 each week, how many more weeks do you need?",answers:["9 weeks","3 weeks","6 weeks"],correct:2,explain:"You need $36 more, which takes six $6 contributions."},
+ {title:"Choose your trade-offs",text:"Every dollar used on one thing can't also be used somewhere else. That is called an opportunity cost. Before spending, compare how much the purchase matters to you with the progress you'll make toward your savings goal.",question:"You have $28 for either a $24 activity or a $28 backpack. You choose the activity. What did you give up?",answers:["Buying the backpack now","Exactly $4 of spending money","The activity and the backpack"],correct:0,explain:"The opportunity cost is the alternative you cannot afford after making the choice."}
 ]},
 {id:"banking",name:"Banking 101",category:"PRACTICAL SKILLS · INTERMEDIATE",description:"Understand checking, savings and the movement of fictional funds.",topic:"Practice accounts and balances",
  units:[
- {title:"Checking and savings",text:"Checking accounts are often used for everyday payments. Savings accounts are generally used to hold money for goals and future needs. Moving $10 between your own accounts changes where your money sits, not the combined amount.",question:"You move $10 from checking to savings. What happens to your total?",answers:["It increases by $10","It stays the same","It decreases by $10"],correct:1,explain:"A transfer moves funds between accounts without creating or spending money."},
- {title:"Practice a transfer",text:"A checking balance shows money available in that account. Before a transfer or purchase, check the balance. In this fictional bank, move $10 from checking into savings, then answer the question to finish the lesson.",practice:true,question:"If checking starts at $60 and savings at $20, what is savings after transferring $10?",answers:["$10","$20","$30"],correct:2,explain:"Savings increases to $30, checking decreases to $50, and the combined balance remains $80."}
+ {title:"Checking and savings",text:"Checking accounts are often used for everyday payments. Savings accounts are generally used to hold money for goals and future needs. Moving $10 between your own accounts changes where your money sits, not the combined amount.",question:"Your fictional accounts contain $45 in checking and $35 in savings. You move $15 to savings without a fee. What are the new balances?",answers:["Checking $45, savings $50","Checking $30, savings $50","Checking $60, savings $20"],correct:1,explain:"Checking decreases by $15 and savings increases by $15; the combined $80 stays the same."},
+ {title:"Practice a transfer",text:"A checking balance shows money available in that account. Before a transfer or purchase, check the balance. In this fictional bank, move $10 from checking into savings, then answer the question to finish the lesson.",practice:true,question:"After completing the required $10 transfer, imagine you buy a $12 item from checking. What would the combined checking and savings balance be?",answers:["$80","$50","$68"],correct:2,explain:"The transfer leaves the combined balance at $80. The fictional purchase reduces it by $12."}
 ]},
 {id:"decisions",name:"Smart Spending & Safety",category:"REAL-LIFE SKILLS · INTERMEDIATE",description:"Build purchasing judgment and recognize suspicious messages.",topic:"Safer daily money choices",
  units:[
- {title:"Budget before buying",text:"A budget helps you decide what money should be used for before you spend it. Keeping track of the available balance is important. A purchase that exceeds a checking balance might be declined or trigger fees, depending on account terms.",question:"You have $25 available and want to buy something costing $40. What's a safer first step?",answers:["Ignore the account balance","Check your budget and change your plan","Assume every bank covers it for free"],correct:1,explain:"Reviewing your balance and budget avoids surprises."},
- {title:"Protect banking information",text:"Scammers may send urgent emails or texts asking you to reveal your password or verification code. Do not respond with private credentials. Instead open the institution's official app or contact it through a trusted number.",question:"A surprise text asks for your banking password. What should you do?",answers:["Share it quickly","Forward the password to a friend","Ignore the request and verify through the official app"],correct:2,explain:"Banks won't need your password through an unexpected message."}
+ {title:"Budget before buying",text:"A budget helps you decide what money should be used for before you spend it. Keeping track of the available balance is important. A purchase that exceeds a checking balance might be declined or trigger fees, depending on account terms.",question:"You have $65 available, a $30 bill due tomorrow and want a $40 item. What choice avoids a shortfall?",answers:["Buy the item now and leave $25 for the bill","Set aside $30 for the bill and delay or reduce the purchase","Buy the item and assume tomorrow's bill can be ignored"],correct:1,explain:"After reserving $30, you have only $35 available for the item."},
+ {title:"Protect banking information",text:"Scammers may send urgent emails or texts asking you to reveal your password or verification code. Do not respond with private credentials. Instead open the institution's official app or contact it through a trusted number.",question:"A caller claims to be from your bank and asks you to read a security code sent to your phone. What is the safest response?",answers:["Read the code if the caller knows your name","Ask the caller to send a link so you can confirm their identity","End the call and contact the bank using its verified number"],correct:2,explain:"A caller can impersonate a bank. Never share a one-time security code with an unexpected caller."}
 ]}];
 const completed=new Set(),examsPassed=new Set(),projectsCompleted=new Set(),awards=[{at:40,label:"First Lesson"},{at:400,label:"Focused Learner"},{at:1200,label:"Academy Scholar"},{at:3000,label:"Advanced Learner"}];
 const exams={
@@ -146,6 +146,7 @@ for(const path of [...new Set(lessons.map(course=>course.path))].sort()){
  $("path-filter").append(option);
 }
 let current=null,step=0,answer=null,bankChecking=60,bankSavings=20,bankTransferred=false;
+let lastLessonFeedback="";
 const key=(id,index)=>id+":"+index;
 const courseFinished=id=>projectsCompleted.has(id);
 const earnedPoints=()=>completed.size*40+examsPassed.size*20;
@@ -199,6 +200,7 @@ function renderClass(){
  const course=lessons.find(c=>c.id===current);if(!course)return;
  $("course-progress").style.width=((course.units.filter((_,i)=>completed.has(key(current,i))).length+(examsPassed.has(current)?1:0)+(projectsCompleted.has(current)?1:0))/(course.units.length+2)*100)+"%";
  const root=$("course-content");root.replaceChildren();
+ if(lastLessonFeedback){const recap=el("p","answer",lastLessonFeedback);recap.id="lesson-recap";recap.setAttribute("role","status");root.append(recap);lastLessonFeedback="";}
  const outline=el("div","outline");
  course.units.forEach((unit,i)=>{
   const item=el("div","outline-item");const label=el("strong","",String(i+1).padStart(2,"0")+" · "+unit.title);
@@ -223,20 +225,20 @@ function renderClass(){
  const unit=course.units[step];
  const panel=el("section","lesson-card");panel.append(el("div","eyebrow","Lesson "+(step+1)+" of "+course.units.length),el("h3","",unit.title),el("p","",unit.text));
  if(unit.practice)renderBank(panel);
- panel.append(el("h3","", "Knowledge check"),el("p","sub","Choose one answer. A correct answer passes the lesson and awards 40 points."));
+ panel.append(el("h3","", "Apply what you learned")); const prompt=el("p","",unit.question); prompt.id="lesson-question"; panel.append(prompt,el("p","sub","Choose the best answer for this new scenario."));
  const choices=el("div","");choices.id="quiz-choices";
  unit.answers.forEach((label,i)=>{const b=el("button","choice",label);b.type="button";b.dataset.choice=String(i);
  b.setAttribute("aria-pressed",String(answer===i));
  b.addEventListener("click",()=>{answer=i;for(const child of choices.children)child.setAttribute("aria-pressed",String(Number(child.dataset.choice)===i));const feedback=$("lesson-feedback");feedback.textContent="Answer selected. Submit to check your understanding.";});
  choices.append(b);});panel.append(choices);
- const feedback=el("div","answer","Read the material above and select an answer.");feedback.id="lesson-feedback";feedback.setAttribute("role","status");panel.append(feedback);
+ const feedback=el("div","answer","Use the lesson to reason through the new situation.");feedback.id="lesson-feedback";feedback.setAttribute("role","status");panel.append(feedback);
  const actions=el("div","actions");const submit=el("button","primary","Submit answer · 40 points");submit.type="button";submit.id="submit-lesson";
  submit.addEventListener("click",()=>{
   if(answer===null){feedback.textContent="Choose an answer before submitting.";return;}
   if(unit.practice&&!bankTransferred){feedback.textContent="First complete the simulated $10 savings transfer above.";return;}
-  if(answer!==unit.correct){feedback.textContent="Not quite. "+unit.explain+" Try another answer.";return;}
+  if(answer!==unit.correct){feedback.textContent="Not quite. Review the lesson and work through the scenario again. Your answer has not earned points.";return;}
   const id=key(current,step);if(!completed.has(id))completed.add(id);
-  feedback.textContent="Correct! "+unit.explain+" +40 Academy Points.";
+  lastLessonFeedback="Correct! "+unit.explain+" +40 Academy Points.";
   updateStats();step++;answer=null;bankChecking=60;bankSavings=20;bankTransferred=false;
   renderClass();
  });actions.append(submit);panel.append(actions);root.append(panel);
