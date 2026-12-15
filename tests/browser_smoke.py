@@ -427,7 +427,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         stored_before = self.page.evaluate("() => JSON.stringify(localStorage)")
         preview.click()
         expect(self.page.get_by_role("heading", level=1)).to_contain_text("one class at a time")
-        expect(self.page.locator("#course-grid .course")).to_have_count(4)
+        expect(self.page.locator("#course-grid .course")).to_have_count(41)
         # Banking cannot be used freely from the catalog; enter its class first.
         self.assertEqual(0, self.page.locator("#save").count())
         self.page.locator("#course-grid .course").nth(2).get_by_role("button", name="Enter class").click()
@@ -461,7 +461,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("#academy-certificate")).to_contain_text("Certificate of Course Completion")
         self.page.get_by_role("button", name="Choose another course").click()
         expect(self.page.locator("#catalog")).to_be_visible()
-        expect(self.page.locator("#course-count")).to_have_text("1 of 4 courses completed")
+        expect(self.page.locator("#course-count")).to_have_text("1 of 41 courses completed")
         self.assertEqual(stored_before, self.page.evaluate("() => JSON.stringify(localStorage)"))
         self.assertEqual(0, self.page.locator("input, form").count())
         self.assert_no_errors()
@@ -505,6 +505,38 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.page.reload(wait_until="domcontentloaded")
         expect(self.page.locator("#academy-points")).to_have_text("0")
         expect(self.page.locator("#course-grid .course").first.get_by_role("button")).to_have_text("Enter class")
+        self.assert_no_errors()
+
+
+    def test_20_academy_large_catalog_filters_and_new_course_progress(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        expect(self.page.locator("#catalog-results")).to_contain_text("41 courses")
+        expect(self.page.locator("#course-grid .course")).to_have_count(41)
+        expect(self.page.locator("#path-filter option")).to_have_count(10)
+        self.page.locator("#path-filter").select_option("Earning")
+        expect(self.page.locator("#course-grid .course")).to_have_count(4)
+        self.page.locator("#course-search").fill("Paychecks")
+        expect(self.page.locator("#course-grid .course")).to_have_count(1)
+        expect(self.page.locator("#course-grid .course")).to_contain_text("Jobs and Paychecks")
+        self.page.locator("#course-search").fill("")
+        self.page.locator("#path-filter").select_option("Foundations")
+        expect(self.page.locator("#course-grid .course")).to_have_count(6)
+        # Open a newly added 3-lesson class and pass each lesson to reach its exam.
+        self.page.locator("#course-search").fill("Money Math Workshop")
+        self.page.locator("#course-grid .course").first.get_by_role("button", name="Enter class").click()
+        expect(self.page.locator("#classroom-title")).to_have_text("Money Math Workshop")
+        expect(self.page.locator("#course-content")).to_contain_text("Lesson 1 of 3")
+        for option in (0, 1, 2):
+            self.page.locator(f'#quiz-choices button[data-choice="{option}"]').click()
+            self.page.locator("#submit-lesson").click()
+        expect(self.page.locator("#academy-points")).to_have_text("120")
+        expect(self.page.locator("#final-exam")).to_be_visible()
+        for question_index, option in enumerate((2, 0, 1)):
+            self.page.locator(f'input[name="academy-exam-{question_index}"][value="{option}"]').check()
+        self.page.locator("#submit-exam").click()
+        expect(self.page.locator("#academy-points")).to_have_text("140")
+        expect(self.page.locator("#academy-certificate")).to_contain_text("Money Math Workshop")
+        self.assertEqual(0, self.page.locator("form").count())
         self.assert_no_errors()
 
 
