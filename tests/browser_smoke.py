@@ -449,5 +449,37 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
 
 
 
+    def test_19_academy_points_are_one_time_and_not_stored(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/family-learning.html", wait_until="domcontentloaded")
+        expect(self.page.locator("#academy-points")).to_have_text("0")
+        self.assertEqual(0, self.page.locator("#academy-milestones .earned").count())
+        self.page.locator("#track-lessons button").first.click()
+        expect(self.page.locator("#academy-points")).to_have_text("50")
+        expect(self.page.locator("#academy-milestones .earned").to_have_count(1)
+        expect(self.page.locator("#track-lessons button").first).to_be_disabled()
+        self.page.locator('#track-buttons button[data-track="builder"]').click()
+        self.page.locator('#track-buttons button[data-track="starter"]').click()
+        expect(self.page.locator("#track-lessons button").first).to_be_disabled()
+        expect(self.page.locator("#academy-points")).to_have_text("50")
+        # Wrong answers never award points. Correct responses grant only once.
+        self.page.locator("#choices button").nth(1).click()
+        expect(self.page.locator("#academy-points")).to_have_text("50")
+        self.page.locator("#next").click()
+        self.page.locator("#next").click()
+        self.page.locator("#next").click()
+        self.page.locator("#choices button").first.click()
+        expect(self.page.locator("#academy-points")).to_have_text("70")
+        self.page.locator("#next").click()
+        self.page.locator("#next").click()
+        self.page.locator("#next").click()
+        self.page.locator("#choices button").first.click()
+        expect(self.page.locator("#academy-points")).to_have_text("70")
+        self.assertEqual(0, self.page.evaluate("() => localStorage.length"))
+        self.page.reload(wait_until="domcontentloaded")
+        expect(self.page.locator("#academy-points")).to_have_text("0")
+        expect(self.page.locator("#track-lessons button").first).to_be_enabled()
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
