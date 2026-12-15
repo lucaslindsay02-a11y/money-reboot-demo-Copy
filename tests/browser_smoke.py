@@ -455,7 +455,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assertEqual(0, self.page.locator("#academy-milestones .earned").count())
         self.page.locator("#track-lessons button").first.click()
         expect(self.page.locator("#academy-points")).to_have_text("50")
-        expect(self.page.locator("#academy-milestones .earned").to_have_count(1)
+        expect(self.page.locator("#academy-milestones .earned")).to_have_count(1)
         expect(self.page.locator("#track-lessons button").first).to_be_disabled()
         self.page.locator('#track-buttons button[data-track="builder"]').click()
         self.page.locator('#track-buttons button[data-track="starter"]').click()
