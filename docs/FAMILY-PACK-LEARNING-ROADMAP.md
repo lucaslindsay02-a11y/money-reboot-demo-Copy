@@ -6,7 +6,7 @@
 - An optional **Family Pack add-on at +$2.99/month**, added to whichever adult subscription the parent has. This is proposed pricing, not an active Stripe product.
 - Keep the primary Money Reboot app professional and adult-focused, with the family experience in a separate parent-controlled area.
 - Do not call the product "Money Reboot Kids".
-- Brand candidates: **Money Reboot | Foundations** (preferred internal working title), **Launchpad**, **Next Chapter**, **Head Start**, **Money Lab**. Naming is **not trademark-cleared**.
+- Owner-selected working name: **Money Reboot | Head Start**. The subscription is still called **Family Pack** (+$2.99/month). Naming is **not trademark-cleared**; do not publish the name in customer-facing material, register domains or order branding yet. There are notable conflicts in adjacent educational/financial education categories, including HHS Head Start trademarks and Financial Head Start branding. Keep alternatives (Foundations, Launchpad, Next Chapter) in reserve pending legal review.
 - First version is financial education through **fictional money and simulated banking only**.
 
 ## Product experience
