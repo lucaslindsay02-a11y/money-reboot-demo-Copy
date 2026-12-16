@@ -14,7 +14,7 @@ grant usage on schema bank_sandbox_private to service_role;
 grant execute on function bank_sandbox_private.assert_active(uuid,uuid),bank_sandbox_private.valid_envelope(jsonb) to service_role;
 grant select,insert,update on bank_sandbox_private.link_intents to service_role;
 grant select,insert on bank_sandbox_private.connections to service_role;
-grant execute on function public.money_reboot_bank_link_reserve(uuid,uuid,uuid),public.money_reboot_bank_link_ready(uuid,uuid,uuid,jsonb,timestamptz),public.money_reboot_bank_link_inspect(uuid,uuid,uuid),public.money_reboot_bank_link_claim(uuid,uuid,uuid),public.money_reboot_bank_link_finish(uuid,uuid,uuid,text,jsonb),public.money_reboot_bank_link_review(uuid,uuid,uuid) to service_role;
+grant execute on function public.money_reboot_bank_link_reserve(uuid,uuid,uuid),public.money_reboot_bank_link_ready(uuid,uuid,uuid,jsonb,timestamptz),public.money_reboot_bank_link_inspect(uuid,uuid,uuid),public.money_reboot_bank_link_claim(uuid,uuid,uuid),public.money_reboot_bank_link_finish(uuid,uuid,uuid,text,jsonb),public.money_reboot_bank_link_review(uuid,uuid,uuid),public.money_reboot_bank_link_resume(uuid,uuid) to service_role;
 set local role service_role;
 do $$
 declare
@@ -27,6 +27,8 @@ begin
  if not public.money_reboot_bank_link_reserve(a,sa,ia) then raise exception 'Reservation failed'; end if;
  if public.money_reboot_bank_link_reserve(a,sa,other) then raise exception 'Duplicate reservation'; end if;
  if public.money_reboot_bank_link_claim(a,sa,ia) then raise exception 'Unready intent claimed'; end if;
+ if public.money_reboot_bank_link_resume(b,sb) is not null then raise exception 'Cross owner resume'; end if;
+ if public.money_reboot_bank_link_resume(a,sa)->>'intentId'<>ia::text then raise exception 'Resume mismatch'; end if;
  if public.money_reboot_bank_link_inspect(b,sb,ia) is not null then raise exception 'Cross owner inspection'; end if;
  begin perform public.money_reboot_bank_link_inspect(a,sb,ia); raise exception 'Wrong session inspection'; exception when insufficient_privilege then null; end;
  begin perform public.money_reboot_bank_link_ready(a,sa,ia,token,null); raise exception 'Null expiry accepted'; exception when check_violation then null; end;
