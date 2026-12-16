@@ -109,6 +109,7 @@ test("webhook recognizes both launch and existing legacy price IDs; rejects inva
    const handler=loadHandler("money-reboot-stripe-webhook",async(url,opts)=>{
     const path=new URL(url).pathname;
     if(path.startsWith("/v1/subscriptions/"))return json(sub);
+    if(path==="/rest/v1/money_reboot_memberships")return json([]);
     if(path==="/v1/invoice_payments")return json({has_more:false,data:[{livemode:false,currency:"usd",amount_paid:p.amountCents,invoice:"in_synthetic",status:"paid",payment:{type:"payment_intent",payment_intent:"pi_synthetic"}}]});
     if(path==="/v1/charges")return json({has_more:false,data:[{id:"ch_synthetic",livemode:false,customer:"cus_synthetic",currency:"usd",payment_intent:"pi_synthetic",paid:true,status:"succeeded",captured:true,amount_captured:p.amountCents,amount_refunded:0}]})
     if(path==="/v1/disputes"||path==="/v1/radar/early_fraud_warnings")return json({has_more:false,data:[]});;

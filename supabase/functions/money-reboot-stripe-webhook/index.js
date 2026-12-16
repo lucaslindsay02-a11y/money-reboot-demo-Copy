@@ -62,13 +62,29 @@ async function stripeGet(path){
  return payload;
 }
 async function applyState(o){
- const r=await fetch(URL+"/rest/v1/rpc/money_reboot_apply_stripe_event",{
+ const r=await fetch(URL+"/rest/v1/rpc/money_reboot_apply_stripe_event_cas",{
   method:"POST",headers:{"apikey":ADMIN_KEY,
    "Authorization":"Bearer "+ADMIN_KEY,"Content-Type":"application/json"},
   body:JSON.stringify(o)
  });
  if(!r.ok)throw Error("Membership sync database rejected update "+r.status);
- return await r.json();
+ const result=await r.json();
+ if(typeof result!=="boolean")throw Error("Unexpected database reconciliation result");
+ return result;
+}
+// Read the membership revision before retrieving the complete payment evidence.
+async function expectedRevision(userId){
+ const r=await fetch(URL+"/rest/v1/money_reboot_memberships?select=updated_at&user_id=eq."+encodeURIComponent(userId)+"&limit=2",{
+  headers:{"apikey":ADMIN_KEY,"Authorization":"Bearer "+ADMIN_KEY}
+ });
+ if(!r.ok)throw Error("Membership revision unavailable");
+ const rows=await r.json();
+ if(!Array.isArray(rows)||rows.length>1)throw Error("Unexpected membership revision");
+ if(rows.length===0)return null;
+ const timestamp=rows[0]?.updated_at;
+ // Keep exact database microseconds, never round through Date.
+ if(typeof timestamp!=="string"||!Number.isFinite(Date.parse(timestamp)))throw Error("Invalid membership revision");
+ return timestamp;
 }
 const ref=value=>typeof value==="string"?value:value?.id;
 const id=(value,prefix)=>typeof value==="string"&&value.startsWith(prefix)&&/^[A-Za-z0-9_]+$/.test(value);
@@ -186,11 +202,16 @@ async function process(event){
   subscriptionId=await subscriptionForRiskEvent(event,obj);
  if(typeof subscriptionId!=="string"||!/^sub_[A-Za-z0-9]+$/.test(subscriptionId))
   return {ignored:true};
- const subscription=await stripeGet("/subscriptions/"+encodeURIComponent(subscriptionId)+"?expand%5B%5D=latest_invoice");
- if(subscription.livemode!==false || subscription.id!==subscriptionId)
-  throw Error("Expected the sandbox subscription only");
- const userId=subscription.metadata?.money_reboot_user_id;
+ // First resolve identity only. Do NOT use this pre-revision snapshot for entitlement.
+ const path="/subscriptions/"+encodeURIComponent(subscriptionId);
+ const identity=await stripeGet(path);
+ if(identity.livemode!==false||identity.id!==subscriptionId)throw Error("Expected sandbox subscription only");
+ const userId=identity.metadata?.money_reboot_user_id;
  if(!UUID.test(String(userId)))return {ignored:true};
+ const revision=await expectedRevision(userId);
+ const subscription=await stripeGet(path+"?expand%5B%5D=latest_invoice");
+ if(subscription.livemode!==false||subscription.id!==subscriptionId||subscription.metadata?.money_reboot_user_id!==userId)
+  throw Error("Subscription identity changed while reconciling");
  const items=subscription.items?.data;
  if(subscription.items?.has_more!==false||!Array.isArray(items)||items.length!==1||items[0].quantity!==1)return {ignored:true};
  const item=items[0];
@@ -228,7 +249,7 @@ async function process(event){
  const applied=await applyState({
   p_event_id:event.id,p_event_timestamp:event.created,p_user_id:userId,
   p_plan:expected.plan,p_status:status,p_customer_id:customer,
-  p_subscription_id:subscriptionId,p_period_end:until
+  p_subscription_id:subscriptionId,p_period_end:until,p_expected_updated_at:revision
  });
  return {processed:true,applied:applied===true};
 }

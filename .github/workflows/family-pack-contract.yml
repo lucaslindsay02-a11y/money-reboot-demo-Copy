@@ -15,3 +15,36 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/family_pack_contract.test.mjs tests/family_pack_renewal.test.mjs
+
+  staged-webhook-database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ephemeral-test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify sandbox CAS with disposable PostgreSQL
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          run_sql() { docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1; }
+          run_sql < tests/academy_db_fixture.sql
+          echo 'create role service_role nologin bypassrls;' | run_sql
+          for script in \
+            supabase/migrations/20261214032322_create_plus_membership_read_only_entitlements.sql \
+            supabase/migrations/20261214033913_expand_money_reboot_memberships_basic_plus_tiers.sql \
+            supabase/migrations/20261214040000_secure_stripe_sandbox_billing.sql \
+            supabase/migrations/20261214040100_fix_stripe_event_upsert_rowcount.sql \
+            supabase/migrations/20261214040600_separate_stripe_test_entitlements_from_live.sql \
+            supabase/migrations/20261214040700_ensure_stripe_test_webhook_cannot_edit_live_memberships.sql \
+            docs/staging/stripe-webhook-cas.sql tests/stripe_webhook_cas_security.sql; do
+            run_sql < "$script"
+          done

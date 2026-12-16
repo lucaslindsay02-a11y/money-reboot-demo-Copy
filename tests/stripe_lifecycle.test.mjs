@@ -123,18 +123,19 @@ function webhookFixture(){
  const sub={...stripeSub("active"),metadata:{money_reboot_user_id:uid,money_reboot_plan:"basic"},items:list([item]),latest_invoice:invoice};
  const payment={livemode:false,currency:"usd",amount_paid:699,invoice:invoiceID,status:"paid",payment:{type:"payment_intent",payment_intent:piID}};
  const charge={id:chargeID,livemode:false,customer,currency:"usd",payment_intent:piID,paid:true,status:"succeeded",captured:true,amount_captured:699,amount_refunded:0,disputed:false};
- const state={sub,invoice,item,payments:list([payment]),charges:list([charge]),disputes:list([]),warnings:list([]),failRisk:false};
+ const state={sub,invoice,item,payments:list([payment]),charges:list([charge]),disputes:list([]),warnings:list([]),failRisk:false,revision:"2026-12-16T12:00:00.123456+00:00",failRevision:false,conflict:false};
  const applied=[],calls=[];
  const handler=load("money-reboot-stripe-webhook",async(url,opts={})=>{
   const path=new URL(url).pathname;calls.push(path);
   if(path.startsWith("/v1/subscriptions/"))return json(state.sub);
+  if(path==="/rest/v1/money_reboot_memberships")return state.failRevision?json({},503):json([{updated_at:state.revision}]);
   if(path.startsWith("/v1/invoices/"))return json(state.invoice);
   if(path==="/v1/invoice_payments")return json(state.payments);
   if(path==="/v1/charges/"+chargeID)return json(state.charges.data[0]);
   if(path==="/v1/charges")return json(state.charges);
   if(path==="/v1/disputes")return state.failRisk?json({},503):json(state.disputes);
   if(path==="/v1/radar/early_fraud_warnings")return json(state.warnings);
-  if(path.includes("money_reboot_apply_stripe_event")){applied.push(JSON.parse(opts.body));return json(true);}
+  if(path.includes("money_reboot_apply_stripe_event")){if(state.conflict)return json({},409);applied.push(JSON.parse(opts.body));return json(true);}
   throw Error("Unexpected mock request "+path);
  });
  let counter=0;
@@ -145,6 +146,18 @@ function webhookFixture(){
  }
  return {state,calls,applied,deliver};
 }
+test("webhook binds current Stripe evidence to exact database revision and retries conflicts",async()=>{
+ const f=webhookFixture();
+ assert.equal((await f.deliver()).status,200);
+ assert.equal(f.applied[0].p_expected_updated_at,f.state.revision);
+ const first=f.calls.indexOf("/v1/subscriptions/"+subID),db=f.calls.indexOf("/rest/v1/money_reboot_memberships");
+ assert.ok(first<db&&db<f.calls.lastIndexOf("/v1/subscriptions/"+subID));
+ f.state.conflict=true;assert.equal((await f.deliver()).status,500);assert.equal(f.applied.length,1);
+ f.state.conflict=false;f.state.revision="2026-12-16T12:00:01.654321+00:00";f.state.sub.status="canceled";
+ assert.equal((await f.deliver()).status,200);assert.equal(f.applied.at(-1).p_status,"canceled");
+ assert.equal(f.applied.at(-1).p_expected_updated_at,f.state.revision);
+ f.state.failRevision=true;assert.equal((await f.deliver()).status,500);assert.equal(f.applied.length,2);
+});
 test("paid renewal, cancellation at period end, payment decline, and recovery follow current Stripe state",async()=>{
  const f=webhookFixture(),{state,applied}=f;
  assert.equal((await f.deliver("invoice.paid",{subscription:subID})).status,200);
