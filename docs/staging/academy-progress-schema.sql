@@ -47,7 +47,8 @@ $$;
 -- account's subscription or editable profile is not evidence of consent.
 create table academy_private.parent_permissions (
   owner_id uuid primary key references auth.users(id) on delete cascade,
-  approved boolean not null default false
+  approved boolean not null default false,
+  family_entitled boolean not null default false
 );
 create table academy_private.learner_slots (
   slot_id uuid primary key default gen_random_uuid(),
@@ -75,21 +76,35 @@ for select to authenticated using (
 create policy insert_own_slots on academy_private.learner_slots
 for insert to authenticated with check (
  owner_id = (select auth.uid()) and (select auth.jwt()->>'is_anonymous') = 'false'
- and exists (select 1 from academy_private.parent_permissions p where p.owner_id=learner_slots.owner_id and p.approved)
+ and exists (select 1 from academy_private.parent_permissions p where p.owner_id=learner_slots.owner_id and p.approved and p.family_entitled)
 );
 create policy update_own_slots on academy_private.learner_slots
 for update to authenticated using (
  owner_id = (select auth.uid()) and (select auth.jwt()->>'is_anonymous') = 'false'
- and exists (select 1 from academy_private.parent_permissions p where p.owner_id=learner_slots.owner_id and p.approved)
+ and exists (select 1 from academy_private.parent_permissions p where p.owner_id=learner_slots.owner_id and p.approved and p.family_entitled)
 ) with check (
  owner_id = (select auth.uid()) and (select auth.jwt()->>'is_anonymous') = 'false'
- and exists (select 1 from academy_private.parent_permissions p where p.owner_id=learner_slots.owner_id and p.approved)
+ and exists (select 1 from academy_private.parent_permissions p where p.owner_id=learner_slots.owner_id and p.approved and p.family_entitled)
 );
 -- Owner export/deletion must remain available when approval or billing ends.
 create policy delete_own_slots on academy_private.learner_slots
 for delete to authenticated using (
  owner_id = (select auth.uid()) and (select auth.jwt()->>'is_anonymous') = 'false'
 );
+
+-- Reject stale account intent even if a mutable SDK switches tokens between
+-- the client identity check and RPC dispatch. The expected account is a
+-- consistency check only: authenticated identity and RLS authorize each row.
+create function academy_private.assert_request_identity(p_expected_owner uuid)
+returns void language plpgsql stable security invoker set search_path = pg_catalog
+as $$
+begin
+ if p_expected_owner is null or (select auth.uid()) is distinct from p_expected_owner
+    or (select auth.jwt()->>'is_anonymous') is distinct from 'false' then
+   raise exception 'Academy request identity changed' using errcode='42501';
+ end if;
+end;
+$$;
 
 -- Compare-and-swap; do not upsert an absent/deleted slot, and do not report
 -- success if no matching owner/revision exists. SECURITY INVOKER preserves RLS.

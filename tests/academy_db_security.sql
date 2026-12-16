@@ -20,8 +20,8 @@ begin
 end $$;
 
 insert into academy_private.parent_permissions values
- ('00000000-0000-4000-8000-000000000001',true),
- ('00000000-0000-4000-8000-000000000002',false);
+ ('00000000-0000-4000-8000-000000000001',true,true),
+ ('00000000-0000-4000-8000-000000000002',false,true);
 insert into academy_private.learner_slots(slot_id,owner_id,slot_number,revision) values
  ('10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001',1,'20000000-0000-4000-8000-000000000001'),
  ('10000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002',1,'20000000-0000-4000-8000-000000000002');
@@ -72,6 +72,28 @@ begin
    raise exception 'Unapproved slot creation succeeded';
  exception when insufficient_privilege then null; end;
  if not academy_private.remove_progress('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002') then raise exception 'Deletion after consent withdrawal failed'; end if;
+end $$;
+reset role;
+-- Consent alone is insufficient when the Family Pack is not entitled.
+update academy_private.parent_permissions set approved=true,family_entitled=false
+ where owner_id='00000000-0000-4000-8000-000000000002';
+insert into academy_private.learner_slots(slot_id,owner_id,slot_number,revision) values
+ ('10000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002',1,'20000000-0000-4000-8000-000000000002');
+set role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000002","is_anonymous":false}',false);
+do $$
+begin
+ if (select count(*) from academy_private.learner_slots)<>1 then raise exception 'Export after membership lapse failed'; end if;
+ if exists(select 1 from academy_private.save_progress('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002','{"version":1,"courses":{}}')) then raise exception 'Unentitled save succeeded'; end if;
+ begin
+   insert into academy_private.learner_slots(owner_id,slot_number) values ('00000000-0000-4000-8000-000000000002',2);
+   raise exception 'Unentitled slot creation succeeded';
+ exception when insufficient_privilege then null; end;
+ begin
+   update academy_private.parent_permissions set family_entitled=true;
+   raise exception 'Self-granted entitlement';
+ exception when insufficient_privilege then null; end;
+ if not academy_private.remove_progress('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002') then raise exception 'Deletion after membership lapse failed'; end if;
 end $$;
 reset role;
 insert into academy_private.learner_slots(owner_id,slot_number) values ('00000000-0000-4000-8000-000000000001',1);

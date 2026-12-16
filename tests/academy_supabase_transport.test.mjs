@@ -16,9 +16,10 @@ test("parent list, create, read, save and delete use only allowlisted RPC argume
  assert.equal((await adapter.read({slot})).revision,r1);
  assert.equal((await adapter.save({slot,expectedRevision:r1,progress})).revision,r2);
  assert.deepEqual(await adapter.remove({slot,expectedRevision:r2}),{deleted:true});
+ assert.ok(calls.every(c=>c.args.p_expected_owner===account));
  assert.deepEqual(calls.map(c=>c.name),["academy_list_slots","academy_create_slot","academy_read_slot","academy_save_slot","academy_remove_slot"]);
- assert.deepEqual(calls[4].args,{p_slot:slot,p_expected_revision:r2});
- assert.deepEqual(JSON.parse(JSON.stringify(calls[3].args)),{p_slot:slot,p_expected_revision:r1,p_progress:progress});
+ assert.deepEqual(calls[4].args,{p_slot:slot,p_expected_revision:r2,p_expected_owner:account});
+ assert.deepEqual(JSON.parse(JSON.stringify(calls[3].args)),{p_slot:slot,p_expected_revision:r1,p_progress:progress,p_expected_owner:account});
 });
 test("anonymous and missing identity fail before any RPC",async()=>{
  const {adapter,calls,setUser}=setup(async()=>({data:[]}));
@@ -47,4 +48,19 @@ test("missing or wrong slot and duplicate list records are rejected",async()=>{
  const {adapter}=setup(async name=>({data:name==="academy_list_slots"?[row(),row()]:[]}));
  await assert.rejects(adapter.list(),{code:"invalid_response"});
  await assert.rejects(adapter.read({slot}),{code:"missing_or_conflicting_record"});
+});
+
+test("transient SDK token switch cannot write a slot in the wrong account",async()=>{
+ let actualAccount=account,writes=0;
+ const {adapter}=setup(async(name,args)=>{
+  // Simulate the API receiving a different authenticated user's JWT while
+  // the SDK appears to be signed in as the original account before/after.
+  actualAccount=other;
+  const response=args.p_expected_owner===actualAccount?(writes++,{data:[row()]}):{error:{code:"42501"}};
+  actualAccount=account;
+  return response;
+ });
+ await assert.rejects(adapter.create(1),{code:"request_failed"});
+ assert.equal(writes,0);
+ assert.equal(actualAccount,account);
 });

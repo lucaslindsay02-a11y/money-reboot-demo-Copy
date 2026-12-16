@@ -33,7 +33,7 @@ export function createProgressSync({catalog,transport}){
   const e=epoch,{slot,revision}=active;
   const validated=validateSequentialProgress(progress,catalog);busy=true;
   try{
-   // No submitted user ID, email or consent assertion. No blind upserts/retries.
+   // No caller-supplied account ID, email or consent assertion. No blind upserts/retries.
    const row=await transport.save({slot,expectedRevision:revision,progress:clone(validated)});
    assertActive(e);
    const next=normalized(row,slot);

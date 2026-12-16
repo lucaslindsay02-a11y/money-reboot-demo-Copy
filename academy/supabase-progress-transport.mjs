@@ -17,8 +17,11 @@ export function createAcademySupabaseTransport({client,catalog}){
  async function invoke(name,args={}){
   const generation=epoch,user=await identity();
   if(generation!==epoch)throw fail("session_changed");
+  if(pinned!==null&&pinned!==user)throw fail("account_changed");
   pinned=user;
-  const response=await client.rpc(name,args);
+  // Bind the already verified account to the actual database request. The
+  // server compares this to auth.uid(), never authorizes based on this value.
+  const response=await client.rpc(name,{...args,p_expected_owner:user});
   if(generation!==epoch||await identity()!==user||generation!==epoch)throw fail("session_changed");
   if(response.error)throw fail("request_failed");
   return response.data;
