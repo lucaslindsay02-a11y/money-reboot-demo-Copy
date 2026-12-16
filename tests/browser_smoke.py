@@ -529,6 +529,44 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+    def test_38_public_preview_journeys_preserve_data(self):
+        original = self.page.evaluate("window.moneyRebootApp.snapshot()")
+        self.page.goto(BASE_URL + "/welcome.html")
+        self.page.get_by_role("link", name="Start guided budget").click()
+        expect(self.page.locator("#ess-setup-page")).to_be_visible()
+        self.assertEqual(original, self.page.evaluate("window.moneyRebootApp.snapshot()"))
+        self.page.locator('#ess-onboarding-form [name="income"]').fill("3200.25")
+        self.page.locator("#ess-next").click()
+        self.page.locator('#ess-onboarding-form [name="housing"]').fill("1450.25")
+        self.page.locator("#ess-next").click()
+        expect(self.page.locator("#ess-setup-review")).to_contain_text("$3,200.25")
+        # Canceling the confirmation must leave all existing entries unchanged.
+        self.page.once("dialog", lambda dialog: dialog.dismiss())
+        self.page.locator("#ess-finish").click()
+        self.assertEqual(original, self.page.evaluate("window.moneyRebootApp.snapshot()"))
+        # Simulate private planner ownership without creating real accounts or data.
+        self.page.wait_for_function("typeof window.moneyRebootCloud?.isActive === 'function'")
+        self.page.evaluate("window.moneyRebootCloud = {isActive:()=>true}")
+        self.page.locator("#ess-finish").click()
+        expect(self.page.locator("#ess-setup-status")).to_contain_text("cannot replace a private plan")
+        self.assertEqual(original, self.page.evaluate("window.moneyRebootApp.snapshot()"))
+        self.page.evaluate("window.moneyRebootCloud = {isActive:()=>false}")
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.page.locator("#ess-finish").click()
+        expect(self.page.locator("#metrics")).to_be_visible()
+        self.assertEqual(3200.25, self.page.evaluate("window.moneyRebootApp.snapshot().tx[0].amount"))
+        self.page.goto(BASE_URL + "/welcome.html")
+        self.page.get_by_role("link", name="Open paycheck planner").click()
+        expect(self.page.locator("#mr-paycheck")).to_be_visible()
+        self.page.goto(BASE_URL + "/welcome.html")
+        self.page.get_by_role("link", name="Compare Plus features").click()
+        expect(self.page.locator("#mr-plus-headline")).to_be_visible()
+        self.page.goto(BASE_URL + "/index.html?preview=unknown")
+        expect(self.page.locator("#metrics")).to_be_visible()
+        self.page.goto(BASE_URL + "/index.html?preview=budget&preview=plus")
+        expect(self.page.locator("#metrics")).to_be_visible()
+        self.assert_no_errors()
+
     def restore_academy_prerequisites(self, target):
         # Exercise real import UI with synthetic completed prerequisites, not a production bypass.
         import json

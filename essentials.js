@@ -56,10 +56,10 @@
       <div class="ess-box ess-wizard">
         <div class="ess-steps"><span data-step-indicator="0">1 · Income</span><span data-step-indicator="1">2 · Expenses</span><span data-step-indicator="2">3 · Goal</span></div>
         <form id="ess-onboarding-form">
-          <div class="ess-step" data-step="0"><h3>How much could your fictional household earn per month?</h3><p>Start with a pretend paycheck to explore your cash-flow dashboard.</p><label>Example monthly take-home pay ($)<input name="income" type="number" min="1" max="1000000" step="50" value="5200" required></label></div>
-          <div class="ess-step" data-step="1" hidden><h3>What might you spend each month?</h3><p>We'll add these as fictional expenses and create initial budget limits.</p><div class="ess-step-grid"><label>Housing ($)<input name="housing" type="number" min="0" max="1000000" step="10" value="1450" required></label><label>Groceries ($)<input name="food" type="number" min="0" max="1000000" step="10" value="420" required></label><label>Transportation ($)<input name="transport" type="number" min="0" max="1000000" step="10" value="380" required></label><label>Utilities ($)<input name="utilities" type="number" min="0" max="1000000" step="10" value="150" required></label></div></div>
-          <div class="ess-step" data-step="2" hidden><h3>Choose something worth saving for.</h3><p>Watch progress grow as you update your fictional savings goal.</p><label>Goal name<input name="goal" type="text" maxlength="60" value="Emergency fund" placeholder="Emergency fund" required></label><label>Goal amount ($)<input name="target" type="number" min="1" max="100000000" step="50" value="10000" required></label><div class="ess-setup-warning">Finishing will replace the existing demo dataset in this browser—including transactions, goals, and bills. Export a backup first if you'd like to keep the current entries.</div></div>
-          <div class="ess-wizard-actions"><button type="button" class="ess-secondary" id="ess-back">Back</button><button type="button" class="ess-primary" id="ess-next">Continue</button><button type="submit" class="ess-primary" id="ess-finish" hidden>Build my demo dashboard</button></div>
+          <div class="ess-step" data-step="0"><h3>How much could your fictional household earn per month?</h3><p>Start with a pretend paycheck to explore your cash-flow dashboard.</p><label>Example monthly take-home pay ($)<input name="income" type="number" min="1" max="1000000" step=".01" value="5200" required></label></div>
+          <div class="ess-step" data-step="1" hidden><h3>What might you spend each month?</h3><p>We'll add these as fictional expenses and create initial budget limits.</p><div class="ess-step-grid"><label>Housing ($)<input name="housing" type="number" min="0" max="1000000" step=".01" value="1450" required></label><label>Groceries ($)<input name="food" type="number" min="0" max="1000000" step=".01" value="420" required></label><label>Transportation ($)<input name="transport" type="number" min="0" max="1000000" step=".01" value="380" required></label><label>Utilities ($)<input name="utilities" type="number" min="0" max="1000000" step=".01" value="150" required></label></div></div>
+          <div class="ess-step" data-step="2" hidden><h3>Choose something worth saving for.</h3><p>Watch progress grow as you update your fictional savings goal.</p><label>Goal name<input name="goal" type="text" maxlength="60" value="Emergency fund" placeholder="Emergency fund" required></label><label>Goal amount ($)<input name="target" type="number" min="1" max="100000000" step=".01" value="10000" required></label><div class="ess-box" id="ess-setup-review" role="status" aria-live="polite"></div><div class="ess-setup-warning" id="ess-setup-warning">Finishing will replace the existing demo dataset in this browser—including transactions, goals, and bills. Export a backup first if you'd like to keep the current entries.</div></div>
+          <p id="ess-setup-status" role="status" aria-live="polite" hidden></p><div class="ess-wizard-actions"><button type="button" class="ess-secondary" id="ess-back">Back</button><button type="button" class="ess-primary" id="ess-next">Continue</button><button type="submit" class="ess-primary" id="ess-finish" hidden>Build my demo dashboard</button></div>
         </form>
       </div>
     </section>`;
@@ -262,10 +262,16 @@
   }
   let step=0;
   const setup=$("#ess-onboarding-form"),steps=$$(".ess-step"),indicators=$$("[data-step-indicator]");
+  function demoSetupBlocked(){return !!(window.moneyRebootCloud?.isActive?.() || window.moneyRebootRecoveryPending?.());}
+  function setupStatus(message){const el=$("#ess-setup-status");el.textContent=message;el.hidden=!message;}
+  function reviewSetup(){const f=setup.elements;const expenses=["housing","food","transport","utilities"].reduce((sum,key)=>sum+Math.round(n(f[key].value)*100),0)/100;const remaining=(Math.round(n(f.income.value)*100)-Math.round(expenses*100))/100;$("#ess-setup-review").textContent=`Example income: ${fmt(n(f.income.value))} · Listed expenses: ${fmt(expenses)} · ${remaining<0?"Shortfall":"Unassigned after listed expenses"}: ${fmt(Math.abs(remaining))}. Other expenses may not be listed.`;}
   function renderStep(){
     steps.forEach((pane,i)=>pane.hidden=i!==step);
     indicators.forEach((badge,i)=>{badge.classList.toggle("current",i===step);badge.classList.toggle("completed",i<step)});
     $("#ess-back").hidden=step===0;$("#ess-next").hidden=step===2;$("#ess-finish").hidden=step!==2;
+    const blocked=demoSetupBlocked();$("#ess-finish").disabled=blocked;
+    setupStatus(blocked?"Starter setup is available only in the local demo. Return to the local demo or finish account recovery before creating sample data.":"");
+    if(step===2)reviewSetup();
   }
   function stepValid(){
     const current=steps[step];
@@ -275,11 +281,15 @@
   $("#ess-back").addEventListener("click",()=>{if(step>0){step--;renderStep();}});
   setup.addEventListener("submit",event=>{
     event.preventDefault();
-    if(!stepValid())return;
+    if(demoSetupBlocked()){setupStatus("Starter setup cannot replace a private plan or run during recovery. Switch to the local demo first.");return;}
+    if(step!==2)return;
+    const invalid=steps.findIndex(pane=>$("input",pane).some(input=>!input.checkValidity()));
+    if(invalid>=0){step=invalid;renderStep();stepValid();return;}
     const f=setup.elements,month=selectedMonth();
     const income=n(f.income.value),housing=n(f.housing.value),food=n(f.food.value),transport=n(f.transport.value),utilities=n(f.utilities.value),target=n(f.target.value),goal=f.goal.value.trim();
     if(!income||!target||!goal||goal.length>60||![housing,food,transport,utilities].every(Number.isFinite)){alert("Please enter valid fictional amounts and a savings goal.");return;}
     if(!confirm("Replace all current browser demo data with this fictional starter setup? Export a backup first if you'd like to keep your existing entries."))return;
+    if(demoSetupBlocked())return;
     data=blank();data.tx=[{date:`${month}-01`,name:"Sample monthly paycheck",amount:income,type:"Income",category:"Other"}];
     for(const [label,amount,category] of [["Sample rent / housing",housing,"Housing"],["Sample groceries",food,"Food"],["Sample transportation",transport,"Transport"],["Sample utilities",utilities,"Utilities"]]){
       if(amount>0)data.tx.push({date:`${month}-01`,name:label,amount,type:"Expense",category});
