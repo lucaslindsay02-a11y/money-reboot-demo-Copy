@@ -23,3 +23,11 @@ No real customer charges, live payments, tax registrations, subscription renewal
 79 local Node tests passed, including 10 new lifecycle/recovery tests using a signed synthetic webhook and mocked Stripe/Supabase responses; no real data or charge was used. Read-only Stripe API checks confirmed the shape and amounts of a previously existing fictional test-clock renewal invoice, invoice payment, captured charge, and complete dispute/warning lists. These tests are not a real authenticated browser checkout or an actual failed renewal, dispute, or refund against a linked test account.
 
 Production blockers remain: authenticated payment and renewal recovery tests; reviewed handling of concurrent/reordered events and ownership transitions; production authorization and secure Academy progress; legally confirmed tax setup (sandbox previews returned not_collecting); real customer terms and privacy review. No production Stripe access is enabled.
+
+## Verified rollout
+
+- Code release `51d711ba453e54ed897f714ef73e5e474b5b39f1`; all three GitHub Actions workflows completed successfully, including browser QA.
+- Both Supabase functions deployed as version 16 and their downloaded sources match the release; webhook GET returned test/ready; unsigned webhook returned 400; unauthenticated billing request returned 401.
+- Stripe sandbox webhook endpoint verified enabled with all original events plus the six added asynchronous payment and risk events. The signing secret and URL were not changed.
+- Render deployment `dep-dcgvp2utlv9c73ffm790` is live; public index and recovery JS were retrieved and byte-compared to the release source.
+- Existing subscriptions, charges, tax registrations and customer accounts were left untouched. A real authenticated sandbox checkout/renewal/refund/dispute lifecycle is still required before any live billing activation.
