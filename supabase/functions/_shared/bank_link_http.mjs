@@ -52,6 +52,7 @@ export function createSandboxLinkHandler({service,origin,enabled=false}){
   try{body=await boundedBody(request);}catch{return json(400,{error:"invalid_request"});}
   if(!body||Array.isArray(body)||typeof body!=="object")return json(400,{error:"invalid_request"});
   try{
+   if(body.action==="resume"&&Object.keys(body).length===1)return json(200,await service.resume(request));
    if(body.action==="start"&&Object.keys(body).length===1)return json(200,await service.start(request));
    if(body.action==="complete"&&Object.keys(body).length===2&&uuid(body.intentId))return json(200,await service.complete(request,body.intentId));
    return json(400,{error:"invalid_request"});
