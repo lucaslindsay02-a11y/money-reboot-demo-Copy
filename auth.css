@@ -37,3 +37,16 @@ body.mr-nav-ready header>#mr-account-menu #mr-account-email{font-size:11px;max-w
 }
 @media(max-width:430px){#mr-account-dialog .mr-account-card{padding:24px 19px}#mr-account-menu button{font-size:11px}}
 @media(prefers-reduced-motion:reduce){#mr-account-dialog::backdrop{backdrop-filter:none}}
+
+/* Account closure request — private beta */
+#mr-account-privacy[hidden],#mr-account-privacy [hidden],#mr-account-privacy-open[hidden]{display:none!important}
+#mr-account-privacy{width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;padding:0;border:1px solid #345f49;border-radius:18px;background:#101c16;color:#e5f8ec}
+#mr-account-privacy::backdrop{background:#020905e6;backdrop-filter:blur(4px)}
+#mr-account-privacy .mr-account-card{position:relative;padding:28px}
+#mr-account-privacy h3{font-size:16px;margin:22px 0 8px}
+#mr-account-privacy p{font-size:13px;color:#c4d8cb;line-height:1.6}
+#mr-privacy-state{border:1px solid #3b5e4a;padding:12px;border-radius:10px}
+#mr-account-privacy button:not(#mr-privacy-close){display:block;width:100%;min-height:42px;margin-top:8px;padding:10px;border-radius:10px;border:1px solid #3f7054;background:#173928;color:#d9f5e3}
+#mr-account-privacy #mr-privacy-request{background:#3b251d;border-color:#91654b;color:#ffe0c9}
+#mr-privacy-close{position:absolute;top:12px;right:12px;min-width:36px;min-height:36px;color:inherit;background:none;border:1px solid transparent;font-size:24px}
+#mr-account-privacy button:focus-visible{outline:2px solid #76e6a6;outline-offset:3px}

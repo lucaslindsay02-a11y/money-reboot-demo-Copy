@@ -356,6 +356,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         # UI-only: do NOT submit credentials or create accounts in this smoke test.
         login = self.page.locator("#mr-account-open")
         expect(login).to_be_visible()
+        expect(self.page.locator("#mr-account-privacy-open")).to_be_hidden()
         login.click()
         dialog = self.page.locator("#mr-account-dialog")
         expect(dialog).to_be_visible()
@@ -417,6 +418,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(dialog).to_be_visible()
         expect(self.page.locator("#mr-account-title")).to_have_text("Set a new password.")
         expect(self.page.locator("#mr-account-email")).to_be_hidden()
+        expect(self.page.locator("#mr-account-privacy-open")).to_be_hidden()
         expect(self.page.locator("#mr-cloud-toolbar")).to_be_hidden()
         self.assertTrue(self.page.evaluate("window.moneyRebootRecoveryPending()"))
         # A failed cancellation must keep the recovery session isolated.

@@ -7,14 +7,14 @@ import {strict as assert} from "node:assert";
 const clone = value => JSON.parse(JSON.stringify(value));
 function empty() {return {tx:[],budget:{},goal:[],debt:[],sub:[],assets:[],bills:[],billPaid:{},review:{},paycheckPlans:[]};}
 function harness() {
-  const files = new Map(), nodes = new Map(), events = {};
-  let userId = "accountA", consent = true, fail = false, pendingSave=null, pendingSession=null, appData = {...empty(),tx:[{name:"Fictional Local",amount:10,date:"2026-12-13",type:"Expense",category:"Food"}]};
+  const files = new Map(), nodes = new Map(), events = {}, downloads=[], blobs=new Map();
+  let userId = "accountA", consent = true, fail = false, pendingSave=null, pendingSession=null, pendingLoad=null, appData = {...empty(),tx:[{name:"Fictional Local",amount:10,date:"2026-12-13",type:"Expense",category:"Food"}]};
   function element(tag="div"){
     const handlers = {}; let id="",html="";
     const e = {
       tagName:tag.toUpperCase(),hidden:false,disabled:false,checked:false,textContent:"",open:false,
       classList:{toggle(){}},addEventListener(name,fn){(handlers[name]??=[]).push(fn)},
-      async click(){for(const fn of (handlers.click||[]))await fn({target:e,preventDefault(){}});},
+      async click(){if(e.tagName==="A"&&e.download)downloads.push({name:e.download,body:blobs.get(e.href)});for(const fn of (handlers.click||[]))await fn({target:e,preventDefault(){}});},
       async change(){for(const fn of (handlers.change||[]))await fn({target:e});},
       after(){},showModal(){this.open=true},close(){this.open=false},setAttribute(){},
     };
@@ -40,7 +40,9 @@ function harness() {
       async load(){
         if(disposed||userId!==pinned)throw Error("Account changed");
         const saved=files.get(pinned);revision=saved?.revision??null;
-        return {document:saved?clone(saved.payload):null,revision};
+        const result={document:saved?clone(saved.payload):null,revision};
+        if(pendingLoad){const wait=pendingLoad;pendingLoad=null;await wait;}
+        return result;
       },
       async save(payload){
         if(fail)throw Error("Network failed");
@@ -61,11 +63,14 @@ function harness() {
   }
   const script=readFileSync(new URL("../cloud/cloud_workspace.mjs",import.meta.url),"utf8")
     .replace(/^import\s+\{[^}]+\}\s+from\s+"[^"]+";\n/m,"");
-  runInNewContext(script,{window,document,createCloudDocumentStore:createStore,emptyCloudDocument:empty,console});
+  runInNewContext(script,{window,document,createCloudDocumentStore:createStore,emptyCloudDocument:empty,console,
+    Blob:class{constructor(parts){this.body=parts.join("");}},
+    URL:{createObjectURL(blob){const id="blob:"+blobs.size;blobs.set(id,blob.body);return id;},revokeObjectURL:id=>blobs.delete(id)},
+    setTimeout:fn=>fn()});
   const tick=async()=>{for(let i=0;i<15;i++)await Promise.resolve();};
   const $=id=>nodes.get("#"+id);
   return {
-    tick,$,files,window,app,
+    tick,$,files,window,app,downloads,
     get data(){return appData},
     unload(){
       const event={prevented:false,preventDefault(){this.prevented=true},returnValue:null};
@@ -74,6 +79,7 @@ function harness() {
     },
     set user(value){userId=value;events["moneyreboot:auth"]({detail:{userId:value}})},
     delaySave(){let release;pendingSave=new Promise(r=>release=r);return release;},
+    delayLoad(){let release;pendingLoad=new Promise(r=>release=r);return release;},
     delaySession(){let release;pendingSession=new Promise(r=>release=r);return release;},
     pagehide(){events.pagehide?.({persisted:true});},
     pageshow(){events.pageshow?.({persisted:true});},
@@ -203,4 +209,41 @@ test("late browser-history identity lookup cannot resurrect a signed-out account
   assert.equal(h.$("mr-cloud-toolbar").hidden,true);
   assert.equal(h.window.moneyRebootCloud.isActive(),false);
   assert.equal(h.data.tx[0].name,"Fictional Local");
+});
+
+
+test("saved-plan export excludes unsaved draft and local demo, and preserves optimistic revision",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+  h.edit("Saved entry");await h.$("mr-cloud-save").click();await h.tick();
+  h.edit("Unsaved draft");
+  // Another device saves after our draft was opened.
+  const row=h.files.get("accountA");
+  row.revision++;
+  row.payload.tx=[{name:"Other device saved",amount:20}];
+  row.payload.unexpected="NOT PART OF BACKUP";
+  await h.$("mr-cloud-export").click();await h.tick();
+  assert.equal(h.downloads.length,1);
+  const backup=JSON.parse(h.downloads[0].body);
+  assert.equal(h.downloads[0].name,"money-reboot-saved-plan.json");
+  assert.equal(backup.tx[0].name,"Other device saved");
+  assert.equal("unexpected" in backup,false);
+  assert.deepEqual(h.data.tx.map(x=>x.name),["Saved entry","Unsaved draft"]);
+  assert.match(h.$("mr-cloud-pill").textContent,/Not saved/);
+  // Downloading a newer saved copy must NOT update the old draft's revision.
+  await h.$("mr-cloud-save").click();await h.tick();
+  assert.match(h.$("mr-cloud-state").textContent,/failed or conflicted/);
+  assert.equal(h.files.get("accountA").payload.tx[0].name,"Other device saved");
+});
+
+test("late saved-plan response cannot download data after account switch",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+  h.edit("Account A");await h.$("mr-cloud-save").click();await h.tick();
+  const release=h.delayLoad();
+  await h.$("mr-cloud-export").click();await h.tick();
+  h.user="accountB";await h.tick();
+  release();await h.tick();
+  assert.equal(h.downloads.length,0);
+  assert.equal(h.data.tx[0].name,"Fictional Local");
+  assert.equal(h.$("mr-cloud-export").hidden,false); // parent is hidden without a saved plan
+  assert.equal(h.$("mr-cloud-delete-wrap").hidden,true);
 });

@@ -51,7 +51,10 @@ dialog.innerHTML =
   '<p>Reopen it from this account. Your current browser demo will be preserved separately.</p>' +
   '<button id="mr-cloud-open" class="mr-cloud-primary" type="button">Open Future Planner</button>' +
   '</div>' +
-  '<div id="mr-cloud-delete-wrap" hidden><button id="mr-cloud-delete" type="button">Delete saved plan</button></div>' +
+  '<div id="mr-cloud-delete-wrap" hidden><h3>Saved data</h3>' +
+  '<p>Download the last saved account plan or permanently delete it. Downloads exclude unsaved edits and stay on your device. These actions do not delete your login or manage billing.</p>' +
+  '<button id="mr-cloud-export" type="button">Download saved plan (JSON)</button>' +
+  '<button id="mr-cloud-delete" type="button">Delete saved plan</button></div>' +
   '<p class="mr-cloud-small">Beta limitation: This is not yet approved for real financial information. No bank access or money movement. Keep an exported copy of any demo test work.</p>' +
   '</div>';
 document.body.append(dialog);
@@ -101,8 +104,7 @@ function renderState() {
   pill.textContent = active ? (dirty ? "Cloud draft · Not saved" : "Future Planner · Saved") :
     ready ? (exists ? "Cloud ready · Local demo" : "Cloud not started") : "Checking cloud…";
   pill.classList.toggle("mr-cloud-pill-warning", active && dirty);
-  const headline = busy ? "Checking your saved plan…" :
-    currentMessage || (active ? dirty ?
+  const headline = currentMessage || (busy ? "Working on your saved plan…" : "") || (active ? dirty ?
       "Unsaved changes. Select Save to Cloud before switching accounts or leaving." :
       "Future Planner is open. Changes are saved only after you select Save to Cloud." :
       !ready ? "Checking your account storage…" :
@@ -120,6 +122,7 @@ function renderState() {
   $("#mr-cloud-copy").disabled = busy || !consent.checked;
   $("#mr-cloud-open").disabled = busy;
   $("#mr-cloud-delete").disabled = busy;
+  $("#mr-cloud-export").disabled = busy;
 }
 function updateDemoNotices() {
   if (banner) {
@@ -264,6 +267,36 @@ function leaveCloud() {
   restoreLocal();
   status("Local browser demo restored. Your saved plan remains in the cloud.");
 }
+async function exportCloud() {
+  if (!ready || !store || !exists || busy || !accountId || window.moneyRebootRecoveryPending?.()) return;
+  const attempt=epoch, owner=accountId, authClient=window.moneyRebootAuthClient;
+  let reader=null;
+  busy=true;status("Retrieving the last saved account plan…");
+  try {
+    // A new reader deliberately does not advance the draft's revision. A
+    // backup of a newer remote copy must not make an old draft safe to overwrite.
+    reader=createCloudDocumentStore(authClient,owner);
+    const result=await reader.load();
+    if(attempt!==epoch||owner!==accountId||window.moneyRebootRecoveryPending?.())return;
+    if(!result.document)throw new Error("Saved plan not found");
+    const data=normalized(result.document);
+    // The backup contains only known financial collections, not the auth
+    // session, account identifier, token, or unknown top-level properties.
+    const backup={};
+    for(const key of Object.keys(emptyCloudDocument()))backup[key]=data[key];
+    const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    try{link.href=url;link.download="money-reboot-saved-plan.json";link.click();}
+    finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    status("Download started for your last saved plan. Your current draft is unchanged.");
+  } catch(_) {
+    if(attempt===epoch)status("Could not download the saved plan. Your draft and cloud data are unchanged.");
+  } finally {
+    reader?.dispose();
+    if(attempt===epoch){busy=false;renderState();}
+  }
+}
 async function deleteCloud() {
   if (!ready || !store || !exists || busy) return;
   if (!window.confirm("Permanently delete your saved Future Planner plan? This cannot be undone. Your browser demo remains unchanged.")) return;
@@ -291,6 +324,7 @@ $("#mr-cloud-reload").addEventListener("click",()=>{void reloadCloud();});
 $("#mr-cloud-local").addEventListener("click",leaveCloud);
 $("#mr-cloud-open").addEventListener("click",()=>{void openCloud();});
 $("#mr-cloud-delete").addEventListener("click",()=>{void deleteCloud();});
+$("#mr-cloud-export").addEventListener("click",()=>{void exportCloud();});
 
 window.moneyRebootCloud = {
   isActive: () => active,

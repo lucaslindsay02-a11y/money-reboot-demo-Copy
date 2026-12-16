@@ -1,0 +1,3 @@
+alter policy mr_deletion_request_select on public.money_reboot_deletion_requests using ((select auth.uid())=user_id and coalesce((select auth.jwt())->>'is_anonymous','false')='false');
+alter policy mr_deletion_request_insert on public.money_reboot_deletion_requests with check ((select auth.uid())=user_id and coalesce((select auth.jwt())->>'is_anonymous','false')='false' and status='pending');
+alter policy mr_deletion_request_cancel on public.money_reboot_deletion_requests using ((select auth.uid())=user_id and coalesce((select auth.jwt())->>'is_anonymous','false')='false' and status='pending');
