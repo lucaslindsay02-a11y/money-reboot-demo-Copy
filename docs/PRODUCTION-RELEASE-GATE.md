@@ -1,0 +1,31 @@
+# Production release acceptance gate
+
+Recorded December 15, 2026. Public preview only; do not enable live payments or invite real financial data until all gates pass. This checklist is an acceptance specification, not evidence that tests have run.
+
+## Verified evidence
+- Preview release be8970c6645cb9be49bc8dec6aa22030add0883a: Family Pack billing contract, Academy progress contract, and CI/manual QA workflows reported success.
+- Pricing evidence: see STRIPE-LAUNCH-PRICING.md. Basic $6.99, Plus $11.99, Family add-on $2.99 monthly before applicable tax. Sandbox previews do not establish live tax compliance.
+- Render reported preview release live. Automated workflow success does not establish authenticated production readiness.
+
+## Required acceptance tests
+| Gate | Test and required result | Status |
+|---|---|---|
+| Email | Configure verified sender and HTTPS callback; external authorized tester receives signup and recovery links; expired links fail safely | Pending |
+| Identity | Confirm email, log in/out, refresh, reset password; verify session changes clear account-specific UI | Pending |
+| Isolation | Two authorized test accounts with synthetic records; A cannot read, mutate or delete B's data via UI or direct API; unauthenticated requests denied | Pending |
+| Data lifecycle | Explicit migration consent, export only own records, deletion and retention policy verified; no demo data silently migrated | Pending |
+| Billing | Authenticated sandbox checkout at each current price; success, cancel, failed payment, duplicate click, retry, webhook replay, cancellation and entitlement revocation | Pending |
+| Academy | Parent authorization and age-appropriate privacy review; sequential progression enforced server-side; family entitlement cannot be bypassed | Pending |
+| Privacy | Review customer terms, privacy disclosures, child-data handling, support contact, retention and incident response | Pending |
+| Tax | Confirm merchant registration obligations and product classification; verify live tax setup before charges | Pending |
+| Accessibility | Keyboard navigation, focus, screen reader labels, mobile viewport and contrast; no blocked core flows | Pending |
+| Operations | Verify backup/restore, error monitoring without financial data leakage, rollback and support procedures | Pending |
+
+## Release order
+1. Keep public preview fictional-data-only while configuring identity and private beta.
+2. Execute authorized synthetic-data tests; record commit, environment, date, expected and actual results for each gate.
+3. Resolve failures; repeat affected tests. Never use real customer financial records in test fixtures.
+4. Obtain owner approval for production activation and any paid marketing spend.
+5. Enable production only after all required gates pass; verify live configuration without unauthorized charges.
+
+Stop rollout if identity, data isolation, payment amount, entitlement, tax, or privacy checks fail. Keep test and production credentials separate. Never publish secrets or disable email verification to bypass sender setup.
