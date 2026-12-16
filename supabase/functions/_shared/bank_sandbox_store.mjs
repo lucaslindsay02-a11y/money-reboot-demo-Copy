@@ -8,7 +8,7 @@ function binding({owner,session,connectionId}){
  return {p_owner:owner,p_session:session,p_connection:connectionId};
 }
 export function createBankSandboxStore(client){
- if(typeof window!=="undefined"||typeof client?.rpc!=="function")throw fail("storage_not_configured");
+ if(typeof document!=="undefined"||typeof client?.rpc!=="function")throw fail("storage_not_configured");
  async function rpc(name,args){
   let result;
   try{result=await client.rpc(name,args);}catch{throw fail("bank_storage_unavailable");}
@@ -33,3 +33,4 @@ export function createBankSandboxStore(client){
  }
  return Object.freeze({readActive,commitSync});
 }
+
