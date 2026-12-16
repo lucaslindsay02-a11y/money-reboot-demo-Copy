@@ -18,24 +18,14 @@ jobs:
 
   staged-webhook-database:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: ephemeral-test-only
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - name: Verify sandbox CAS with disposable PostgreSQL
-        env:
-          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          run_sql() { docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1; }
+          sudo systemctl start postgresql.service
+          sudo -u postgres createdb money_reboot_family_fixture
+          run_sql() { sudo -u postgres psql -d money_reboot_family_fixture -v ON_ERROR_STOP=1; }
           run_sql < tests/academy_db_fixture.sql
           echo 'create role service_role nologin bypassrls;' | run_sql
           for script in \
