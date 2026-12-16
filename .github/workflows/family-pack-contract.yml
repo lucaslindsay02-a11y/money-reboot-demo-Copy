@@ -54,3 +54,6 @@ jobs:
           run_sql < tests/session_guard_fixture.sql
           run_sql < supabase/migrations/20261216195929_require_current_authenticated_session.sql
           run_sql < tests/session_guard_security.sql
+
+          run_sql < docs/staging/closure_checkout_lock.sql
+          run_sql < tests/closure_checkout_security.sql
