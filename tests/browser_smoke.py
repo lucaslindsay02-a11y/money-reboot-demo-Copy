@@ -444,6 +444,8 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.get_by_role("link", name="Explore Academy")).to_be_visible()
         self.page.set_viewport_size({"width": 1365, "height": 900})
         self.page.get_by_role("link", name="Explore the free demo").click()
+        expect(self.page.get_by_role("heading", name="Your money. In focus.")).to_be_visible()
+        self.page.get_by_role("button", name="Open navigation menu").click()
         expect(self.page.locator("#nav")).to_be_visible()
         self.assert_no_errors()
 
