@@ -23,7 +23,7 @@ const order={action:"checkout",plan:"basic",pricingVersion:catalog.pricingVersio
 const familyOrder={...order,expectedCents:998,familyPack:true};
 const familyPrice={...price,id:"price_1Un2kj3sMfEtaFyhiJTShlgf",product:"prod_Vog64tgiAwlrSA",unit_amount:299};
 const familyEnv={MONEY_REBOOT_TEST_FAMILY_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_QA_USER_ID:uid};
-function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyPriceOverride=familyPrice,denyReserve=false,strictPriorHold=false,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
+function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyEligible=false,familyPriceOverride=familyPrice,denyReserve=false,strictPriorHold=false,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
  const calls=[];
  const hold={plan:"basic",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+(35-holdAgeMinutes)*60000).toISOString()};
  let reserved=false,released=false;
@@ -33,7 +33,7 @@ function billingFixture({local=member(),subscriptions=list([stripeSub()]),previo
   if(path==="/auth/v1/user")return json(authUser);
   if(path==="/rest/v1/money_reboot_memberships")return json(local?[local]:[]);
   if(path==="/v1/subscriptions"){if(failList)return json({},503);assert.equal(u.searchParams.get("customer"),customer);assert.equal(u.searchParams.get("status"),"all");return json(subscriptions);}
-  if(path.includes("money_reboot_family_test_eligible"))return familyRpcReady?json(false):json({},404);
+  if(path.includes("money_reboot_family_test_eligible"))return familyRpcReady?json(familyEligible):json({},404);
   if(path.includes("money_reboot_checkout_reservations")){
    if(opts.method==="PATCH"&&u.searchParams.get("session_id")?.startsWith("eq.")){
     if(changedReservation)return json([]);
@@ -363,5 +363,26 @@ test("uncertain current state and reservation CAS failure never create a replace
   assert.notEqual((await f.request(order)).status,200);
   assert.equal(f.calls.filter(c=>c.path==="/v1/checkout/sessions").length,0);
   if(opts.changedReservation)assert.equal(f.calls.filter(c=>c.path.includes("reserve_checkout")).length,0);
+ }
+});
+
+test("membership summary is read-only and shows existing Family even with new checkout disabled",async()=>{
+ const base={local:member("active"),subscriptions:list([{...stripeSub("active"),cancel_at_period_end:true}]),featureEnv:{...familyEnv,MONEY_REBOOT_TEST_FAMILY_ENABLED:"false"},familyEligible:true};
+ const f=billingFixture(base);
+ const response=await(await f.request({action:"status",userId:other})).json();
+ assert.equal(response.familyMembership,true);
+ assert.equal(response.cancellationScheduled,true);
+ assert.equal(response.familyCheckoutReady,false);
+ assert.equal(response.canStartCheckout,false);
+ assert.equal(response.expiresAt,base.local.current_period_end);
+ assert.equal(response.checkoutSetupIssue,undefined);
+ const lookup=f.calls.find(c=>c.path.includes("money_reboot_family_test_eligible"));
+ assert.deepEqual(JSON.parse(lookup.body),{p_user_id:uid});
+ assert.ok(!f.calls.some(c=>c.path.includes("reserve_checkout")||c.path==="/v1/checkout/sessions"));
+ for(const overrides of [{featureEnv:{}},{familyRpcReady:false},{local:member("past_due")},{featureEnv:{...familyEnv,MONEY_REBOOT_TEST_FAMILY_QA_USER_ID:other}},{subscriptions:list([{...stripeSub("active"),metadata:{money_reboot_user_id:other}}])}]){
+  const g=billingFixture({...base,...overrides});
+  const status=await(await g.request({action:"status"})).json();
+  assert.equal(status.familyMembership,null);
+  assert.notEqual(status.familyMembership,true);
  }
 });
