@@ -10,8 +10,8 @@ button.id="mr-account-privacy-open";button.type="button";button.textContent="Dat
 menu.append(button);
 const dialog=document.createElement("dialog");dialog.id="mr-account-privacy";dialog.setAttribute("aria-labelledby","mr-privacy-title");
 dialog.innerHTML='<div class="mr-account-card"><button id="mr-privacy-close" type="button" aria-label="Close data and privacy window">×</button>'+
- '<h2 id="mr-privacy-title">Data & privacy</h2><p>Download or delete your saved fictional plan in Future Planner. Your local demo is separate.</p>'+
- '<h3>Request account closure</h3><p>A closure request is recorded for manual review. It does not immediately delete your account, erase backups, or cancel a subscription. Billing and identity must be verified before closure.</p>'+
+ '<h2 id="mr-privacy-title">Data & privacy</h2><p>Download, restore or delete your saved fictional plan. Your local demo is separate.</p><button id="mr-privacy-plan-tools" type="button">Open saved plan tools</button>'+
+ '<h3>Request account closure</h3><p>A closure request is recorded for manual review. It does not immediately delete your account, erase backups, or cancel a subscription. Billing and identity must be verified before closure. New subscription checkout is paused while a request is pending. You can still manage existing billing.</p>'+
  '<p id="mr-privacy-state" role="status" aria-live="polite"></p>'+
  '<button id="mr-privacy-request" class="mr-account-primary" type="button" hidden>Request account deletion</button>'+
  '<button id="mr-privacy-cancel" type="button" hidden>Cancel pending request</button>'+
@@ -26,6 +26,7 @@ function render(message){
  requestButton.hidden=busy||!known||!!row||!owner||recovering();
  cancelButton.hidden=busy||!known||row?.status!=="pending"||!owner||recovering();
  refreshButton.disabled=busy;
+ $("mr-privacy-plan-tools").disabled=busy||!owner||recovering();
 }
 function changeIdentity(next){
  next=recovering()?null:next;
@@ -81,6 +82,17 @@ async function operate(action){
 button.addEventListener("click",()=>{if(!owner||recovering())return;dialog.showModal();void operate("load");});
 $("mr-privacy-close").addEventListener("click",()=>dialog.close());
 refreshButton.addEventListener("click",()=>{void operate("load");});
+$("mr-privacy-plan-tools").addEventListener("click",async()=>{
+ if(busy||!owner||recovering())return;
+ const id=owner,attempt=++sequence;
+ busy=true;render("Verifying your account before opening saved plan tools…");
+ try{
+  await authorize(id,attempt);assertCurrent(id,attempt);
+  if(window.moneyRebootCloud?.openPrivacyTools?.(id)!==true)throw Error("Plan tools unavailable");
+  dialog.close();
+ }catch{if(sequence===attempt)render("Could not open your saved plan tools. Refresh or use Future Planner.");}
+ finally{if(sequence===attempt){busy=false;render(state.textContent);}}
+});
 requestButton.addEventListener("click",()=>{void operate("request");});
 cancelButton.addEventListener("click",()=>{void operate("cancel");});
 window.addEventListener("moneyreboot:auth",e=>changeIdentity(e.detail?.userId||null));
