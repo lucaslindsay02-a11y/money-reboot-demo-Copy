@@ -28,12 +28,12 @@ function billingMock({pendingPrice,failOnCreate=false,plan="basic"}={}){
   if(path==="/auth/v1/user")return json({id:uid,email:"synthetic@example.invalid",email_confirmed_at:"verified"});
   if(path==="/rest/v1/money_reboot_memberships")return json([]);
   if(path==="/rest/v1/rpc/money_reboot_reserve_checkout")return json(!pendingPrice);
-  if(path==="/rest/v1/money_reboot_checkout_reservations")return json(opts.method==="PATCH"?null:[hold]);
+  if(path==="/rest/v1/money_reboot_checkout_reservations")return json(opts.method==="PATCH"?[{...hold,...JSON.parse(opts.body)}]:[hold]);
   if(path==="/v1/checkout/sessions/cs_test_legacy")return json({livemode:false,status:"open",client_reference_id:uid,mode:"subscription",url:"https://checkout.stripe.com/c/pay/cs_test_legacy",line_items:{has_more:false,data:[{quantity:1,price:pendingPrice}]}});
   if(path.startsWith("/v1/prices/")){const found=Object.values(catalog.plans).find(p=>path.endsWith(p.priceId));return json(price(found));}
   if(path==="/v1/checkout/sessions"){
    if(failOnCreate)throw Error("simulated lost response");
-   return json({id:"cs_test_synthetic",livemode:false,url:"https://checkout.stripe.com/c/pay/cs_test_synthetic"});
+   return json({id:"cs_test_synthetic",livemode:false,client_reference_id:uid,mode:"subscription",status:"open",expires_at:Number(new URLSearchParams(opts.body).get("expires_at")),url:"https://checkout.stripe.com/c/pay/cs_test_synthetic"});
   }
   throw Error("Unexpected mock request "+path);
  });

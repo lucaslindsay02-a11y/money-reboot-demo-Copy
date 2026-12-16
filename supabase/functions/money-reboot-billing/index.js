@@ -110,10 +110,22 @@ async function reserve(id,plan){
   method:"POST",body:JSON.stringify({p_user_id:id,p_plan:plan})
  })===true;
 }
-async function updatePending(id,fields){
- await requestJson("/rest/v1/money_reboot_checkout_reservations?user_id=eq."+encodeURIComponent(id),{
-  method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(fields)
+// Only the specific unsaved reservation generation may be finalized or released.
+async function updatePending(id,hold,fields){
+ if(!hold?.created_at)throw Error("Missing reservation generation");
+ const rows=await requestJson("/rest/v1/money_reboot_checkout_reservations?user_id=eq."+encodeURIComponent(id)+
+  "&created_at=eq."+encodeURIComponent(hold.created_at)+"&session_id=is.null&select=session_id,expires_at,created_at",{
+  method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify(fields)
  });
+ if(!Array.isArray(rows)||rows.length!==1||rows[0].created_at!==hold.created_at)
+  throw Error("Checkout reservation changed");
+ if(fields.session_id&&rows[0].session_id!==fields.session_id)throw Error("Checkout session not recorded");
+}
+// A null session ID is ambiguous, not proof Stripe never created one.
+// A zero timestamp is reserved for a confirmed pre-Stripe release.
+function unresolvedReservation(hold){
+ return !!hold&&!hold.session_id&&Date.parse(hold.expires_at)!==0&&
+   !(Date.parse(hold.expires_at)>Date.now());
 }
 function priceMatches(price,plan){
  const expected=PRICE[plan];
@@ -134,6 +146,7 @@ async function checkout(user,plan,pricingVersion,expectedCents){
  // A completed Checkout can outlive the local reservation if a webhook is
  // delayed. Do not replace an old completed session before ownership sync.
  const previous=await pending(user.id);
+ if(unresolvedReservation(previous))return reply(409,{error:"An earlier test checkout could not be confirmed. Billing support must reconcile it before a new purchase."});
  if(previous?.session_id&&Date.parse(previous.expires_at)<=Date.now()){
   const historical=await stripe("GET","/checkout/sessions/"+encodeURIComponent(previous.session_id));
   if(historical.livemode!==false||historical.client_reference_id!==user.id||historical.mode!=="subscription")
@@ -159,13 +172,18 @@ async function checkout(user,plan,pricingVersion,expectedCents){
   }
   return reply(409,{error:"A test checkout is already in progress. Try again after it expires."});
  }
- let sessionRequested=false;
+ let sessionRequested=false,hold=null;
  try{
+  const claimedHold=await pending(user.id);
+  if(!claimedHold||claimedHold.plan!==plan||claimedHold.session_id||!claimedHold.created_at||!(Date.parse(claimedHold.expires_at)>Date.now()))throw Error("Checkout reservation could not be verified");
+  hold=claimedHold;
   const price=await stripe("GET","/prices/"+encodeURIComponent(PRICE[plan].id));
   if(!priceMatches(price,plan))throw Error("Configured sandbox price does not match approved plan");
-  const hold=await pending(user.id);
-  if(!hold||hold.plan!==plan||!hold.created_at||Date.parse(hold.expires_at)<=Date.now())throw Error("Checkout reservation could not be verified");
-  const expires=Math.floor(Date.now()/1000)+32*60;
+  // Use the reservation's original expiry, not a fresh clock which could
+  // extend Stripe's session past the database hold. Require a full 30-minute
+  // Stripe checkout window with an additional minute of request margin.
+  const expires=Math.floor(Date.parse(hold.expires_at)/1000)-180;
+  if(expires<Math.floor(Date.now()/1000)+31*60)throw Error("Checkout reservation is too old");
   const params={
    mode:"subscription",
    "line_items[0][price]":price.id,
@@ -185,16 +203,19 @@ async function checkout(user,plan,pricingVersion,expectedCents){
   sessionRequested=true; // a lost response may still mean Stripe created a session
   const session=await stripe("POST","/checkout/sessions",params,
    "moneyreboot-"+user.id+"-"+plan+"-"+String(hold?.created_at||""));
-  if(session.livemode!==false || !session.id?.startsWith("cs_test_") || !session.url)
+  if(session.livemode!==false || !session.id?.startsWith("cs_test_") ||
+     session.client_reference_id!==user.id || session.mode!=="subscription" || session.status!=="open" ||
+     session.expires_at!==expires || typeof session.url!=="string" || !session.url.startsWith("https://checkout.stripe.com/"))
    throw Error("Unexpected Stripe checkout session");
-  await updatePending(user.id,{session_id:session.id,expires_at:new Date(expires*1000).toISOString()});
+  await updatePending(user.id,hold,{session_id:session.id});
   return reply(200,{url:session.url,environment:"test"});
  }catch(error){
   // Never release a reservation for a Stripe session that might still be open.
-  // The 35-minute database hold outlasts the 32-minute Stripe session expiry.
-  if(!sessionRequested){try{await updatePending(user.id,{expires_at:new Date(0).toISOString()});}catch(_){}}
+  // The original database hold outlasts Stripe expiry. Ambiguous null-session
+  // reservations remain blocked after expiry until reconciliation.
+  if(!sessionRequested&&hold&&!hold.session_id){try{await updatePending(user.id,hold,{expires_at:new Date(0).toISOString()});}catch(_){}}
   console.error("Money Reboot test checkout failed:",String(error?.message||"unknown"));
-  return reply(503,{error:"Test checkout could not be confirmed. If a checkout was created, its reservation will expire before a retry."});
+  return reply(503,{error:"Test checkout could not be confirmed. If an earlier checkout cannot be verified, billing support must review it before another purchase."});
  }
 }
 async function portal(user){
@@ -229,7 +250,9 @@ Deno.serve(async request=>{
   if(!body||typeof body!=="object"||Array.isArray(body))return reply(400,{error:"Invalid request"});
   if(body.action==="status"){
    const m=await ownMembership(user.id);
-   const options=await accessOptions(m,user.id);
+   let options=await accessOptions(m,user.id);
+   if(options.canStartCheckout&&unresolvedReservation(await pending(user.id)))
+    options={...options,canStartCheckout:false,billingState:"review_required"};
    const permitted=m?.billing_mode==="test" && m?.status==="active" && Date.parse(m.current_period_end)>Date.now()&&options.billingState==="active";
    return reply(200,{environment:"test",checkoutReady:ready(),pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},checkoutSetupIssue:checkoutSetupIssue(),membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null,...options});
   }

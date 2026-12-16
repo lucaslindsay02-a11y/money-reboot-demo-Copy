@@ -20,21 +20,21 @@ function load(slug,fetch){
 const member=(status="past_due")=>({billing_mode:"test",status,plan:"basic",stripe_customer_id:customer,stripe_subscription_id:subID,current_period_end:new Date(Date.now()+3600000).toISOString()});
 const stripeSub=(status="past_due")=>({id:subID,customer,livemode:false,status,metadata:{money_reboot_user_id:uid}});
 const order={action:"checkout",plan:"basic",pricingVersion:catalog.pricingVersion,expectedCents:699};
-function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false}={}){
+function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false}={}){
  const calls=[];
- const hold={plan:"basic",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+35*60000).toISOString()};
+ const hold={plan:"basic",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+(35-holdAgeMinutes)*60000).toISOString()};
  let reserved=false;
  const handler=load("money-reboot-billing",async(url,opts={})=>{
   const u=new URL(url),path=u.pathname;
-  calls.push({path,body:opts.body});
+  calls.push({path,body:opts.body,method:opts.method,query:u.search});
   if(path==="/auth/v1/user")return json({id:uid,email:"synthetic@example.invalid",email_confirmed_at:"verified"});
   if(path==="/rest/v1/money_reboot_memberships")return json(local?[local]:[]);
   if(path==="/v1/subscriptions"){if(failList)return json({},503);assert.equal(u.searchParams.get("customer"),customer);assert.equal(u.searchParams.get("status"),"all");return json(subscriptions);}
-  if(path.includes("money_reboot_checkout_reservations"))return json(opts.method==="PATCH"?null:reserved?[hold]:previous?[previous]:[]);
+  if(path.includes("money_reboot_checkout_reservations"))return json(opts.method==="PATCH"?(changedReservation?[]:[{...hold,...JSON.parse(opts.body)}]):reserved?[hold]:previous?[previous]:[]);
   if(path.includes("money_reboot_reserve_checkout")){reserved=true;return json(true);}
   if(path.startsWith("/v1/checkout/sessions/"))return json(previousStripe);
-  if(path.startsWith("/v1/prices/"))return json(price);
-  if(path==="/v1/checkout/sessions")return json({id:"cs_test_synthetic",livemode:false,url:"https://checkout.stripe.com/c/pay/cs_test_synthetic"});
+  if(path.startsWith("/v1/prices/"))return failPrice?json({},503):json(price);
+  if(path==="/v1/checkout/sessions")return json({id:"cs_test_synthetic",livemode:false,client_reference_id:uid,mode:"subscription",status:"open",expires_at:Number(new URLSearchParams(opts.body).get("expires_at")),url:"https://checkout.stripe.com/c/pay/cs_test_synthetic"});
   if(path==="/v1/billing_portal/sessions")return json({livemode:false,url:"https://billing.stripe.com/p/session/test_synthetic"});
   throw Error("Unexpected mock request "+path);
  });
@@ -86,6 +86,35 @@ test("a verified completed checkout awaiting webhook synchronization cannot be o
  }
  const f=billingFixture({local:null,previous,previousStripe:{livemode:false,mode:"subscription",status:"expired",client_reference_id:uid}});
  assert.equal((await f.request(order)).status,200);
+});
+test("expired unknown checkout requires reconciliation; confirmed preflight release can retry",async()=>{
+ const previous={plan:"basic",session_id:null,created_at:new Date(Date.now()-40*60000).toISOString(),expires_at:new Date(Date.now()-1000).toISOString()};
+ const f=billingFixture({local:null,previous});
+ const status=await(await f.request({action:"status"})).json();
+ assert.equal(status.canStartCheckout,false);assert.equal(status.billingState,"review_required");
+ assert.equal((await f.request(order)).status,409);
+ assert.equal(f.calls.some(c=>c.path.includes("reserve_checkout")||c.path==="/v1/checkout/sessions"),false);
+ const released=billingFixture({local:null,previous:{...previous,expires_at:new Date(0).toISOString()}});
+ assert.equal((await released.request(order)).status,200);
+});
+test("checkout never redirects if its exact reservation write is not confirmed",async()=>{
+ const f=billingFixture({local:null,changedReservation:true});
+ assert.equal((await f.request(order)).status,503);
+ const patch=f.calls.filter(c=>c.method==="PATCH");
+ assert.equal(patch.length,1);
+ const query=new URLSearchParams(patch[0].query);
+ assert.match(query.get("created_at"),/^eq\./);assert.equal(query.get("session_id"),"is.null");
+ assert.deepEqual(JSON.parse(patch[0].body),{session_id:"cs_test_synthetic"});
+});
+test("too old reservation or failed price check releases only the exact preflight hold",async()=>{
+ for(const options of [{holdAgeMinutes:3},{failPrice:true}]){
+  const f=billingFixture({local:null,...options});
+  assert.equal((await f.request(order)).status,503);
+  assert.equal(f.calls.some(c=>c.path==="/v1/checkout/sessions"),false);
+  const patch=f.calls.find(c=>c.method==="PATCH");
+  assert.equal(new URLSearchParams(patch.query).get("session_id"),"is.null");
+  assert.equal(JSON.parse(patch.body).expires_at,new Date(0).toISOString());
+ }
 });
 function webhookFixture(){
  const t=clock(),start=t-100,end=t+3600;
