@@ -87,3 +87,25 @@ test("link storage RPCs use only owner session intent and stage-specific argumen
  await assert.rejects(store.claim({owner:"invalid",session,intentId:intent}),{code:"invalid_link_binding"});
  assert.equal(calls.length,1);
 });
+
+import {createSandboxLinkHandler,createVerifiedSandboxActor} from "../supabase/functions/_shared/bank_link_http.mjs";
+const origin="https://money-reboot-demo.onrender.com";
+const req=(body,extra={})=>new Request(origin+"/bank-link",{method:"POST",headers:{origin,"content-type":"application/json",...extra},body:JSON.stringify(body)});
+test("HTTP route defaults disabled; denies wrong origin and browser-supplied tokens/identity",async()=>{
+ let calls=0;const service={start:async()=>{calls++;return {intentId:intent,hostedUrl}},complete:async()=>{calls++;return {status:"pending"}}};
+ assert.equal((await createSandboxLinkHandler({origin,service})(req({action:"start"}))).status,403);
+ const handler=createSandboxLinkHandler({origin,service,enabled:true});
+ assert.equal((await handler(req({action:"start"},{origin:"https://wrong.test"}))).status,403);
+ for(const body of [{action:"start",owner},{action:"complete",intentId:intent,publicToken},{action:"start",other:"x".repeat(700)}])assert.equal((await handler(req(body))).status,400);
+ assert.equal(calls,0);const result=await handler(req({action:"complete",intentId:intent}));assert.equal(result.status,200);assert.equal(result.headers.get("cache-control"),"no-store");assert.deepEqual(await result.json(),{status:"pending"});
+});
+test("auth verifies provider token first, then bound current session and closure; rejects spoofed owner",async()=>{
+ const jwt="a."+btoa(JSON.stringify({sub:owner,session_id:session,role:"authenticated",exp:Math.floor(Date.now()/1000)+300})).replace(/=+$/,"")+".b";
+ const paths=[];const fetcher=async(url)=>{paths.push(url.split(".co")[1]);return {ok:true,json:async()=>url.includes("/auth/v1/user")?{id:owner,role:"authenticated",is_anonymous:false,email_confirmed_at:"2026-01-01"}:url.includes("/rpc/")?true:[]}};
+ const verify=createVerifiedSandboxActor({supabaseUrl:"https://fixture.supabase.co",publicKey:"public-fixture",allowedOwner:owner,fetcher});
+ assert.deepEqual(await verify(req({action:"start"},{authorization:"Bearer "+jwt})),{owner,session,sandboxAllowed:true,closing:false});
+ assert.equal(paths.length,3);assert.equal(paths[0],"/auth/v1/user");assert.match(paths[1],/current_session/);
+ await assert.rejects(verify(req({action:"start"},{authorization:"Bearer forged"})),{code:"sandbox_access_denied"});
+ const reject=createVerifiedSandboxActor({supabaseUrl:"https://fixture.supabase.co",publicKey:"public-fixture",allowedOwner:owner,fetcher:async()=>({ok:false})});
+ await assert.rejects(reject(req({action:"start"},{authorization:"Bearer "+jwt})),{code:"sandbox_access_denied"});
+});
