@@ -49,16 +49,37 @@ submit=$("#mr-account-submit"),message=$("#mr-account-message");
 const openBtn=$("#mr-account-open"),logoutBtn=$("#mr-account-logout"),emailDisplay=$("#mr-account-email");
 let client=null,mode="login",busy=false,ready=false,lastAuthUserId=null,authVersion=0;
 const RECOVERY_KEY="money-reboot-password-recovery-v1";
+const RECOVERY_BINDING_KEY="money-reboot-recovery-binding-v2";
+function sessionBinding(session){
+ try{
+  const token=session?.access_token;
+  const payload=JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+  // JWT claims here are only a consistency check, never authorization.
+  // getUser(token) separately verifies identity against Supabase.
+  if(typeof payload.session_id!=="string"||!payload.session_id||payload.sub!==session?.user?.id)return null;
+  return {owner:session.user.id,session:payload.session_id};
+ }catch{return null;}
+}
+function sameBinding(a,b){return !!a&&!!b&&a.owner===b.owner&&a.session===b.session;}
+function readBinding(){try{return JSON.parse(sessionStorage.getItem(RECOVERY_BINDING_KEY)||"null");}catch{return null;}}
+let recoveryBinding=readBinding();
+function bindRecovery(session){
+ recoveryBinding=sessionBinding(session);
+ try{if(recoveryBinding)sessionStorage.setItem(RECOVERY_BINDING_KEY,JSON.stringify(recoveryBinding));else sessionStorage.removeItem(RECOVERY_BINDING_KEY);}catch{}
+}
+function clearBinding(){recoveryBinding=null;try{sessionStorage.removeItem(RECOVERY_BINDING_KEY);}catch{}}
 const recoveryInUrl=new URLSearchParams(window.location.hash.slice(1)).get("type")==="recovery";
 function storedRecovery(){try{return localStorage.getItem(RECOVERY_KEY)==="pending";}catch{return false;}}
 let recoveryPending=recoveryInUrl||storedRecovery();
 window.moneyRebootRecoveryPending=()=>recoveryPending||storedRecovery();
 function markRecovery(value){
   recoveryPending=value;
+  if(!value)clearBinding();
   try{if(value)localStorage.setItem(RECOVERY_KEY,"pending");else localStorage.removeItem(RECOVERY_KEY);}catch{}
 }
 function accountBlocked(){return window.moneyRebootRecoveryPending();}
-if(recoveryPending)markRecovery(true);
+if(recoveryInUrl)clearBinding();
+if(recoveryPending)markRecovery(true);else clearBinding();
 const meta={
 login:["Welcome back.","Sign in to your account.","Log In"],
 signup:["Create your account.","Invited beta testers can use their approved email address.","Create Account"],
@@ -100,6 +121,39 @@ try{
 }catch(_){showMessage("Could not end the recovery session. Please retry before leaving account recovery.",true);}
 finally{setBusy(false);}
 }
+// Password changes must be sent using the exact verified JWT, rather than
+// a mutable SDK session that another browser tab could replace.
+async function verifiedRecovery(expected){
+ const version=authVersion;
+ const saved=await client.auth.getSession();
+ const session=saved?.data?.session;
+ if(saved?.error||!accountBlocked()||!sameBinding(expected,recoveryBinding)||!sameBinding(expected,sessionBinding(session)))
+  throw Error("Recovery session changed");
+ const token=session.access_token;
+ const verified=await client.auth.getUser(token);
+ if(verified?.error||verified?.data?.user?.id!==expected.owner||
+    authVersion!==version||!accountBlocked()||!sameBinding(expected,recoveryBinding))
+  throw Error("Recovery session changed");
+ const current=await client.auth.getSession();
+ if(current?.error||current?.data?.session?.access_token!==token||
+    !sameBinding(expected,sessionBinding(current?.data?.session))||authVersion!==version)
+  throw Error("Recovery session changed");
+ return token;
+}
+async function updateRecoveryPassword(secret,expected){
+ const token=await verifiedRecovery(expected);
+ const response=await fetch(URL+"/auth/v1/user",{
+  method:"PUT",headers:{"apikey":KEY,"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+  body:JSON.stringify({password:secret}),cache:"no-store"
+ });
+ const data=await response.json().catch(()=>null);
+ if(!response.ok)throw {code:data?.error_code||data?.code,message:data?.msg||data?.message||"Password update failed"};
+ if(data?.id!==expected.owner)throw Error("Password update could not be confirmed");
+ // Never sign out a new account because an old request finished late.
+ const current=await client.auth.getSession();
+ if(current?.error||!sameBinding(expected,sessionBinding(current?.data?.session))||
+    !sameBinding(expected,recoveryBinding))throw Error("Password was changed, but your recovery session could not be signed out");
+}
 function closeRequested(){if(accountBlocked()){void cancelRecovery();return;}hide();}
 function userChanged(user){
 if(accountBlocked())user=null;
@@ -139,7 +193,7 @@ let result;const redirect=window.location.origin+window.location.pathname;
 if(mode==="login")result=await client.auth.signInWithPassword({email:address,password:secret});
 else if(mode==="signup")result=await client.auth.signUp({email:address,password:secret,options:{emailRedirectTo:redirect}});
 else if(mode==="forgot")result=await client.auth.resetPasswordForEmail(address,{redirectTo:redirect});
-else result=await client.auth.updateUser({password:secret});
+else {const expected=recoveryBinding;await updateRecoveryPassword(secret,expected);result={};}
 if(result?.error)throw result.error;
 if(mode==="login"){userChanged(result?.data?.user);showMessage("Signed in.");}
 else if(mode==="signup"){
@@ -174,6 +228,10 @@ const explanation=code==="email_address_not_authorized"||/email address not auth
   ?"Too many requests. Wait a moment before trying again."
   :code==="otp_expired"
   ?"That recovery link has expired. Request a new one."
+  :/Recovery session changed/i.test(detail)
+  ?"This tab no longer has the verified recovery session. Cancel the reset and request a new link."
+  :/Password update could not be confirmed/i.test(detail)
+  ?"We could not confirm the password update. Cancel the reset and sign in, or request a new recovery link."
   :/failed to fetch|network error|load failed/i.test(detail)
   ?"We couldn’t reach the account service. Check your connection and try again."
   :/password was changed, but your recovery session could not be signed out/i.test(detail)
@@ -198,7 +256,7 @@ window.moneyRebootAuthClient=client;
 ready=true;submit.disabled=false;
 client.auth.onAuthStateChange((event,session)=>{
   authVersion++;
-  if(event==="PASSWORD_RECOVERY")markRecovery(true);
+  if(event==="PASSWORD_RECOVERY"){bindRecovery(session);markRecovery(true);}
   if(event==="SIGNED_OUT")markRecovery(false);
   if(event==="INITIAL_SESSION"&&!session?.user&&accountBlocked()){
     markRecovery(false);
@@ -222,7 +280,7 @@ window.addEventListener("storage",event=>{
   if(event.key!==RECOVERY_KEY)return;
   // Clearing the marker in another tab does not authenticate this tab.
   // Wait for Supabase's signed-out event (or a reload with no session).
-  if(storedRecovery()){recoveryPending=true;userChanged(null);if(!busy)show("recovery");}
+  if(storedRecovery()){authVersion++;recoveryPending=true;userChanged(null);if(!busy)show("recovery");}
 });
 initialize();
 })();

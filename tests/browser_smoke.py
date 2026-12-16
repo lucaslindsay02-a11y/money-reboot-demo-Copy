@@ -400,19 +400,28 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.javascript_errors = []
         self.page.on("pageerror", lambda error: self.javascript_errors.append(str(error)))
         mock = """window.supabase={createClient(){
-          let session={user:{id:"synthetic-recovery-user",email:"qa@example.invalid"},access_token:"fictional"};
+          let session={user:{id:"synthetic-recovery-user",email:"qa@example.invalid"},access_token:"header."+btoa(JSON.stringify({sub:"synthetic-recovery-user",session_id:"synthetic-recovery-session"}))+".sig"};
           let listener;
           window.qaRecovery={signouts:0,updates:0,reads:0,failSignout:true};
           return {auth:{
             onAuthStateChange(fn){listener=fn;setTimeout(()=>fn("PASSWORD_RECOVERY",session),0);},
             async getSession(){return {data:{session}};},
-            async getUser(){window.qaRecovery.reads++;return {data:{user:session?.user}};},
+            async getUser(token){window.qaRecovery.reads++;return {data:{user:token===session?.access_token?session.user:null}};},
             async signOut(){window.qaRecovery.signouts++;if(window.qaRecovery.failSignout)return {error:{message:"synthetic failure"}};session=null;listener("SIGNED_OUT",null);return {};},
-            async updateUser(){window.qaRecovery.updates++;return {};}
+            async updateUser(){throw Error("Expected token-bound password update");}
           },from(){window.qaRecovery.reads++;throw Error("Account read during recovery");}};
         }};"""
         self.context.route("**/supabase-js@*/dist/umd/supabase.min.js",
                            lambda route: route.fulfill(status=200, content_type="application/javascript", body=mock))
+        def mock_password_update(route):
+            if route.request.method == "OPTIONS":
+                route.fulfill(status=204, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey,authorization,content-type", "Access-Control-Allow-Methods": "PUT,OPTIONS"})
+                return
+            self.assertEqual(route.request.method, "PUT")
+            self.assertTrue(route.request.headers.get("authorization", "").startswith("Bearer header."))
+            self.page.evaluate("window.qaRecovery.updates++")
+            route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body='{"id":"synthetic-recovery-user"}')
+        self.context.route("https://abgkkvkcslezrmbqxbht.supabase.co/auth/v1/user", mock_password_update)
         self.page.goto(BASE_URL + "/#type=recovery", wait_until="domcontentloaded")
         dialog = self.page.locator("#mr-account-dialog")
         expect(dialog).to_be_visible()
