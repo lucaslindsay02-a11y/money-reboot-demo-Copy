@@ -125,3 +125,21 @@ test("optional Family selection is available only with exact server readiness an
   const g=fixture({...validStatus,...status});await settle();assert.equal(g.labels[0].hidden,true);g.inputs[0].checked=true;g.checkout();await settle();assert.equal(g.calls.at(-1).request.expectedCents,699);assert.equal(g.calls.at(-1).request.familyPack,undefined);
  }
 });
+
+test("existing Family member sees paid term and scheduled cancellation without checkout controls",async()=>{
+ const status={...validStatus,billingState:"active",membership:"plus",familyMembership:true,expiresAt:"2099-12-16T12:00:00Z",cancellationScheduled:true,canStartCheckout:false};
+ const f=fixture(status);await settle();
+ assert.match(f.notice(),/Plus \+ Family Pack/);
+ assert.match(f.notice(),/Current paid term ends/);
+ assert.match(f.notice(),/Cancellation is scheduled/);
+ assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,false]);
+ assert.equal(f.labels[0].hidden,true);
+ f.setOwner(null);await settle();assert.doesNotMatch(f.notice(),/Family Pack|Current paid term/);
+});
+test("unknown Family state does not present an entitlement and setup secrets stay out of customer notices",async()=>{
+ const active={...validStatus,billingState:"active",membership:"basic",canStartCheckout:false};
+ const f=fixture({...active,familyMembership:null});await settle();assert.doesNotMatch(f.notice(),/Family Pack/);
+ const g=fixture({...active,familyMembership:false});await settle();assert.match(g.notice(),/Family Pack is not currently verified/);
+ const h=fixture({...active,checkoutReady:false,checkoutSetupIssue:"test_key_missing"});await settle();
+ assert.match(h.notice(),/temporarily unavailable/);assert.doesNotMatch(h.notice(),/secret|key|Supabase/i);
+});
