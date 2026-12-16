@@ -52,3 +52,7 @@ Stop rollout if identity, data isolation, payment amount, entitlement, tax, or p
 - A submitted a reversible closure request and withdrew it. The app returned to no pending request; Supabase confirmed the request was absent and the account and saved plan remained. No account was deleted.
 - Security advisor continues to report only intentional no-client-policy billing tables (informational) and leaked-password protection disabled (warning). Managed leaked-password detection and verified email configuration remain launch blockers. Neither was weakened or bypassed.
 - Remaining: live email signup/recovery, direct signed-session cross-owner API attacks, failed/duplicate/replay billing tests and Family add-on runtime checkout, production account erasure and retention, child privacy/parental consent, tax/legal review, monitoring, and cross-device/accessibility QA. This is still a preview and fictional-data-only.
+
+## December 16 — billing operations readiness
+- Added aggregate-only read-only sandbox audit and 14 synthetic regression tests; see SANDBOX-BILLING-AUDIT.md. The current sandbox summary returned three matching active records, one scheduled cancellation, zero live memberships, and zero detected discrepancies. Does not replace risk-evidence reconciliation or a production webhook implementation. No charges or state changes.
+- Onboarding release `d7b47d4ff29c146c7904a6b92bd373d7e82d56ba` passed all 40 browser tests and reached Render live deployment `dep-dcheam8m7kps73aqr3ig`; public budget and paycheck routes verified in the hosted preview.
