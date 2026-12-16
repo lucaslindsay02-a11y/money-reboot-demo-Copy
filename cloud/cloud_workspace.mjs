@@ -43,6 +43,8 @@ dialog.innerHTML =
   '<div class="mr-cloud-buttons">' +
   '<button id="mr-cloud-save" class="mr-cloud-primary" type="button">Save to Cloud</button>' +
   '<button id="mr-cloud-reload" type="button">Discard draft & reload cloud</button>' +
+  '<button id="mr-cloud-restore" type="button">Restore backup into draft (JSON)</button>' +
+  '<input id="mr-cloud-restore-file" type="file" accept=".json,application/json" hidden aria-label="Restore fictional plan backup">' +
   '<button id="mr-cloud-local" type="button">Switch to local demo</button>' +
   '</div>' +
   '</div>' +
@@ -71,6 +73,8 @@ let busy = false;
 let localSnapshot = null;
 let version = 0;
 let epoch = 0;
+let contextVersion = 0;
+let restoreIntent = null;
 let currentMessage = "";
 const banner = $(".mr-demo-banner");
 const demoBannerMarkup = banner?.innerHTML || null;
@@ -118,6 +122,7 @@ function renderState() {
   $("#mr-cloud-save").disabled = busy || !dirty;
   $("#mr-cloud-reload").disabled = busy;
   $("#mr-cloud-local").disabled = busy;
+  $("#mr-cloud-restore").disabled = busy || !active;
   $("#mr-cloud-start").disabled = busy;
   $("#mr-cloud-copy").disabled = busy || !consent.checked;
   $("#mr-cloud-open").disabled = busy;
@@ -142,6 +147,7 @@ function updateDemoNotices() {
 }
 function restoreLocal() {
   if (!active) return;
+  contextVersion++;restoreIntent=null;
   const old = localSnapshot;
   active = false;
   dirty = false;
@@ -151,6 +157,7 @@ function restoreLocal() {
   updateDemoNotices();
 }
 function enterCloud(documentData) {
+  contextVersion++;restoreIntent=null;
   const clean = normalized(documentData);
   if (!active) localSnapshot = app.snapshot();
   active = true;
@@ -165,6 +172,7 @@ function changeIdentity(id) {
   if(window.moneyRebootRecoveryPending?.())id=null;
   if (id === accountId) return;
   const attempt = ++epoch;
+  contextVersion++;restoreIntent=null;
   if (dialog.open) dialog.close();
   restoreLocal();
   accountId = id;
@@ -297,6 +305,38 @@ async function exportCloud() {
     if(attempt===epoch){busy=false;renderState();}
   }
 }
+function chooseBackup() {
+  if(!active||!ready||!store||busy||!accountId||window.moneyRebootRecoveryPending?.())return;
+  restoreIntent={epoch,owner:accountId,version,contextVersion};
+  $("#mr-cloud-restore-file").click();
+}
+async function restoreBackup(event) {
+  const input=event.target, file=input.files?.[0], intent=restoreIntent;
+  restoreIntent=null;input.value="";
+  if(!file||!intent)return;
+  const current=()=>active&&ready&&store&&intent.epoch===epoch&&intent.owner===accountId&&
+    intent.contextVersion===contextVersion&&intent.version===version&&!window.moneyRebootRecoveryPending?.();
+  if(!current()||busy)return;
+  busy=true;status("Checking your backup on this device…");
+  try {
+    if(file.size>2*1024*1024)throw Error("Backup exceeds 2 MB");
+    const raw=JSON.parse(await file.text());
+    if(!current())return;
+    if(typeof window.moneyRebootValidateBackup!=="function")throw Error("Backup validation is unavailable");
+    const clean=normalized(window.moneyRebootValidateBackup(raw));
+    if(!window.confirm("Replace your current fictional Future Planner draft with this backup? This discards unsaved edits. Nothing is uploaded until you select Save to Cloud. Do not import real financial information.")){
+      status("Backup restore canceled. Your draft and saved copy are unchanged.");return;
+    }
+    if(!current())return;
+    app.replaceDocument(clean);
+    dirty=true;version++;
+    status("Backup restored into your private draft. Select Save to Cloud to replace the saved copy.");
+  } catch(_) {
+    if(intent.epoch===epoch&&intent.contextVersion===contextVersion)status("Backup restore failed. Check that it is a valid Money Reboot JSON backup under 2 MB. Your draft and saved copy are unchanged.");
+  } finally {
+    if(intent.epoch===epoch&&intent.contextVersion===contextVersion){busy=false;renderState();}
+  }
+}
 async function deleteCloud() {
   if (!ready || !store || !exists || busy) return;
   if (!window.confirm("Permanently delete your saved Future Planner plan? This cannot be undone. Your browser demo remains unchanged.")) return;
@@ -324,10 +364,13 @@ $("#mr-cloud-reload").addEventListener("click",()=>{void reloadCloud();});
 $("#mr-cloud-local").addEventListener("click",leaveCloud);
 $("#mr-cloud-open").addEventListener("click",()=>{void openCloud();});
 $("#mr-cloud-delete").addEventListener("click",()=>{void deleteCloud();});
+$("#mr-cloud-restore").addEventListener("click",chooseBackup);
+$("#mr-cloud-restore-file").addEventListener("change",event=>{void restoreBackup(event);});
 $("#mr-cloud-export").addEventListener("click",()=>{void exportCloud();});
 
 window.moneyRebootCloud = {
   isActive: () => active,
+  contextVersion: () => contextVersion,
   markDirty() {if(!active)return;dirty=true;version++;status("Unsaved changes. Open Future Planner and select Save to Cloud.");},
   beforeSignOut() {
     if (busy) {window.alert("A cloud operation is in progress. Complete it before signing out.");return false;}

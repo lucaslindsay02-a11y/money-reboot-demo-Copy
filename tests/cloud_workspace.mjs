@@ -32,7 +32,9 @@ function harness() {
   const document = {querySelector:selector=>nodes.get(selector)||null,createElement:element,body:{append(){}}};
   const app = {snapshot:()=>clone(appData),replaceDocument:payload=>{appData=clone(payload)}};
   const client = {auth:{async getSession(){const snapshot={data:{session:userId?{user:{id:userId},access_token:"token:"+userId}:null},error:null};if(pendingSession){const wait=pendingSession;pendingSession=null;await wait;}return snapshot;}}};
-  const window = {moneyRebootApp:app,moneyRebootAuthClient:client,
+  const validatorSource=readFileSync(new URL("../enhancements.js",import.meta.url),"utf8").split("  function validateBackup(raw) {")[1].split("  window.moneyRebootValidateBackup=validateBackup;")[0];
+  const validator=runInNewContext("(function validateBackup(raw) {"+validatorSource.trim()+")");
+  const window = {moneyRebootApp:app,moneyRebootAuthClient:client,moneyRebootValidateBackup:validator,
     confirm(){return consent},alert(){},addEventListener(name,fn){events[name]=fn}};
   function createStore(_client,pinned) {
     let revision=null,disposed=false;
@@ -83,6 +85,11 @@ function harness() {
     delaySession(){let release;pendingSession=new Promise(r=>release=r);return release;},
     pagehide(){events.pagehide?.({persisted:true});},
     pageshow(){events.pageshow?.({persisted:true});},
+    async restore(payload,{size=100,read}={}){
+      await $("mr-cloud-restore").click();
+      $("mr-cloud-restore-file").files=[{size,text:read|| (async()=>JSON.stringify(payload))}];
+      await $("mr-cloud-restore-file").change();await tick();
+    },
     set consent(value){consent=value},
     set fail(value){fail=value},
     edit(value){
@@ -246,4 +253,43 @@ test("late saved-plan response cannot download data after account switch",async(
   assert.equal(h.data.tx[0].name,"Fictional Local");
   assert.equal(h.$("mr-cloud-export").hidden,false); // parent is hidden without a saved plan
   assert.equal(h.$("mr-cloud-delete-wrap").hidden,true);
+});
+
+test("valid backup replaces the active draft only; explicit save persists it",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+  h.edit("Previous");await h.$("mr-cloud-save").click();await h.tick();
+  const backup={...empty(),tx:[{date:"2026-12-13",name:"Restored fictional",amount:33.44,type:"Expense",category:"Food"}],bills:[{id:"test",name:"Test bill",amount:5,recurrence:"monthly",day:14,date:null}],billPaid:{"test@2026-12":true}};
+  await h.restore(backup);
+  assert.equal(h.data.tx[0].name,"Restored fictional");
+  assert.equal(h.data.billPaid["test@2026-12"],true);
+  assert.equal(h.files.get("accountA").payload.tx[0].name,"Previous");
+  assert.match(h.$("mr-cloud-pill").textContent,/Not saved/);
+  await h.$("mr-cloud-save").click();await h.tick();
+  assert.equal(h.files.get("accountA").payload.tx[0].amount,33.44);
+  h.user=null;assert.equal(h.data.tx[0].name,"Fictional Local");
+});
+test("invalid, oversized and declined backups do not replace drafts or remote rows",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();h.edit("Keep draft");
+  await h.restore({});assert.match(h.$("mr-cloud-state").textContent,/failed/);
+  await h.restore(empty(),{size:2*1024*1024+1});assert.match(h.$("mr-cloud-state").textContent,/failed/);
+  await h.restore({...empty(),tx:[{name:"bad",date:"2026-12-13",type:"Expense",amount:true}]});assert.match(h.$("mr-cloud-state").textContent,/failed/);
+  await h.restore({...empty(),bills:Array(501).fill({})});assert.match(h.$("mr-cloud-state").textContent,/failed/);
+  h.consent=false;await h.restore(empty());assert.match(h.$("mr-cloud-state").textContent,/canceled/);
+  assert.equal(h.data.tx[0].name,"Keep draft");assert.equal(h.files.get("accountA").payload.tx.length,0);
+});
+test("late backup read cannot import into a different account",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+  let release;const wait=new Promise(r=>release=r);
+  await h.restore(empty(),{read:()=>wait});
+  h.user="accountB";await h.tick();await h.$("mr-cloud-start").click();await h.tick();h.edit("Only B");
+  release(JSON.stringify(empty()));await h.tick();
+  assert.equal(h.data.tx[0].name,"Only B");assert.equal(h.$("mr-cloud-manage").disabled,false);
+  assert.equal(h.files.get("accountB").payload.tx.length,0);
+});
+test("late backup read cannot replace an edit made while reading",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+  let release;const wait=new Promise(r=>release=r);
+  await h.restore(empty(),{read:()=>wait});h.edit("New draft edit");
+  release(JSON.stringify(empty()));await h.tick();
+  assert.equal(h.data.tx[0].name,"New draft edit");assert.equal(h.$("mr-cloud-manage").disabled,false);
 });

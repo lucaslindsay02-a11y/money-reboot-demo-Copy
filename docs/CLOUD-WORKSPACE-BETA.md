@@ -18,7 +18,7 @@ A new **Private Workspace** control appears after a user signs in. It uses the e
 8. **Logout or account change:** private cloud information is immediately removed from the app's visible state; the local demo is restored. The login handler asks before discarding any unsaved draft during normal sign-out.
 9. **Reload cloud copy:** discards a pending draft only after user approval and retrieves the last saved account document.
 10. **Delete private workspace:** explicitly confirmed; deletes **only** that account's private document, **not** the account itself.
-11. **Restore JSON backup:** blocked while private workspace is active to avoid accidental replacement. Export remains available as a user-triggered action.
+11. **Restore JSON backup:** use Restore backup into draft in Future Planner to validate a fictional JSON backup locally, with a size limit of 2 MB. Confirm replacement; the saved copy stays unchanged until explicit Save to Cloud. Demo restore is separate and blocked in cloud mode. Both imports reject stale context after account or workspace changes.
 
 ## Security
 

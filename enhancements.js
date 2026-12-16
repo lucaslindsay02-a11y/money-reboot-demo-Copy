@@ -245,15 +245,24 @@
   if(resetButton)bottomTools.append(resetButton);
   const warning=document.createElement('span');warning.id='mr-data-warning';warning.textContent='Local browser storage only · Demo information is not synced or encrypted.';bottomTools.append(warning);
   $q('main > footer').before(bottomTools);
-  importBtn.addEventListener('click',()=>input.click());
+  let demoImportIntent=null;
+  importBtn.addEventListener('click',()=>{
+    if(window.moneyRebootCloud?.isActive()||window.moneyRebootRecoveryPending?.()){window.alert('Switch to Local Demo before importing a JSON backup.');return;}
+    demoImportIntent={context:window.moneyRebootCloud?.contextVersion(),snapshot:JSON.stringify(data)};
+    input.click();
+  });
   input.addEventListener('change',async()=>{
     if(window.moneyRebootCloud?.isActive()){window.alert('Switch to Local Demo before importing a JSON backup. Cloud drafts require an explicit Save to Cloud.');input.value='';return;}
-    const file=input.files?.[0]; if(!file)return;
+    const file=input.files?.[0], intent=demoImportIntent; demoImportIntent=null; input.value='';
+    if(!file||!intent)return;
+    const stillCurrent=()=>!window.moneyRebootCloud?.isActive()&&!window.moneyRebootRecoveryPending?.()&&intent.context===window.moneyRebootCloud?.contextVersion()&&intent.snapshot===JSON.stringify(data);
     try {
       if(file.size>2*1024*1024) throw Error('Backup exceeds 2 MB');
       const payload=JSON.parse(await file.text());
       const sanitized=validateBackup(payload);
+      if(!stillCurrent())throw Error('The demo or account changed while reading the backup. Choose the file again.');
       if(!window.confirm('Replace all current browser demo entries with this backup? This cannot be undone unless you exported a backup. Do not import real financial information.'))return;
+      if(!stillCurrent())return;
       data=sanitized;if(save())toast('Demo backup restored');else toast('Backup opened for this session only. Browser storage failed; export a copy.');
     } catch(err){window.alert(`Could not restore the backup: ${err.message}`);} finally {input.value='';}
   });
@@ -262,13 +271,13 @@
     const categories=['Housing','Food','Transport','Shopping','Entertainment','Utilities','Other'];
     const arr=(key)=>{const a=raw[key];if(!Array.isArray(a)||a.length>5000)throw Error(`Invalid ${key} entries`);return a;};
     const str=(value,max=160)=>{if(typeof value!=='string'||!value.trim()||value.length>max)throw Error('Invalid text field');return value.trim();};
-    const amt=(value)=>{const n=Number(value);if(value===null||value===''||!Number.isFinite(n)||n<0||n>1e12)throw Error('Invalid amount');return n;};
+    const amt=(value)=>{const n=Number(value);if((typeof value!=='number'&&typeof value!=='string')||String(value).trim()===''||!Number.isFinite(n)||n<0||n>1e12)throw Error('Invalid amount');return n;};
     const date=(value)=>{if(typeof value!=='string'||!/^(\d{4})-(\d{2})-(\d{2})$/.test(value))throw Error('Invalid date');const [year,month,day]=value.split('-').map(Number);const daysInMonth=new Date(year,month,0).getDate();if(year<1900||year>2200||month<1||month>12||day<1||day>daysInMonth)throw Error('Invalid calendar date');return value;};
     const tx=arr('tx').map(t=>({date:date(t.date),name:str(t.name),type:['Income','Expense'].includes(t.type)?t.type:(()=>{throw Error('Invalid transaction type')})(),category:categories.includes(t.category)?t.category:'Other',amount:amt(t.amount)}));
     const goal=arr('goal').map(g=>({name:str(g.name),target:amt(g.target),saved:amt(g.saved)}));
     const debt=arr('debt').map(d=>{const apr=amt(d.apr);if(apr>100)throw Error('Debt APR cannot exceed 100%');return {name:str(d.name),balance:amt(d.balance),apr};});
     const sub=arr('sub').map(s=>({name:str(s.name),amount:amt(s.amount)}));
-    const assets=(Array.isArray(raw.assets)?arr('assets'):[]).map(a=>({name:str(a.name),amount:amt(a.amount)}));
+    const assets=(raw.assets===undefined?[]:arr('assets')).map(a=>({name:str(a.name),amount:amt(a.amount)}));
     if(!raw.budget||typeof raw.budget!=='object'||Array.isArray(raw.budget))throw Error('Invalid budgets');
     const budget={};
     for(const [m,cats] of Object.entries(raw.budget)){
@@ -276,7 +285,8 @@
       budget[m]={};for(const [cat,value] of Object.entries(cats)){if(!categories.includes(cat))continue;budget[m][cat]=amt(value);}
     }
     // Preserve and validate bill-calendar entries when restoring demo backups.
-    const bills=Array.isArray(raw.bills)?raw.bills.slice(0,500).map((b,i)=>{
+    if(Array.isArray(raw.bills)&&raw.bills.length>500)throw Error('Too many bills');
+    const bills=Array.isArray(raw.bills)?raw.bills.map((b,i)=>{
       if(!b||typeof b!=='object')throw Error('Invalid bill entry');
       const recurrence=b.recurrence==='once'?'once':b.recurrence==='monthly'?'monthly':(()=>{throw Error('Invalid bill recurrence')})();
       const id=typeof b.id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(b.id)?b.id:'imported-'+i;
@@ -287,7 +297,8 @@
     const billPaid=Object.create(null);
     if(raw.billPaid!==undefined){
       if(!raw.billPaid||typeof raw.billPaid!=='object'||Array.isArray(raw.billPaid))throw Error('Invalid paid-bill history');
-      for(const [key,value] of Object.entries(raw.billPaid).slice(0,12000)){
+      if(Object.keys(raw.billPaid).length>12000)throw Error('Too many paid-bill entries');
+      for(const [key,value] of Object.entries(raw.billPaid)){
         if(/^[a-zA-Z0-9_-]{1,100}@\d{4}-\d{2}$/.test(key)&&typeof value==='boolean')billPaid[key]=value;
       }
     }
@@ -328,6 +339,8 @@
 
 
   }
+
+  window.moneyRebootValidateBackup=validateBackup;
 
   $all('section form input,section form select').forEach(el=>{
     if(!el.getAttribute('aria-label')&&!el.labels?.length){el.setAttribute('aria-label',el.getAttribute('placeholder')||el.name||el.type);}
