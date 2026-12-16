@@ -24,7 +24,7 @@ end $$;
 -- remain denied. service_role has BYPASSRLS in the fixture, as on Supabase.
 grant usage on schema bank_sandbox_private to service_role;
 grant select,update on bank_sandbox_private.connections to service_role;
-grant select,insert,delete on bank_sandbox_private.transactions to service_role;
+grant select,insert,update,delete on bank_sandbox_private.transactions to service_role;
 grant execute on all functions in schema bank_sandbox_private to service_role;
 grant execute on function public.money_reboot_bank_sandbox_read(uuid,uuid,uuid),
 public.money_reboot_bank_sandbox_commit(uuid,uuid,uuid,bigint,text,text,jsonb) to service_role;
