@@ -11,15 +11,15 @@ Recorded December 15, 2026. Public preview only; do not enable live payments or 
 | Gate | Test and required result | Status |
 |---|---|---|
 | Email | Configure verified sender and HTTPS callback; external authorized tester receives signup and recovery links; expired links fail safely | Pending |
-| Identity | Confirm email, log in/out, refresh, reset password; verify session changes clear account-specific UI | Partial: hosted account screens verified; email/session lifecycle pending |
-| Isolation | Two authorized test accounts with synthetic records; A cannot read, mutate or delete B's data via UI or direct API; unauthenticated requests denied | Partial: database read and grants passed; authenticated API write isolation still pending |
-| Data lifecycle | Explicit migration consent, export only own records, deletion and retention policy verified; no demo data silently migrated | Pending |
-| Billing | Authenticated sandbox checkout at each current price; success, cancel, failed payment, duplicate click, retry, webhook replay, cancellation and entitlement revocation | Pending |
+| Identity | Confirm email, log in/out, refresh, reset password; verify session changes clear account-specific UI | Partial: two manually confirmed accounts logged in/out and refreshed successfully; real email delivery and reset still pending |
+| Isolation | Two authorized test accounts with synthetic records; A cannot read, mutate or delete B's data via UI or direct API; unauthenticated requests denied | Partial: transactional RLS checks and separate signed-in browser plans passed; direct cross-owner API attack tests with genuine signed JWTs still pending |
+| Data lifecycle | Explicit migration consent, export only own records, deletion and retention policy verified; no demo data silently migrated | Partial: live private plan save/reload, backup download/restore, and reversible closure requests passed; final erasure/retention pending |
+| Billing | Authenticated sandbox checkout at each current price; success, cancel, failed payment, duplicate click, retry, webhook replay, cancellation and entitlement revocation | Partial: $6.99 Basic and $11.99 Plus live sandbox flows passed; Plus portal scheduled cancellation; remaining edge cases, Family add-on and true live entitlement revocation pending |
 | Academy | Parent authorization and age-appropriate privacy review; sequential progression enforced server-side; family entitlement cannot be bypassed | Pending |
 | Privacy | Review customer terms, privacy disclosures, child-data handling, support contact, retention and incident response | Pending |
 | Tax | Confirm merchant registration obligations and product classification; verify live tax setup before charges | Pending |
 | Accessibility | Keyboard navigation, focus, screen reader labels, mobile viewport and contrast; no blocked core flows | Pending |
-| Operations | Verify backup/restore, error monitoring without financial data leakage, rollback and support procedures | Pending |
+| Operations | Verify backup/restore, error monitoring without financial data leakage, rollback and support procedures | Partial: live backup round-trip passed; monitoring, recovery and support processes remain |
 
 ## Release order
 1. Keep public preview fictional-data-only while configuring identity and private beta.
@@ -43,3 +43,12 @@ Stop rollout if identity, data isolation, payment amount, entitlement, tax, or p
 - Supabase database healthy and RLS enabled on all four public tables; security, performance, and health advisor checks completed with one warning (leaked-password protection disabled).
 - Stripe sandbox active launch prices verified at 699, 1199 and 299 USD cents per month. Historical 999/1499-cent prices remain active for legacy subscriptions; new checkout source uses only launch base prices. Webhook readiness returned test/ready, unsigned POST returned 400, and billing from absent origin was rejected (403). No real payments or subscriptions were created.
 - Remaining release blockers: verified SMTP and signup/recovery lifecycle, actual signed-session API isolation, full authenticated sandbox payment lifecycle, Academy server-side storage/parent entitlement integration, privacy/legal/registration review, and backup/restore. Keep public preview fictional-data-only.
+
+## December 16 — authenticated preview acceptance evidence
+- Render preview revision `62a70a3f7484b00896dcd2cf27499d4967d22a07`, deployment `dep-dchdruu1egvs73frm03g`, reached live after all three GitHub push workflows passed. 27 targeted cloud/store tests passed, including backup validation, cancellation, explicit save and late account-switch rejection.
+- Two dedicated, manually confirmed fictional-data QA accounts logged in via the real app. Account A saved a $12.34 fictional expense, account B separately saved a $34.56 fictional expense. Reloading recovered each account's own entry; logging out recovered the unchanged local demo. Supabase confirmed distinct owner rows and revisions. This verifies real signed-in UI isolation; it is not a direct cross-owner signed JWT/API attack test or real email delivery test.
+- On the deployed revision, B downloaded its saved JSON, restored it into an unsaved private draft, then explicitly saved successfully. Backup restoration did not auto-upload or change the local demo.
+- Stripe hosted Checkout reported success for B's Plus $11.99 monthly and A's Basic $6.99 monthly using test cards only. Supabase recorded verified active memberships in test mode under their distinct account owners and processed webhook events. Both returned to the app; the UI reported the correct sandbox tier while production Plus features stayed locked. B's sandbox billing portal showed the correct subscription and confirmed scheduled cancellation at the next renewal (January 16, 2027). A's test subscription remains active for further QA. No real charges or live entitlements.
+- A submitted a reversible closure request and withdrew it. The app returned to no pending request; Supabase confirmed the request was absent and the account and saved plan remained. No account was deleted.
+- Security advisor continues to report only intentional no-client-policy billing tables (informational) and leaked-password protection disabled (warning). Managed leaked-password detection and verified email configuration remain launch blockers. Neither was weakened or bypassed.
+- Remaining: live email signup/recovery, direct signed-session cross-owner API attacks, failed/duplicate/replay billing tests and Family add-on runtime checkout, production account erasure and retention, child privacy/parental consent, tax/legal review, monitoring, and cross-device/accessibility QA. This is still a preview and fictional-data-only.

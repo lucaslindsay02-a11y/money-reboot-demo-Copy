@@ -25,3 +25,5 @@ Pending requests contain only the user UUID, server-generated timestamp, and sta
 - The two migrations were applied to the existing private beta project; no customer accounts were deleted. A rollback-only, synthetic two-account database test passed owner scope, duplicate rejection, forged owner denial, pending cancellation, operator claim and processing lock, and anonymous denial. Queue row count was zero after the initial test.
 - The database advisor reported no new remaining warnings after the policy optimization; leaked-password protection remains disabled, a pre-existing Auth issue.
 - Real signed-session API testing and actual account closure remain pending. No email or Stripe charge was sent/created by this work.
+
+- December 16 authenticated browser QA: a dedicated fictional test account submitted and withdrew a closure request. Supabase confirmed no remaining request and no account or document deletion. This verifies the reversible UI request flow, not final account closure, retention, or revocation.
