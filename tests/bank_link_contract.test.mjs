@@ -131,3 +131,11 @@ test("browser client resumes by status only; no provider credentials or URL pers
  const client=createBankLinkClient({enabled:true,getSession:()=>current,fetcher:async(url,req)=>{calls.push(JSON.parse(req.body));return {ok:true,json:async()=>({intentId:intent,status:"ready"})}}});
  const r=await client.resume();assert.equal(r.intentId,intent);assert.equal(r.hostedUrl,null);assert.deepEqual(calls,[{action:"resume"}]);
 });
+
+test("reset invalidates an in-flight Hosted Link response even for the same session",async()=>{
+ const current={owner,session,accessToken:"fictional-jwt"};
+ let release,entered;const started=new Promise(r=>{entered=r});
+ const client=createBankLinkClient({enabled:true,getSession:()=>current,fetcher:async()=>{entered();await new Promise(r=>{release=r});return {ok:true,json:async()=>({intentId:intent,hostedUrl,expiresAt:expiresAt()})}}});
+ const pending=client.start();await started;client.reset();release();await pending;
+ assert.deepEqual(client.snapshot(),{status:"idle",busy:false,intentId:null,hostedUrl:null,expiresAt:null});
+});
