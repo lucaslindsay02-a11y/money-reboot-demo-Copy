@@ -49,5 +49,5 @@ jobs:
           run_sql < tests/closure_checkout_security.sql
 
 
-          run_sql < docs/staging/subscription-renewal-claim.sql
+          run_sql < supabase/migrations/20261216232505_stage_subscription_renewal_claims_private_inert.sql
           run_sql < tests/subscription_renewal_claim_security.sql
