@@ -23,10 +23,10 @@ const order={action:"checkout",plan:"basic",pricingVersion:catalog.pricingVersio
 const familyOrder={...order,expectedCents:998,familyPack:true};
 const familyPrice={...price,id:"price_1Un2kj3sMfEtaFyhiJTShlgf",product:"prod_Vog64tgiAwlrSA",unit_amount:299};
 const familyEnv={MONEY_REBOOT_TEST_FAMILY_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_QA_USER_ID:uid};
-function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyPriceOverride=familyPrice,denyReserve=false,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
+function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyPriceOverride=familyPrice,denyReserve=false,strictPriorHold=false,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
  const calls=[];
  const hold={plan:"basic",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+(35-holdAgeMinutes)*60000).toISOString()};
- let reserved=false;
+ let reserved=false,released=false;
  const handler=load("money-reboot-billing",async(url,opts={})=>{
   const u=new URL(url),path=u.pathname;
   calls.push({path,body:opts.body,method:opts.method,query:u.search});
@@ -34,8 +34,15 @@ function billingFixture({local=member(),subscriptions=list([stripeSub()]),previo
   if(path==="/rest/v1/money_reboot_memberships")return json(local?[local]:[]);
   if(path==="/v1/subscriptions"){if(failList)return json({},503);assert.equal(u.searchParams.get("customer"),customer);assert.equal(u.searchParams.get("status"),"all");return json(subscriptions);}
   if(path.includes("money_reboot_family_test_eligible"))return familyRpcReady?json(false):json({},404);
-  if(path.includes("money_reboot_checkout_reservations"))return json(opts.method==="PATCH"?(changedReservation?[]:[{...hold,...JSON.parse(opts.body)}]):reserved?[hold]:previous?[previous]:[]);
-  if(path.includes("money_reboot_reserve_checkout")){if(denyReserve)return json(false);reserved=true;return json(true);}
+  if(path.includes("money_reboot_checkout_reservations")){
+   if(opts.method==="PATCH"&&u.searchParams.get("session_id")?.startsWith("eq.")){
+    if(changedReservation)return json([]);
+    released=true;
+    return json([{...previous,...JSON.parse(opts.body)}]);
+   }
+   return json(opts.method==="PATCH"?(changedReservation?[]:[{...hold,...JSON.parse(opts.body)}]):reserved?[hold]:previous?[previous]:[]);
+  }
+  if(path.includes("money_reboot_reserve_checkout")){if(denyReserve||strictPriorHold&&previous&&!released)return json(false);reserved=true;return json(true);}
   if(path.startsWith("/v1/checkout/sessions/"))return json(previousStripe);
   if(path.startsWith("/v1/prices/"))return failPrice?json({},503):json(path.endsWith(familyPrice.id)?familyPriceOverride:price);
   if(path==="/v1/checkout/sessions")return json({id:"cs_test_synthetic",livemode:false,client_reference_id:uid,mode:"subscription",status:"open",expires_at:Number(new URLSearchParams(opts.body).get("expires_at")),url:"https://checkout.stripe.com/c/pay/cs_test_synthetic"});
@@ -327,4 +334,34 @@ test("Family webhook rejects non-allowlisted mixed subscription and still proces
 test("Family webhook continues processing an allowlisted account when new Family purchases are switched off",async()=>{
  const f=webhookFixture({...familyEnv,MONEY_REBOOT_TEST_FAMILY_ENABLED:"false"});addFamily(f);
  assert.equal((await f.deliver()).status,200);assert.equal(f.applied.at(-1).p_family_eligible,true);
+});
+
+const freshCompletedHold=()=>({plan:"basic",session_id:"cs_test_completed",created_at:new Date(Date.now()-60000).toISOString(),expires_at:new Date(Date.now()+1800000).toISOString()});
+const completedSession={id:"cs_test_completed",mode:"subscription",status:"complete",livemode:false,client_reference_id:uid,customer,subscription:subID};
+test("matching completed hold for a canceled subscription can be safely released for a new checkout",async()=>{
+ const previous=freshCompletedHold(),f=billingFixture({local:member("canceled"),subscriptions:list([stripeSub("canceled")]),previous,previousStripe:completedSession,strictPriorHold:true});
+ assert.equal((await f.request(order)).status,200);
+ const patch=f.calls.find(c=>c.method==="PATCH"),query=new URLSearchParams(patch.query);
+ assert.equal(query.get("session_id"),"eq."+previous.session_id);
+ assert.equal(query.get("created_at"),"eq."+previous.created_at);
+ assert.equal(query.get("expires_at"),"eq."+previous.expires_at);
+ assert.deepEqual(JSON.parse(patch.body),{expires_at:new Date(0).toISOString()});
+ assert.ok(f.calls.findIndex(c=>c.method==="PATCH")<f.calls.findIndex(c=>c.path.includes("reserve_checkout")));
+ assert.equal(f.calls.filter(c=>c.path==="/v1/checkout/sessions").length,1);
+});
+test("open or cross-account, customer, subscription, or mode mismatches do not release a completed hold",async()=>{
+ for(const change of [{status:"open"},{status:"expired"},{client_reference_id:other},{customer:"cus_other"},{subscription:"sub_other"},{id:"cs_test_other"},{mode:"payment"},{livemode:true}]){
+  const previous=freshCompletedHold(),f=billingFixture({local:member("canceled"),subscriptions:list([stripeSub("canceled")]),previous,previousStripe:{...completedSession,...change},strictPriorHold:true});
+  assert.notEqual((await f.request(order)).status,200);
+  assert.equal(f.calls.filter(c=>c.method==="PATCH").length,0);
+  assert.equal(f.calls.filter(c=>c.path==="/v1/checkout/sessions").length,0);
+ }
+});
+test("uncertain current state and reservation CAS failure never create a replacement checkout",async()=>{
+ for(const opts of [{local:member("inactive")},{local:member("active")},{subscriptions:list([stripeSub("canceled"),{...stripeSub("active"),id:"sub_other"}])},{changedReservation:true}]){
+  const f=billingFixture({local:member("canceled"),subscriptions:list([stripeSub("canceled")]),previous:freshCompletedHold(),previousStripe:completedSession,strictPriorHold:true,...opts});
+  assert.notEqual((await f.request(order)).status,200);
+  assert.equal(f.calls.filter(c=>c.path==="/v1/checkout/sessions").length,0);
+  if(opts.changedReservation)assert.equal(f.calls.filter(c=>c.path.includes("reserve_checkout")).length,0);
+ }
 });

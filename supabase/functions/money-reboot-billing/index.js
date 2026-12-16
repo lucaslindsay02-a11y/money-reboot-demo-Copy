@@ -125,6 +125,29 @@ async function updatePending(id,hold,fields){
   throw Error("Checkout reservation changed");
  if(fields.session_id&&rows[0].session_id!==fields.session_id)throw Error("Checkout session not recorded");
 }
+// An existing hold can be shortened ONLY after Stripe and the verified local
+// membership agree that this exact checkout completed and its subscription ended.
+// Preserve the session ID for audit; CAS matches the original hold generation.
+// Never release an unknown, open, mismatched, or concurrently replaced session.
+async function releaseCompletedTerminalHold(userId,member,options,hold){
+ if(options.billingState!=="ended"||member?.billing_mode!=="test"||member.status!=="canceled"||
+    !stripeId(hold?.session_id,"cs_test_")||!hold.created_at||
+    !Number.isFinite(Date.parse(hold.created_at))||!(Date.parse(hold.expires_at)>Date.now()))return false;
+ const historical=await stripe("GET","/checkout/sessions/"+encodeURIComponent(hold.session_id));
+ if(historical.id!==hold.session_id||historical.livemode!==false||
+    historical.client_reference_id!==userId||historical.mode!=="subscription"||
+    historical.status!=="complete"||ref(historical.customer)!==member.stripe_customer_id||
+    ref(historical.subscription)!==member.stripe_subscription_id)return false;
+ const rows=await requestJson("/rest/v1/money_reboot_checkout_reservations?user_id=eq."+encodeURIComponent(userId)+
+  "&created_at=eq."+encodeURIComponent(hold.created_at)+"&session_id=eq."+encodeURIComponent(hold.session_id)+
+  "&expires_at=eq."+encodeURIComponent(hold.expires_at)+"&select=session_id,expires_at,created_at",{
+  method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify({expires_at:new Date(0).toISOString()})
+ });
+ if(!Array.isArray(rows)||rows.length!==1||rows[0].created_at!==hold.created_at||
+    rows[0].session_id!==hold.session_id||Date.parse(rows[0].expires_at)!==0)
+  throw Error("Completed checkout hold changed; retry after reconciliation");
+ return true;
+}
 // A null session ID is ambiguous, not proof Stripe never created one.
 // A zero timestamp is reserved for a confirmed pre-Stripe release.
 function unresolvedReservation(hold){
@@ -170,6 +193,11 @@ async function checkout(user,plan,pricingVersion,expectedCents,familyPack=false)
    return reply(409,{error:"A previous test checkout completed but billing is still being verified. Please wait or contact support."});
   if(historical.status!=="expired"&&historical.status!=="complete")
    return reply(409,{error:"A previous test checkout is still open. Wait for it to expire before trying again."});
+ }
+ // Only a conclusively terminal, matching completed session can be released
+ // early. The existing reservation RPC is still the exclusive new-claim fence.
+ if(previous?.session_id&&Date.parse(previous.expires_at)>Date.now()&&options.billingState==="ended"){
+  await releaseCompletedTerminalHold(user.id,member,options,previous);
  }
  const claimed=await reserve(user.id,plan);
  if(!claimed){
