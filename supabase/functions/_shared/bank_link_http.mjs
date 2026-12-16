@@ -38,7 +38,7 @@ async function boundedBody(request){
  const all=new Uint8Array(size);let i=0;for(const c of chunks){all.set(c,i);i+=c.length;}
  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(all));
 }
-export function createSandboxLinkHandler({service,origin,enabled=false}){
+export function createSandboxLinkHandler({service,lifecycle,origin,enabled=false}){
  if(typeof document!=="undefined"||origin!=="https://money-reboot-demo.onrender.com")throw Error("invalid_origin");
  const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Vary":"Origin","Cache-Control":"no-store","Referrer-Policy":"no-referrer"};
  const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -55,9 +55,20 @@ export function createSandboxLinkHandler({service,origin,enabled=false}){
    if(body.action==="resume"&&Object.keys(body).length===1)return json(200,await service.resume(request));
    if(body.action==="start"&&Object.keys(body).length===1)return json(200,await service.start(request));
    if(body.action==="complete"&&Object.keys(body).length===2&&uuid(body.intentId))return json(200,await service.complete(request,body.intentId));
+   if(lifecycle){
+    const n=Object.keys(body).length;
+    if(body.action==="current"&&n===1)return json(200,await lifecycle.current(request));
+    if(uuid(body.connectionId)){
+     if(body.action==="status"&&n===2)return json(200,await lifecycle.status(request,body.connectionId));
+     if(body.action==="sync"&&n===2)return json(200,await lifecycle.sync(request,body.connectionId));
+     if(body.action==="list"&&n===4&&Number.isSafeInteger(body.offset)&&(body.revision===null||Number.isSafeInteger(body.revision)))return json(200,await lifecycle.list(request,body.connectionId,body.offset,body.revision));
+     if(body.action==="decide"&&n===5&&uuid(body.reviewId)&&uuid(body.version)&&["approved","ignored","unreviewed"].includes(body.decision))return json(200,await lifecycle.decide(request,{connectionId:body.connectionId,reviewId:body.reviewId,version:body.version,decision:body.decision}));
+     if(body.action==="disconnect"&&n===3&&body.confirm===true)return json(200,await lifecycle.disconnect(request,body.connectionId));
+    }
+   }
    return json(400,{error:"invalid_request"});
   }catch(e){
-   const known={sandbox_access_denied:403,session_changed:403,unknown_intent:404,link_unavailable:409,link_check_unavailable:503};
+   const known={sandbox_access_denied:403,session_changed:403,unknown_intent:404,link_unavailable:409,link_check_unavailable:503,unknown_connection:404,connection_inactive:409,sync_conflict:409,invalid_page:400,invalid_decision:400};
    const code=Object.hasOwn(known,e?.code)?e.code:"sandbox_unavailable";return json(known[code]||503,{error:code});
   }
  };
