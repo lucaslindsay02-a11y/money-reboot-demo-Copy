@@ -73,6 +73,7 @@ async function operate(action){
   if(action==="request"&&found?.status!=="pending")throw Error("Request could not be confirmed");
   if(action==="cancel"&&(!found||found.requested_at!==prior.requested_at||found.status!=="pending"))throw Error("Request changed");
   row=action==="cancel"?null:found||null;known=true;
+  if(action!=="load")window.dispatchEvent?.(new Event("moneyreboot:closure"));
  }catch(_){
   if(sequence===attempt){known=false;row=null;render("Could not verify the request. Refresh before taking another action.");}
  }finally{
