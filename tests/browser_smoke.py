@@ -467,7 +467,12 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         return sum(c["lessons"]*40+20 for c in payload["courses"].values())
 
     def test_37_payday_checklist_is_linked_and_safe(self):
-        self.page.goto(BASE_URL.rstrip("/") + "/welcome.html", wait_until="domcontentloaded")
+        self.context.close()
+        self.context = self.browser.new_context(viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True, locale="en-US", timezone_id="America/Chicago")
+        self.page = self.context.new_page()
+        self.javascript_errors = []
+        self.page.on("pageerror", lambda error: self.javascript_errors.append(str(error)))
+        self.page.goto(BASE_URL.rstrip("/") + "/welcome.html", wait_until="load")
         self.page.get_by_role("link", name="Free payday budget checklist").click()
         expect(self.page.get_by_role("heading", level=1)).to_have_text("Payday budget checklist")
         self.assertEqual(self.page.locator("ol.checklist li").count(), 5)
@@ -475,10 +480,15 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("main")).to_contain_text("Do not enter real financial information.")
         self.assertEqual(self.page.locator("form, input, script").count(), 0)
         expect(self.page.locator('link[rel="canonical"]')).to_have_attribute("href", "https://money-reboot-demo.onrender.com/payday-checklist.html")
-        self.page.set_viewport_size({"width": 375, "height": 812})
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         expect(self.page.get_by_role("link", name="Explore the free demo")).to_be_visible()
         self.page.get_by_role("link", name="Explore the free demo").click()
+        self.page.wait_for_load_state("load")
+        expect(self.page.get_by_role("heading", name="Your money. In focus.")).to_be_visible()
+        menu = self.page.locator("#mr-mobile-nav-toggle")
+        expect(menu).to_have_attribute("aria-expanded", "false")
+        menu.click()
+        expect(menu).to_have_attribute("aria-expanded", "true")
         expect(self.page.locator("#nav")).to_be_visible()
         self.assert_no_errors()
 
