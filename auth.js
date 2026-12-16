@@ -41,7 +41,7 @@ dialog.innerHTML='<div class="mr-account-card">'
 +'<button type="submit" id="mr-account-submit" class="mr-account-primary">Log In</button>'
 +'<button type="button" id="mr-account-forgot">Forgot password?</button><button type="button" id="mr-account-back" hidden>Back to Log In</button>'
 +'<p role="status" aria-live="polite" id="mr-account-message"></p></form>'
-+'<div class="mr-account-note"><strong>Account beta:</strong> Your identity can be saved, but finance entries are still fictional, browser-only demo data. Never enter real financial information yet.</div>'
++'<div class="mr-account-note"><strong>Private account beta:</strong> Signup and recovery emails are currently limited to approved testers. You can explore the public demo without an account. Use fictional financial information only, including in the private workspace.</div>'
 +'</div>';
 document.body.append(dialog);
 const email=$("#mr-account-input-email"),password=$("#mr-account-input-password"),confirmation=$("#mr-account-confirm"),
@@ -50,13 +50,20 @@ const openBtn=$("#mr-account-open"),logoutBtn=$("#mr-account-logout"),emailDispl
 let client=null,mode="login",busy=false,ready=false,lastAuthUserId=null;
 const meta={
 login:["Welcome back.","Sign in to your account.","Log In"],
-signup:["Create your account.","Use an email and a secure password.","Create Account"],
-forgot:["Reset your password.","Enter your email to request a recovery link.","Send Reset Link"],
+signup:["Create your account.","Invited beta testers can use their approved email address.","Create Account"],
+forgot:["Reset your password.","Request a recovery link for your beta account.","Send Reset Link"],
 recovery:["Set a new password.","Enter your new password below.","Update Password"]
 };
 function showMessage(value,isError=false){message.textContent=value;message.classList.toggle("mr-account-error",isError);}
+function clearSensitiveFields(){
+password.value="";confirmation.value="";password.type="password";
+$("#mr-account-toggle").textContent="Show";
+$("#mr-account-toggle").setAttribute("aria-pressed","false");
+}
 function setMode(next){
-if(busy)return;mode=next;
+if(busy)return;
+if(next!==mode)clearSensitiveFields();
+mode=next;
 $("#mr-account-title").textContent=meta[mode][0];$("#mr-account-description").textContent=meta[mode][1];
 submit.textContent=meta[mode][2];$("#mr-account-tabs").hidden=mode==="forgot"||mode==="recovery";
 $("#mr-account-tabs").querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.mode===mode)));
@@ -69,7 +76,7 @@ email.required=mode!=="recovery";$("#mr-account-forgot").hidden=mode!=="login";$
 showMessage("");
 }
 function show(next="login"){setMode(next);if(!dialog.open)dialog.showModal();(next==="recovery"?password:email).focus();}
-function hide(){if(busy)return;dialog.close();password.value="";confirmation.value="";}
+function hide(){if(busy)return;clearSensitiveFields();if(dialog.open)dialog.close();}
 function userChanged(user){
 const id=user?.id||null;
 const changed=id!==lastAuthUserId;
@@ -81,7 +88,8 @@ if(authenticated&&dialog.open&&mode!=="recovery")hide();
 }
 $("#mr-account-close").addEventListener("click",hide);
 dialog.addEventListener("click",e=>{if(e.target===dialog)hide();});
-dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+dialog.addEventListener("cancel",e=>{e.preventDefault();hide();});
+dialog.addEventListener("close",clearSensitiveFields);
 openBtn.addEventListener("click",()=>show());
 $("#mr-account-tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-mode]");if(b)setMode(b.dataset.mode);});
 $("#mr-account-forgot").addEventListener("click",()=>setMode("forgot"));
@@ -109,12 +117,12 @@ else result=await client.auth.updateUser({password:secret});
 if(result?.error)throw result.error;
 if(mode==="login"){userChanged(result?.data?.user);showMessage("Signed in.");}
 else if(mode==="signup"){
-password.value="";confirmation.value="";
+clearSensitiveFields();
 if(result?.data?.session)userChanged(result.data.user);
-showMessage(result?.data?.session?"Account created. Financial tracking is still demo-only.":"Check your email for confirmation. Supabase must allow this website as a redirect URL.");
-}else if(mode==="forgot")showMessage("If that email has an account, a recovery link will be sent.");
+showMessage(result?.data?.session?"Account created. Financial tracking is still demo-only.":"If your beta email is approved, check your inbox for a confirmation link before logging in.");
+}else if(mode==="forgot")showMessage("If that email has an approved beta account, check your inbox for a recovery link.");
 else{
-password.value="";confirmation.value="";
+clearSensitiveFields();
 const ended=await client.auth.signOut();
 if(ended?.error)throw Error("Password was changed, but your recovery session could not be signed out. Please use Log Out and try signing in again.");
 setBusy(false);
@@ -126,10 +134,24 @@ showMessage("Password updated successfully. Sign in with your new password.");
 const detail=String(error?.message||"Request failed");
 const code=String(error?.code||"");
 const explanation=code==="email_address_not_authorized"||/email address not authorized/i.test(detail)
-  ?"For this beta, test with an email belonging to your MoneyReboot Supabase organization. Other addresses need a custom email sender configured."
+  ?"Account emails are limited to approved testers during this beta. You can still explore the demo without an account."
   :code==="over_email_send_rate_limit"||/email rate limit|rate limit exceeded/i.test(detail)
-  ?"The account email limit has been reached. Try again later; avoid repeatedly requesting confirmation emails."
-  :detail==="Failed to fetch"?"Cannot reach Supabase. Check your connection.":detail.slice(0,220);
+  ?"Too many account emails were requested. Please wait before trying again."
+   :code==="invalid_credentials"||/invalid login credentials/i.test(detail)
+  ?"That email and password didn’t work. Check them and try again."
+  :code==="email_not_confirmed"||/email not confirmed/i.test(detail)
+  ?"Confirm your beta account using the link in your email, then log in."
+  :code==="weak_password"||/password should be|weak password/i.test(detail)
+  ?"Choose a stronger, unique password and try again."
+  :code==="over_request_rate_limit"
+  ?"Too many requests. Wait a moment before trying again."
+  :code==="otp_expired"
+  ?"That recovery link has expired. Request a new one."
+  :/failed to fetch|network error|load failed/i.test(detail)
+  ?"We couldn’t reach the account service. Check your connection and try again."
+  :/password was changed, but your recovery session could not be signed out/i.test(detail)
+  ?"Your password changed, but the recovery session could not be ended. Please log out before signing in again."
+  :"We couldn’t complete that account request. Try again later or continue exploring the demo.";
 showMessage(explanation,true);
 }finally{setBusy(false);if((mode==="login"||mode==="signup")&&openBtn.hidden&&dialog.open)hide();}
 });

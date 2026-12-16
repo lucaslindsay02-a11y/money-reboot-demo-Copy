@@ -27,3 +27,9 @@ No fake reviews, follower purchases, mass unsolicited messages, paid ads or misl
 
 ## Weekly scoreboard
 Track verified reach, profile visits, link clicks, demo visits, signups (when permitted), active paid subscribers (after launch), cancellations, monthly recurring revenue, support requests, conversion rate and actual costs. Mark uninstrumented metrics unavailable. First target: 100 paying subscribers within 90 days of approved launch, a stretch goal not a forecast.
+
+## December 15: initial social schedule and acquisition readiness
+
+Facebook Money Reboot and Instagram @mymoneyreboot are connected through Metricool. Four Facebook feed posts, three Instagram feed posts, and one coordinated cross-network Reel are scheduled December 16–22. They are pending auto-publication; no paid campaign or audience purchase. Use the landing page as the profile destination for prelaunch traffic. The approved logo, social-share preview, planned pricing, no-account demo, and parent-operated Academy preview are now represented on the landing page. External account emails and payment remain private beta/sandbox only.
+
+Paid launch gates: get domain and verified transactional sender, confirm real email verification/recovery, validate two-user private cloud isolation and account deletion/export, complete end-to-end sandbox billing with authorized test accounts, establish reviewed customer privacy and terms and tax configuration, and conduct final mobile/accessibility and security QA. Decide an ad budget only after those checks; do not activate campaigns, install tracking pixels, or collect private visitor data without explicit approval and review.

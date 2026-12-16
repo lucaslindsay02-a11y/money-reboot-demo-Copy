@@ -53,3 +53,7 @@ Supabase's built-in sender only delivers mail to members of the Supabase organiz
 See https://supabase.com/docs/guides/auth/auth-smtp and https://supabase.com/docs/guides/auth/testing-auth-flows.
 
 Reference: https://supabase.com/docs/guides/auth/redirect-urls
+
+### December 15 account interface
+
+The sign-up and recovery screens now identify that email delivery is restricted to approved beta testers, remove provider-specific raw error details from public feedback, and clear password/confirmation inputs and reveal state when changing modes or dismissing the modal (including Escape). The hosted demo remains anonymous and fictional-data only; no provider settings or production permissions changed. Browser regression checks exercise these local UI behaviors without creating an account or sending email.
