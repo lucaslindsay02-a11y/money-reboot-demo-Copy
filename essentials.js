@@ -283,7 +283,7 @@
     event.preventDefault();
     if(demoSetupBlocked()){setupStatus("Starter setup cannot replace a private plan or run during recovery. Switch to the local demo first.");return;}
     if(step!==2)return;
-    const invalid=steps.findIndex(pane=>$("input",pane).some(input=>!input.checkValidity()));
+    const invalid=steps.findIndex(pane=>$$("input",pane).some(input=>!input.checkValidity()));
     if(invalid>=0){step=invalid;renderStep();stepValid();return;}
     const f=setup.elements,month=selectedMonth();
     const income=n(f.income.value),housing=n(f.housing.value),food=n(f.food.value),transport=n(f.transport.value),utilities=n(f.utilities.value),target=n(f.target.value),goal=f.goal.value.trim();
