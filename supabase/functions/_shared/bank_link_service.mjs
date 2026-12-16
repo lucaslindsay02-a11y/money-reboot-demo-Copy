@@ -49,8 +49,22 @@ export function createSandboxLinkService({verifyRequest,store,vault,provider,ena
   try{
    const result=await provider.exchange(completion.publicToken);
    const sealed=await vault.seal({owner:a.owner,connection:binding.intentId,accessToken:result.accessToken});
-   const status=await store.finish({...binding,itemId:result.itemId,sealed});
-   if(status!=="connected")return {status:"review"};
+   const finishArgs={...binding,itemId:result.itemId,sealed};
+   // Two attempts to persist the exact same encrypted outcome, never a second
+   // provider exchange. A lost response can conceal a committed transaction;
+   // the second database CAS then returns conflict rather than creating a new
+   // Item. Inspect the exact bound intent before reporting success.
+   let status;
+   for(let attempt=0;attempt<2;attempt++){
+    try{status=await store.finish(finishArgs);break;}catch{/* transient DB transport */}
+   }
+   if(status==="conflict"||status===undefined){
+    try{const row=await store.inspect(binding);if(row?.state==="connected")status="connected";else if(row?.state==="review")status="review";}catch{/* retain durable hold */}
+   }
+   if(status!=="connected"){
+    if(status!=="review")try{await store.review(binding);}catch{/* durable exchanging hold */}
+    return {status:"review"};
+   }
    await unchanged(request,a);
    return {status:"connected",connectionId:binding.intentId};
   }catch{
