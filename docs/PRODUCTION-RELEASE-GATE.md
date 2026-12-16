@@ -11,8 +11,8 @@ Recorded December 15, 2026. Public preview only; do not enable live payments or 
 | Gate | Test and required result | Status |
 |---|---|---|
 | Email | Configure verified sender and HTTPS callback; external authorized tester receives signup and recovery links; expired links fail safely | Pending |
-| Identity | Confirm email, log in/out, refresh, reset password; verify session changes clear account-specific UI | Pending |
-| Isolation | Two authorized test accounts with synthetic records; A cannot read, mutate or delete B's data via UI or direct API; unauthenticated requests denied | Pending |
+| Identity | Confirm email, log in/out, refresh, reset password; verify session changes clear account-specific UI | Partial: hosted account screens verified; email/session lifecycle pending |
+| Isolation | Two authorized test accounts with synthetic records; A cannot read, mutate or delete B's data via UI or direct API; unauthenticated requests denied | Partial: database read and grants passed; authenticated API write isolation still pending |
 | Data lifecycle | Explicit migration consent, export only own records, deletion and retention policy verified; no demo data silently migrated | Pending |
 | Billing | Authenticated sandbox checkout at each current price; success, cancel, failed payment, duplicate click, retry, webhook replay, cancellation and entitlement revocation | Pending |
 | Academy | Parent authorization and age-appropriate privacy review; sequential progression enforced server-side; family entitlement cannot be bypassed | Pending |
@@ -29,3 +29,9 @@ Recorded December 15, 2026. Public preview only; do not enable live payments or 
 5. Enable production only after all required gates pass; verify live configuration without unauthorized charges.
 
 Stop rollout if identity, data isolation, payment amount, entitlement, tax, or privacy checks fail. Keep test and production credentials separate. Never publish secrets or disable email verification to bypass sender setup.
+
+## December 16 security verification
+- Read-only database check passed against beta project: owner-visible document count matches expectation; simulated unrelated authenticated identity sees zero documents or memberships; anonymous reads and client billing-table access denied by privileges; owner reassignment and membership writes denied by privileges. See tests/database_isolation_readonly.sql. No actual payloads were read, no accounts created and no writes performed. Simulated JWT claims are not a signed-session API test.
+- Supabase security advisor: no high-severity findings returned; two informational no-policy findings are intentional service-only billing tables. Leaked-password protection is disabled; review available Auth plan/settings and enable before production where supported. No settings were changed.
+- Hosted preview manually checked: Log In, Create Account with password confirmation, and Forgot Password showing email-only reset screen. No account created, email sent, or password changed. Supabase dashboard sign-in required to review sender and password configuration.
+- FAQ commit 63a914442af5b24ca4be0b93c8850582a8d48f6b: all three push workflows succeeded. At time of audit Render was still serving previous preview release.
