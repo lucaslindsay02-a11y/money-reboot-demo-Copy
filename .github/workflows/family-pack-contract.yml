@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/family_pack_contract.test.mjs tests/family_pack_renewal.test.mjs tests/family_pack_payment_evidence.test.mjs tests/subscription_change.test.mjs
+      - run: node --test tests/family_pack_contract.test.mjs tests/family_pack_renewal.test.mjs tests/family_pack_payment_evidence.test.mjs tests/subscription_change.test.mjs tests/subscription_renewal_quote.test.mjs
 
   staged-webhook-database:
     runs-on: ubuntu-latest
@@ -47,3 +47,7 @@ jobs:
 
           run_sql < supabase/migrations/20261216200518_serialize_closure_and_checkout_reservations.sql
           run_sql < tests/closure_checkout_security.sql
+
+
+          run_sql < docs/staging/subscription-renewal-claim.sql
+          run_sql < tests/subscription_renewal_claim_security.sql
