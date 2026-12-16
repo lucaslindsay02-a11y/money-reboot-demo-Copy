@@ -44,7 +44,7 @@ test("Deno-compatible server guard accepts window alias but rejects DOM",async()
 });
 function fixture(opt={}){
  let state="ready",n=0;const calls=[],a={owner,session,sandboxAllowed:true,closing:false};
- const store={reserve:async x=>{calls.push("reserve");return opt.reserve!==false},ready:async x=>{calls.push("ready");assert.equal(x.sealed.link,true);return true},
+ const store={resume:async()=>{calls.push("resume");return {state,intentId:intent}},reserve:async x=>{calls.push("reserve");return opt.reserve!==false},ready:async x=>{calls.push("ready");assert.equal(x.sealed.link,true);return true},
  inspect:async()=>{calls.push("inspect");return opt.inspect===null?null:{state,sealed:{link:true}}},claim:async()=>{calls.push("claim");if(state!=="ready")return false;state="exchanging";return true},
  finish:async x=>{calls.push("finish");assert.equal(x.itemId,"fictional-item");assert.deepEqual(x.sealed,{access:true});if(opt.finishError)throw Error("DB unavailable");state=opt.finishStatus||"connected";return state},
  review:async()=>{calls.push("review");if(state!=="connected")state="review";return true}};
@@ -108,4 +108,26 @@ test("auth verifies provider token first, then bound current session and closure
  await assert.rejects(verify(req({action:"start"},{authorization:"Bearer forged"})),{code:"sandbox_access_denied"});
  const reject=createVerifiedSandboxActor({supabaseUrl:"https://fixture.supabase.co",publicKey:"public-fixture",allowedOwner:owner,fetcher:async()=>({ok:false})});
  await assert.rejects(reject(req({action:"start"},{authorization:"Bearer "+jwt})),{code:"sandbox_access_denied"});
+});
+
+test("same-session resume returns minimal status and intent ID without provider call",async()=>{const {service,calls}=fixture();assert.deepEqual(await service.resume({}),{intentId:intent,status:"ready"});assert.deepEqual(calls,["resume"]);});
+
+import {createBankLinkClient} from "../docs/staging/bank-link-client.mjs";
+test("browser Link client sends only intent and bearer, does not call when disabled",async()=>{
+ let calls=[];let current={owner,session,accessToken:"fictional-jwt"};
+ const fetcher=async(url,init)=>{calls.push({url,body:JSON.parse(init.body)});return {ok:true,json:async()=>({intentId:intent,hostedUrl,expiresAt:expiresAt()})}};
+ const disabled=createBankLinkClient({getSession:()=>current,fetcher});await disabled.start();assert.equal(calls.length,0);assert.equal(disabled.snapshot().status,"disabled");
+ const client=createBankLinkClient({getSession:()=>current,fetcher,enabled:true});const r=await client.start();assert.equal(r.hostedUrl,hostedUrl);
+ assert.deepEqual(calls[0].body,{action:"start"});
+ client.reset();assert.equal(client.snapshot().hostedUrl,null);
+});
+test("browser client clears link capability on account switch during response",async()=>{
+ let current={owner,session,accessToken:"fictional-jwt"};
+ const client=createBankLinkClient({enabled:true,getSession:()=>current,fetcher:async()=>{current={owner:other,session,accessToken:"new-jwt"};return {ok:true,json:async()=>({intentId:intent,hostedUrl,expiresAt:expiresAt()})}}});
+ const r=await client.start();assert.equal(r.status,"sign_in_required");assert.equal(r.hostedUrl,null);assert.equal(r.intentId,null);
+});
+test("browser client resumes by status only; no provider credentials or URL persisted",async()=>{
+ const current={owner,session,accessToken:"fictional-jwt"},calls=[];
+ const client=createBankLinkClient({enabled:true,getSession:()=>current,fetcher:async(url,req)=>{calls.push(JSON.parse(req.body));return {ok:true,json:async()=>({intentId:intent,status:"ready"})}}});
+ const r=await client.resume();assert.equal(r.intentId,intent);assert.equal(r.hostedUrl,null);assert.deepEqual(calls,[{action:"resume"}]);
 });
