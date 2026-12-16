@@ -232,7 +232,8 @@ test("incomplete or unrelated payment evidence and transient risk API failures a
  }
 });
 test("billing UI exposes recovery portal without offering a duplicate checkout; ended accounts can choose a new plan",async()=>{
- const source=readFileSync(new URL("../billing/stripe_beta_ui.js",import.meta.url),"utf8");
+ const renewalSource=readFileSync(new URL("../billing/subscription_renewal_ui.mjs",import.meta.url),"utf8").replace(/^export /gm,"");
+ const source=renewalSource+"\n"+readFileSync(new URL("../billing/stripe_beta_ui.js",import.meta.url),"utf8").replace(/^import .*?;\n/,"");
  for(const status of [
   {billingState:"payment_recovery",canStartCheckout:false,canOpenPortal:true,expected:[true,true,false]},
   {billingState:"ended",canStartCheckout:true,canOpenPortal:true,expected:[false,false,false]},
@@ -244,15 +245,15 @@ test("billing UI exposes recovery portal without offering a duplicate checkout; 
   const make=tag=>({tag,hidden:false,children:[],setAttribute(){},append(...items){this.children.push(...items);},addEventListener(){}});
   const target=make("target"),unavailable=make("status");target.querySelector=()=>unavailable;
   const context={
-   document:{querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const el=make(tag);if(tag==="button")buttons.push(el);return el;}},
+   document:{createTextNode(text){return {textContent:text}},querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const el=make(tag);if(tag==="button")buttons.push(el);return el;}},
    window:{moneyRebootAuthClient:{auth:{getSession:async()=>({data:{session:{access_token:"mock",user:{id:uid}}}}),getUser:async()=>({data:{user:{id:uid,email_confirmed_at:"2026-12-16T12:00:00Z"}}})}},addEventListener(){},location:{search:""}},
    fetch:async()=>json({environment:"test",checkoutReady:true,pricingVersion:catalog.pricingVersion,monthlyCents:{basic:699,plus:1199},...status}),
    URL,URLSearchParams
   };
   runInNewContext(source,context);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(buttons.map(b=>b.hidden),status.expected,status.billingState);
-  if(status.billingState==="payment_recovery")assert.match(target.children[0].children.at(-1).textContent,/payment attention/);
+  assert.deepEqual(buttons.slice(0,3).map(b=>b.hidden),status.expected,status.billingState);
+  if(status.billingState==="payment_recovery")assert.match(target.children[0].children[3].textContent,/payment attention/);
  }
 });
 
