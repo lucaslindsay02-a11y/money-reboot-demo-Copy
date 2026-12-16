@@ -17,7 +17,7 @@ function serviceFixture(){
  const membership={user_id:uid,plan:"plus",status:"active",billing_mode:"test",current_period_end:new Date(end*1000).toISOString(),verified_at:new Date((nowSeconds-100)*1000).toISOString(),stripe_customer_id:customerId,stripe_subscription_id:subscriptionId,pending_closure:false};
  const payment={id:"inpay_fixture",invoice:invoice.id,livemode:false,currency:"usd",status:"paid",amount_paid:invoice.amount_paid,payment:{type:"payment_intent",payment_intent:"pi_fixture"}};
  const charge={id:"ch_fixture",livemode:false,currency:"usd",customer:customerId,payment_intent:"pi_fixture",paid:true,captured:true,status:"succeeded",amount_captured:invoice.amount_paid,amount_refunded:0,refunded:false,disputed:false,payment_method_details:{type:"card"}};
- let remote=null,record=null,status="idle",calls=[];
+ let remote=null,record=null,intent=null,status="idle",calls=[];
  const provider={
   listSubscriptions:async()=>list([structuredClone(c.subscription)]),retrieveSubscription:async()=>structuredClone(c.subscription),
   retrieveInvoice:async()=>structuredClone(invoice),retrievePrice:async p=>p===c.familyPrice.id?c.familyPrice:c.targetBasePrice,
@@ -29,11 +29,12 @@ function serviceFixture(){
  };
  const store={
   saveQuote:async r=>{if(record)return false;record=structuredClone(r);return true;},loadQuote:async k=>record?.quoteId===k.quoteId&&record?.ownerId===k.userId&&record?.sessionId===k.sessionId?structuredClone(record):null,
-  reserve:async()=>{if(status!=="idle")return false;status="reserved";return true;},beginCreate:async()=>{if(status!=="reserved")return false;status="creating";return true;},
+  readReceipt:async k=>k.userId===uid&&k.subscriptionId===subscriptionId&&k.effectiveAt===end?{eligible:true,claim:status==="idle"?null:{status,scheduleId:remote?.id??null,effectiveAt:end,record:structuredClone(record),intent:structuredClone(intent)}}:{eligible:false},
+  reserve:async input=>{if(status!=="idle")return false;intent=structuredClone(input.intent);status="reserved";return true;},beginCreate:async()=>{if(status!=="reserved")return false;status="creating";return true;},
   recordCreated:async()=>{status="created";return true;},beginUpdate:async()=>{if(status!=="created")return false;status="updating";return true;},finish:async()=>{status="scheduled";return true;},hold:async()=>{status="review";return true;}
  };
  const membershipStore={getCurrent:async()=>structuredClone(membership)},args={enabled:true,origin,qaUserId:uid,authenticate:async()=>auth,provider,membershipStore,store,clock:()=>nowSeconds,randomId:()=>quoteId};
- return {args,provider,membershipStore,c,payment,charge,membership,calls,status:()=>status};
+ return {args,provider,membershipStore,c,payment,charge,membership,calls,status:()=>status,remote:()=>remote};
 }
 test("trusted evidence requires exact active membership, single current subscription and fully captured risk-clear test-card payment",async()=>{
  const f=serviceFixture(),ctx=await loadVerifiedRenewalContext({auth,target,provider:f.provider,membershipStore:f.membershipStore,clock:()=>nowSeconds});
@@ -63,6 +64,56 @@ test("authenticated HTTP quote to scheduled readback: no provider ID, current en
  assert.deepEqual(f.calls.filter(x=>["create","update"].includes(x)),["create","update"]);
  const again=await handle(request({action:"confirm",consent}));assert.equal(again.status,409);assert.deepEqual(f.calls.filter(x=>["create","update"].includes(x)),["create","update"]);
 });
+
+test("read-only status survives reload and a new session, revalidates the current paid term and full scheduled phases",async()=>{
+ const f=serviceFixture(),handle=createSandboxRenewalHandler(f.args);
+ let res=await handle(request({action:"status"}));assert.equal(res.status,200);
+ assert.deepEqual(await res.json(),{renewalReady:true,renewalState:"available",renewalBaseMonthlyCents:1199});
+ const {quote}=await (await handle(request({action:"quote",targetPlan:"basic",targetFamily:true}))).json();
+ const {quoteId,targetPlan,targetFamily,effectiveAt,subtotalCents,taxCents,totalCents,immediateChargeCents}=quote;
+ assert.equal((await handle(request({action:"confirm",consent:{accepted:true,quoteId,targetPlan,targetFamily,effectiveAt,subtotalCents,taxCents,totalCents,immediateChargeCents}}))).status,200);
+ const nextSession="44444444-4444-4444-8444-444444444444";
+ const reloaded=createSandboxRenewalHandler({...f.args,authenticate:async()=>({...auth,sessionId:nextSession})});
+ res=await reloaded(request({action:"status"}));assert.equal(res.status,200);
+ assert.deepEqual(await res.json(),{renewalReady:true,renewalState:"scheduled",renewalBaseMonthlyCents:1199,pendingRenewal:{verified:true,targetPlan:"basic",targetFamily:true,effectiveAt:end,accessAfterPaidRenewal:true}});
+ // No provider identifiers leaked, no renewal writes from status reads.
+ assert.deepEqual(f.calls.filter(x=>["create","update"].includes(x)),["create","update"]);
+ const schedule=f.remote(),original=structuredClone(schedule);
+ for(const change of [
+  s=>s.phases[1].items[0].quantity=2,
+  s=>s.phases[1].metadata.money_reboot_user_id="other",
+  s=>s.phases[1].proration_behavior="always_invoice",
+  s=>s.phases[1].automatic_tax={enabled:false},
+  s=>s.phases[1].start_date++,
+  s=>s.phases[1].end_date++,
+  s=>s.customer="cus_foreign",
+  s=>s.livemode=true,
+  s=>s.status="canceled"
+ ]){
+  Object.assign(schedule,structuredClone(original));change(schedule);
+  assert.deepEqual(await (await reloaded(request({action:"status"}))).json(),{renewalReady:false,renewalState:"review_required"});
+ }
+ Object.assign(schedule,structuredClone(original));
+ f.c.invoice.status="open";assert.equal((await (await reloaded(request({action:"status"}))).json()).renewalReady,false);f.c.invoice.status="paid";
+ f.membership.pending_closure=true;assert.deepEqual(await (await reloaded(request({action:"status"}))).json(),{renewalReady:false});
+});
+test("status denies foreign account, revoked session, ineligible receipt, injected identifiers and ambiguous provider state",async()=>{
+ const f=serviceFixture(),payload={action:"status"};
+ assert.equal((await createSandboxRenewalHandler({...f.args,authenticate:async()=>({...auth,userId:"55555555-5555-4555-8555-555555555555"})})(request(payload))).status,403);
+ assert.equal((await createSandboxRenewalHandler(f.args)(request({...payload,subscriptionId:"sub_foreign"}))).status,400);
+ let authReads=0;
+ const revoked=createSandboxRenewalHandler({...f.args,authenticate:async()=>++authReads===1?auth:null});
+ assert.deepEqual(await (await revoked(request(payload))).json(),{renewalReady:false});
+ const denied=createSandboxRenewalHandler({...f.args,store:{...f.args.store,readReceipt:async()=>({eligible:false})}});
+ assert.deepEqual(await (await denied(request(payload))).json(),{renewalReady:false});
+ let receiptReads=0;
+ const race=createSandboxRenewalHandler({...f.args,store:{...f.args.store,readReceipt:async()=>++receiptReads===1?{eligible:true,claim:null}:{eligible:true,claim:{status:"reserved"}}}});
+ assert.deepEqual(await (await race(request(payload))).json(),{renewalReady:false,renewalState:"review_required"});
+ f.c.subscription.schedule="sub_sched_unclaimed";
+ assert.deepEqual(await (await createSandboxRenewalHandler(f.args)(request(payload))).json(),{renewalReady:false,renewalState:"review_required"});
+ assert.deepEqual(f.calls,[]);
+});
+
 test("HTTP route is disabled by default, exact-origin, QA owner bound and rejects oversized or extra fields",async()=>{
  const f=serviceFixture(),payload={action:"quote",targetPlan:"basic",targetFamily:true};
  for(const [args,req,code] of [
@@ -87,6 +138,12 @@ test("store adapter uses bound parameters only, verifies owner/session on read a
  value=true;assert.equal(await store.reserve({key,intent:f.intent,expiresAt:f.record.quote.expiresAt}),true);
  for(const [method,args] of [["beginCreate",[key]],["recordCreated",[key,scheduleId]],["beginUpdate",[key,scheduleId]],["finish",[key,scheduleId,true]],["hold",[key,scheduleId]]])assert.equal(await store[method](...args),true);
  assert.equal(calls.at(-1).values.at(-1),false);
+ const readKey={userId:uid,sessionId,subscriptionId,effectiveAt:end};
+ value={eligible:true,claim:{status:"scheduled",record:f.record,intent:f.intent,scheduleId}};assert.deepEqual(await store.readReceipt(readKey),value);
+ assert.deepEqual(calls.at(-1).values,[uid,sessionId,subscriptionId,new Date(end*1000).toISOString()]);
+ value={eligible:true,claim:{record:{...f.record,ownerId:"44444444-4444-4444-8444-444444444444"}}};await assert.rejects(store.readReceipt(readKey));
+ value={eligible:false};assert.deepEqual(await store.readReceipt(readKey),value);
+
  assert.ok(calls.every(c=>c.sql.includes("$1::uuid")&&!c.sql.includes(uid)&&!c.sql.includes(subscriptionId)));
 });
 test("Supabase request adapter verifies provider identity and live session, denies stale/anonymous and checks closure",async()=>{

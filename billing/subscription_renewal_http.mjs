@@ -4,6 +4,7 @@
 // proper provider key, session validation and a private DB adapter.
 import {loadVerifiedRenewalContext} from "./subscription_renewal_evidence.mjs";
 import {buildRenewalPreviewRequest,issueRenewalQuote,publicRenewalQuote} from "./subscription_renewal_quote.mjs";
+import {readRenewalStatus} from "./subscription_renewal_status.mjs";
 import {paidSubscriptionSnapshot,scheduleConfirmedRenewal} from "./subscription_renewal_scheduler.mjs";
 const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x);
 const plain=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
@@ -28,7 +29,8 @@ export function createSandboxRenewalHandler({enabled=false,origin,qaUserId,authe
   let input;try{input=await body(req);}catch{return reply(400,{error:"renewal_invalid_request"});}
   const isQuote=exact(input,["action","targetPlan","targetFamily"])&&input.action==="quote"&&["basic","plus"].includes(input.targetPlan)&&typeof input.targetFamily==="boolean";
   const isConfirm=exact(input,["action","consent"])&&input.action==="confirm"&&exact(input.consent,["accepted","quoteId","targetPlan","targetFamily","effectiveAt","subtotalCents","taxCents","totalCents","immediateChargeCents"])&&uuid(input.consent.quoteId);
-  if(!isQuote&&!isConfirm)return reply(400,{error:"renewal_invalid_request"});
+  const isStatus=exact(input,["action"])&&input.action==="status";
+  if(!isQuote&&!isConfirm&&!isStatus)return reply(400,{error:"renewal_invalid_request"});
   let auth;try{auth=await authenticate(req);}catch{return reply(503,{error:"renewal_auth_unavailable"});}
   if(auth?.userId!==qaUserId||!uuid(auth.sessionId)||auth.currentSession!==true||auth.emailConfirmed!==true||auth.anonymous!==false)return reply(403,{error:"renewal_denied"});
   const key=quoteId=>({quoteId,userId:auth.userId,sessionId:auth.sessionId});
@@ -38,6 +40,7 @@ export function createSandboxRenewalHandler({enabled=false,origin,qaUserId,authe
    return loadVerifiedRenewalContext({auth:current,target,provider,membershipStore,clock});
   };
   try{
+   if(isStatus)return reply(200,await readRenewalStatus({auth,reauthenticate:()=>authenticate(req),provider,membershipStore,store,clock}));
    if(isQuote){
     const context=await load({plan:input.targetPlan,family:input.targetFamily});
     const pv=await provider.preview(buildRenewalPreviewRequest(context));

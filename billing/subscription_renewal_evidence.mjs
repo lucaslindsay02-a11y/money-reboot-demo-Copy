@@ -45,10 +45,11 @@ export async function verifyPaidRenewalEvidence(provider,invoice,customerId,nowS
 }
 // auth is an already verified, email-confirmed, non-anonymous current user
 // session from the trusted auth adapter. Never derive it from request JSON.
-export async function loadVerifiedRenewalContext({auth,target,provider,membershipStore,clock=()=>Math.floor(Date.now()/1000)}){
+export async function loadVerifiedRenewalContext({auth,target,provider,membershipStore,clock=()=>Math.floor(Date.now()/1000),expectedSchedule=null}){
  assert(typeof document==="undefined"&&uuid(auth?.userId)&&uuid(auth?.sessionId)&&auth.emailConfirmed===true&&auth.currentSession===true&&auth.anonymous===false,"renewal_auth_required");
  assert(plans.includes(target?.plan)&&typeof target.family==="boolean","renewal_invalid_target");
  const nowSeconds=clock();assert(Number.isSafeInteger(nowSeconds)&&nowSeconds>0);
+ assert(expectedSchedule===null||id(expectedSchedule,"sub_sched_"));
  const row=await membershipStore.getCurrent(auth.userId,auth.sessionId);
  assert(row?.user_id===auth.userId&&row.billing_mode==="test"&&row.status==="active"&&plans.includes(row.plan)&&row.pending_closure===false&&row.verified_at&&Number.isFinite(Date.parse(row.verified_at)),"renewal_membership_review_required");
  const customerId=row.stripe_customer_id,subscriptionId=row.stripe_subscription_id,periodEnd=Date.parse(row.current_period_end)/1000;
@@ -67,6 +68,9 @@ export async function loadVerifiedRenewalContext({auth,target,provider,membershi
  const context={userId:auth.userId,sessionId:auth.sessionId,customerId,subscriptionId,plan:row.plan,nowSeconds,subscription,invoice,familyPrice,targetPlan:target.plan,targetFamily:target.family,targetBasePrice,
   verifiedMembership:{userId:auth.userId,customerId,subscriptionId,plan:row.plan,status:"active",environment:"test",periodEnd},verifiedPayment};
  // Existing server contract verifies actual invoice lines and catalog items.
- buildRenewalPreviewRequest(context);
+ // A read-only status check may validate a specifically bound existing schedule.
+ // Never remove that schedule from the returned provider object or enable writes.
+ assert((ref(subscription.schedule)??null)===expectedSchedule,"renewal_membership_review_required");
+ buildRenewalPreviewRequest(expectedSchedule?{...context,subscription:{...subscription,schedule:null}}:context);
  return context;
 }

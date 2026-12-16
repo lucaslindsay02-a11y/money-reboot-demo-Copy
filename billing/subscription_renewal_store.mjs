@@ -23,6 +23,13 @@ export function createRenewalStore({query,enabled=false}={}){
    if(typeof value!=="object"||value.quoteId!==key.quoteId||value.ownerId!==key.userId||value.sessionId!==key.sessionId)throw fail("renewal_store_unavailable");
    return value;
   },
+  async readReceipt({userId,sessionId,subscriptionId,effectiveAt}){
+   if(!uuid(userId)||!uuid(sessionId)||typeof subscriptionId!=="string"||!/^sub_[A-Za-z0-9_]+$/.test(subscriptionId))throw fail("renewal_store_unavailable");
+   const value=await one("select money_reboot_private.read_renewal_claim_receipt($1::uuid,$2::uuid,$3::text,$4::timestamptz) as value",[userId,sessionId,subscriptionId,stamp(effectiveAt)]);
+   if(value?.eligible===false)return {eligible:false};
+   if(value?.eligible!==true||!Object.hasOwn(value,"claim")||value.claim!==null&&(typeof value.claim!=="object"||value.claim?.record?.ownerId!==userId||value.claim.record?.proposal?.subscriptionId!==subscriptionId))throw fail("renewal_store_unavailable");
+   return value;
+  },
   async reserve({key,intent,expiresAt}){
    return await one("select money_reboot_private.reserve_renewal_claim($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::timestamptz,$7::timestamptz,$8::jsonb) as value",[...keys(key),intent.subscriptionId,intent.expectedInvoiceId,stamp(intent.effectiveAt),stamp(expiresAt),JSON.stringify(intent)])===true;
   },

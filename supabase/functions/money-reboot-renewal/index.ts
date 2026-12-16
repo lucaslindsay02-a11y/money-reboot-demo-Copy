@@ -3,6 +3,7 @@
 import postgres from "npm:postgres@3.4.7";
 import {createRenewalRuntime} from "../../../billing/subscription_renewal_runtime.mjs";
 const permittedSql=new Set([
+ "select money_reboot_private.read_renewal_claim_receipt($1::uuid,$2::uuid,$3::text,$4::timestamptz) as value",
  "select money_reboot_private.store_renewal_quote($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::timestamptz,$7::timestamptz,$8::jsonb) as value",
  "select money_reboot_private.load_renewal_quote($1::uuid,$2::uuid,$3::uuid) as value",
  "select money_reboot_private.reserve_renewal_claim($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::timestamptz,$7::timestamptz,$8::jsonb) as value",
