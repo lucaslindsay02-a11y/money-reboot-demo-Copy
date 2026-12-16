@@ -14,3 +14,5 @@ create policy own_doc on public.money_reboot_documents for all to authenticated 
 create policy own_request on public.money_reboot_deletion_requests for all to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
 insert into public.money_reboot_documents values ('00000000-0000-4000-8000-000000000001','{}'),('00000000-0000-4000-8000-000000000002','{}');
 insert into public.money_reboot_deletion_requests values ('00000000-0000-4000-8000-000000000001','pending'),('00000000-0000-4000-8000-000000000002','pending');
+
+insert into public.money_reboot_memberships(user_id,plan,status) values ('00000000-0000-4000-8000-000000000001','basic','inactive') on conflict(user_id) do nothing;
