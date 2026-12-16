@@ -77,6 +77,11 @@ async function userFromJWT(request){
  if(await gate.json()!==true)return null;
  return user;
 }
+async function closureRequested(id){
+ const rows=await requestJson("/rest/v1/money_reboot_deletion_requests?select=status&user_id=eq."+encodeURIComponent(id)+"&limit=2");
+ if(!Array.isArray(rows)||rows.length>1||rows.some(r=>!["pending","processing"].includes(r.status)))throw Error("Account closure status could not be verified");
+ return rows.length===1;
+}
 async function ownMembership(id){
  const data=await requestJson("/rest/v1/money_reboot_memberships?select=plan,status,billing_mode,current_period_end,stripe_customer_id,stripe_subscription_id&user_id=eq."+encodeURIComponent(id)+"&limit=1");
  return Array.isArray(data)?data[0]||null:null;
@@ -197,6 +202,7 @@ async function checkout(user,plan,pricingVersion,expectedCents,familyPack=false)
  if(pricingVersion!==PRICING_VERSION||expectedCents!==PRICE[plan].cents+(familyPack?FAMILY_PRICE.cents:0))return reply(409,{error:"Pricing has changed. Refresh Money Reboot before starting test checkout."});
  if(!ready())return reply(503,{error:"Test checkout is not ready. No payment was started."});
  if(!user.email_confirmed_at)return reply(403,{error:"Confirm your account email before starting a test checkout."});
+ if(await closureRequested(user.id))return reply(409,{error:"Account closure is pending. Cancel your request before opening a new checkout."});
  if(familyPack&&!await familyReady(user.id))return reply(503,{error:"Family Pack sandbox checkout is not ready. No payment was started."});
  const member=await ownMembership(user.id);
  const options=await accessOptions(member,user.id);
@@ -229,7 +235,7 @@ async function checkout(user,plan,pricingVersion,expectedCents,familyPack=false)
       existing.mode==="subscription"&&existing.line_items?.has_more===false&&Array.isArray(lines)&&lines.length===(familyPack?2:1)&&
       lines.every(l=>l.quantity===1)&&lines.filter(l=>priceMatches(l.price,plan)).length===1&&
       (!familyPack||lines.filter(l=>familyPriceMatches(l.price)).length===1)&&typeof existing.url==="string")
-    return reply(200,{url:existing.url,environment:"test"});
+    {if(await closureRequested(user.id))return reply(409,{error:"Account closure is pending. New checkout is paused."});return reply(200,{url:existing.url,environment:"test"}); }
    // Old-price sessions are never reopened as the new price. Preserve the
    // existing hold until expiration rather than risk a second subscription.
    return reply(409,{error:"An earlier test checkout is still reserved. Wait for it to expire before opening a new checkout."});
@@ -273,6 +279,7 @@ async function checkout(user,plan,pricingVersion,expectedCents,familyPack=false)
   }
   if(member?.stripe_customer_id?.startsWith("cus_"))params.customer=member.stripe_customer_id;
   else params.customer_email=user.email;
+  if(await closureRequested(user.id))throw Error("Account closure is pending");
   sessionRequested=true; // a lost response may still mean Stripe created a session
   const session=await stripe("POST","/checkout/sessions",params,
    "moneyreboot-"+user.id+"-"+plan+(familyPack?"-family":"")+"-"+String(hold?.created_at||""));
@@ -326,8 +333,10 @@ Deno.serve(async request=>{
    let options=await accessOptions(m,user.id);
    if(options.canStartCheckout&&unresolvedReservation(await pending(user.id)))
     options={...options,canStartCheckout:false,billingState:"review_required"};
+   const closurePending=await closureRequested(user.id);
+   if(closurePending)options={...options,canStartCheckout:false};
    const permitted=m?.billing_mode==="test" && m?.status==="active" && Date.parse(m.current_period_end)>Date.now()&&options.billingState==="active";
-   return reply(200,{environment:"test",checkoutReady:ready(),pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},familyMembership:await familyMembership(user.id,permitted),familyCheckoutReady:options.canStartCheckout&&await familyReady(user.id),familyMonthlyCents:FAMILY_PRICE.cents,membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null,...options});
+   return reply(200,{environment:"test",checkoutReady:ready(),closurePending,pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},familyMembership:await familyMembership(user.id,permitted),familyCheckoutReady:options.canStartCheckout&&await familyReady(user.id),familyMonthlyCents:FAMILY_PRICE.cents,membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null,...options});
   }
   if(body.action==="checkout")return await checkout(user,body.plan,body.pricingVersion,body.expectedCents,body.familyPack===undefined?false:body.familyPack);
   if(body.action==="portal")return await portal(user);
