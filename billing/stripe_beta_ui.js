@@ -104,13 +104,7 @@
    if(current!==sequence)return;
    if(result.environment!=="test"){hide("Unable to verify the Stripe sandbox environment. No checkout is available.");return;}
    if(result.checkoutReady!==true){
-    const reason={
-     checkout_flag_off:"Supabase setting MONEY_REBOOT_TEST_CHECKOUT_ENABLED is missing or is not exactly true. Open Edge Function Secrets, set the value to true, and save.",
-     test_key_missing:"Supabase cannot find MONEY_REBOOT_STRIPE_TEST_KEY. Check that exact secret name in Edge Function Secrets; use a Stripe sandbox secret key, not the webhook signing secret.",
-     test_key_invalid_format:"MONEY_REBOOT_STRIPE_TEST_KEY is present but is not a valid-looking Stripe sandbox secret key. It must begin with sk_test_ and contain no spaces or quotation marks.",
-     supabase_credentials_missing:"The Edge Function is missing a required Supabase system credential. Check your project's function configuration."
-    }[result.checkoutSetupIssue];
-    hide(reason||"Sandbox checkout is not ready. Open Supabase Edge Function Secrets and verify the Stripe sandbox key and the checkout enable flag.");
+    hide("Sandbox billing is temporarily unavailable. Please try again later or contact support.");
     return;
    }
    if(typeof result.canStartCheckout!=="boolean"||typeof result.canOpenPortal!=="boolean"){
@@ -124,9 +118,23 @@
    basic.hidden=!canCheckout;plus.hidden=!canCheckout;portal.hidden=!canPortal;
    familyOption.hidden=!(canCheckout&&result.familyCheckoutReady===true&&result.familyMonthlyCents===familyCents);updatePricing();
    readyOwner=canCheckout||canPortal?owner:null;
+   const planLabel={basic:"Basic",plus:"Plus"}[result.membership];
+   let activeMessage=planLabel
+    ?"Your verified sandbox membership is "+planLabel+(result.familyMembership===true?" + Family Pack":"")+"."
+    :"Your sandbox membership is being verified.";
+   if(planLabel && typeof result.expiresAt==="string"){
+    const paidThrough=new Date(result.expiresAt);
+    if(Number.isFinite(paidThrough.getTime())&&paidThrough.getTime()>Date.now()){
+     const formatted=paidThrough.toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric",timeZone:"UTC"});
+     activeMessage+=" Current paid term ends "+formatted+" (UTC).";
+     if(result.cancellationScheduled===true)activeMessage+=" Cancellation is scheduled; no replacement subscription is needed.";
+    }
+   }
+   if(planLabel&&result.familyMembership===false)activeMessage+=" Family Pack is not currently verified.";
+   activeMessage+=" Manage payments, invoices or cancellation in the test billing portal.";
    const messages={
     new:"Your account is ready for a sandbox checkout. Test card numbers only.",
-    active:"Your verified sandbox membership is "+result.membership+". Manage your payment details or cancel in the test billing portal.",
+    active:activeMessage,
     payment_recovery:"Your existing test subscription needs payment attention. Open the test billing portal to update your payment method; do not purchase another plan.",
     paused:"Your test subscription is paused. Open the billing portal to manage it.",
     ended:"Your previous test subscription has ended. Start a new test subscription or view your billing history.",
