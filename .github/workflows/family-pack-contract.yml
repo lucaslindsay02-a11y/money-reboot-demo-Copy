@@ -50,3 +50,7 @@ jobs:
             supabase/migrations/20261216191529_add_sandbox_family_pack_state.sql tests/family_pack_state_security.sql; do
             run_sql < "$script"
           done
+
+          run_sql < tests/session_guard_fixture.sql
+          run_sql < docs/staging/require-current-session.sql
+          run_sql < tests/session_guard_security.sql
