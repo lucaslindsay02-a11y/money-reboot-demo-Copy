@@ -541,8 +541,14 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.page.locator("#ess-next").click()
         expect(self.page.locator("#ess-setup-review")).to_contain_text("$3,200.25")
         # Canceling the confirmation must leave all existing entries unchanged.
-        self.page.once("dialog", lambda dialog: dialog.dismiss())
+        dialogs=[]
+        def dismiss_setup(dialog):
+            dialogs.append(dialog.message)
+            dialog.dismiss()
+        self.page.once("dialog", dismiss_setup)
         self.page.locator("#ess-finish").click()
+        self.assertEqual(1, len(dialogs))
+        self.assertIn("Replace all current browser demo data", dialogs[0])
         self.assertEqual(original, self.page.evaluate("window.moneyRebootApp.snapshot()"))
         # Simulate private planner ownership without creating real accounts or data.
         self.page.wait_for_function("typeof window.moneyRebootCloud?.isActive === 'function'")
