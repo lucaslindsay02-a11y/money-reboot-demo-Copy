@@ -114,7 +114,7 @@ function fixtureService({verify,read,commit,fetchPage}={}){
  const row={owner,connectionId:connection,mode:"sandbox",state:"active",revision:1,cursor:"old",transactions:[],sealed:{fictional:true}};
  const service=createSandboxSyncService({
  verifyRequest:verify||(()=>actor),
- store:{async readActive(args){calls.read++;assert.equal(args.owner,owner);return read?read(args):row;},
+ store:{async isActive(){return true},async readActive(args){calls.read++;assert.equal(args.owner,owner);return read?read(args):row;},
  async commitSync(args){calls.commit++;assert.equal(args.owner,owner);assert.equal(args.session,session);assert.equal(args.expectedRevision,1);assert.equal(args.expectedCursor,"old");assert.equal(args.nextCursor,"new");return commit?commit(args):{committed:true};}},
  vault:{async open(){calls.open++;return "access-sandbox-fictional"}},
  provider:{async syncPage(token,cursor){calls.fetch++;assert.equal(token,"access-sandbox-fictional");return fetchPage?fetchPage(cursor):page("new",[tx("newtx")]);}}
@@ -144,3 +144,4 @@ test("successful sync returns aggregate review only and atomically passes comple
  const {service,calls}=fixtureService({commit:args=>{assert.equal(args.transactions.length,1);assert.equal(args.transactions[0].id,"newtx");return {committed:true};}});
  const r=await service.sync({},connection);assert.deepEqual(r,{synced:true,review:{eligibleForReview:1,excluded:0,proposedIncomeCents:0,proposedExpenseCents:1234}});assert.equal(calls.commit,1);assert.ok(!JSON.stringify(r).includes("newtx"));
 });
+
