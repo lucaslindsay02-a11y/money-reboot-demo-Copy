@@ -23,8 +23,6 @@ jobs:
           for script in tests/academy_db_fixture.sql tests/academy_billing_session_fixture.sql docs/staging/bank-sandbox-store.sql docs/staging/bank-sandbox-link-intent.sql docs/staging/bank-sandbox-lifecycle.sql tests/bank_link_db_security.sql tests/bank_lifecycle_db_security.sql tests/bank_sandbox_db_security.sql; do
             sudo -u postgres psql -d money_reboot_bank_fixture -v ON_ERROR_STOP=1 < "$script"
           done
-      - name: Run full fictional bank journey against disposable PostgreSQL
-        run: RUN_BANK_DB_E2E=1 node --test tests/bank_lifecycle_e2e.test.mjs
   offline-bank-contracts:
     runs-on: ubuntu-24.04
     steps:
@@ -33,3 +31,21 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/bank_transaction_sync.test.mjs tests/bank_sandbox_store.test.mjs tests/bank_sandbox_smoke.test.mjs tests/bank_link_contract.test.mjs tests/bank_lifecycle_contract.test.mjs
+  integrated-bank-journey:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install reviewed schema and exact QA grants on disposable database
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "create role service_role nologin bypassrls"
+          sudo -u postgres createdb money_reboot_bank_fixture
+          for script in tests/academy_db_fixture.sql tests/academy_billing_session_fixture.sql docs/staging/bank-sandbox-store.sql docs/staging/bank-sandbox-link-intent.sql docs/staging/bank-sandbox-lifecycle.sql docs/staging/bank-sandbox-qa-grants.sql; do
+            sudo -u postgres psql -d money_reboot_bank_fixture -v ON_ERROR_STOP=1 < "$script"
+          done
+      - name: Run full fictional bank journey against disposable PostgreSQL
+        run: RUN_BANK_DB_E2E=1 node --test tests/bank_lifecycle_e2e.test.mjs
