@@ -26,6 +26,7 @@ function billingMock({pendingPrice,failOnCreate=false,plan="basic"}={}){
   const u=new URL(url),path=u.pathname;
   calls.push({path,query:u.search,method:opts.method,body:opts.body});
   if(path==="/auth/v1/user")return json({id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false});
+  if(path==="/rest/v1/rpc/money_reboot_has_current_session"){assert.equal(opts.headers.Authorization,"Bearer mock");return json(true);}
   if(path==="/rest/v1/money_reboot_memberships")return json([]);
   if(path==="/rest/v1/rpc/money_reboot_reserve_checkout")return json(!pendingPrice);
   if(path==="/rest/v1/money_reboot_checkout_reservations")return json(opts.method==="PATCH"?[{...hold,...JSON.parse(opts.body)}]:[hold]);
@@ -74,6 +75,7 @@ test("pending legacy checkout is not reopened; approved pending checkout can res
 test("ambiguous checkout network error preserves hold instead of permitting duplicate creation",async()=>{
  const {calls,request}=billingMock({failOnCreate:true});
  assert.equal((await request(order)).status,503);
+ assert.equal(calls.some(c=>c.path==="/v1/checkout/sessions"),true);
  assert.equal(calls.some(c=>c.method==="PATCH"&&c.path.includes("reservations")),false);
 });
 function familyContext(p){
