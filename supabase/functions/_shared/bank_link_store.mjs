@@ -15,6 +15,14 @@ export function createBankLinkStore(client){
  }
  async function bool(action,x,extra){const v=await call(action,x,extra);if(typeof v!=="boolean")throw fail("invalid_link_storage_response");return v;}
  return Object.freeze({
+  resume:async x=>{
+   if(!uuid(x.owner)||!uuid(x.session))throw fail("invalid_link_binding");
+   let r;try{r=await client.rpc("money_reboot_bank_link_resume",{p_owner:x.owner,p_session:x.session});}catch{throw fail("link_storage_unavailable");}
+   if(!r||r.error||!Object.hasOwn(r,"data"))throw fail("link_storage_unavailable");
+   const v=r.data;if(v===null)return null;
+   if(!uuid(v?.intentId)||!["reserved","ready","exchanging","review","connected"].includes(v.state))throw fail("invalid_link_storage_response");
+   return {intentId:v.intentId,state:v.state};
+  },
   reserve:x=>bool("reserve",x),
   ready:x=>bool("ready",x,{p_sealed:x.sealed,p_expires:x.expiresAt}),
   inspect:async x=>{const r=await call("inspect",x);if(r===null)return null;if(!["ready","reserved","exchanging","connected","review","abandoned","throttled"].includes(r?.state)||(r.state==="ready"&&!r.sealed))throw fail("invalid_link_storage_response");return r.state==="ready"?{state:r.state,sealed:r.sealed}:{state:r.state};},
