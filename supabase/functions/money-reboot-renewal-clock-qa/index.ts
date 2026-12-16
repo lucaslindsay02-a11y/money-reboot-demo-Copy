@@ -25,7 +25,7 @@ function form(input:any){
  return q;
 }
 async function auth(req:Request){
- if(!config.enabled||Date.now()/1000>=config.expiresAt||req.method!=="POST")return null;
+ if(!config.enabled||!["paid","declined"].includes(config.scenario)||Date.now()/1000>=config.expiresAt||req.method!=="POST")return null;
  const raw=await req.text();
  if(raw.length>4096)return null;
  let data:any;try{data=JSON.parse(raw)}catch{return null}
@@ -44,7 +44,7 @@ Deno.serve(async(req)=>{
  if(!data)return json({error:"disabled_or_unauthorized"},403);
  const key=Deno.env.get("MONEY_REBOOT_STRIPE_TEST_KEY")??"";
  if(!/^(sk|rk)_test_[A-Za-z0-9_]+$/.test(key))return json({error:"sandbox_key_required"},503);
- if(config.owner===Deno.env.get("MONEY_REBOOT_FAMILY_SANDBOX_USER_ID"))return json({error:"fixture_conflict"},503);
+ if(config.owner===Deno.env.get("MONEY_REBOOT_TEST_FAMILY_QA_USER_ID"))return json({error:"fixture_conflict"},503);
  const trace:any[]=[];
  let stage="start",clockId:string|undefined;
  // All requests are fixed Stripe REST endpoints over TLS. Never return credentials,
@@ -109,6 +109,18 @@ Deno.serve(async(req)=>{
    const invoice=await provider.retrieveInvoice(ref(s.latest_invoice));
    const paid=await verifyPaidRenewalEvidence(provider,invoice,c.id,clock.frozen_time);
    assert(invoice.subtotal===1498&&paid.remainingCents===invoice.amount_paid&&invoice.billing_reason==="subscription_create","initial_payment_unverified");
+   if(config.scenario==="declined"){
+    stage="attach_declining_test_card";
+    // Stripe's documented test PaymentMethod attaches successfully, but any
+    // charge attempt is declined. It is attached only to this synthetic clock.
+    const decline=await post("payment_methods/pm_card_chargeCustomerFail/attach",{customer:c.id},"decline-card");
+    assert(ref(decline.customer)===c.id&&decline.type==="card"&&decline.id!==pm.id,"invalid_decline_test_card");
+    stage="prepare_failed_renewal";
+    const updated=await post("subscriptions/"+s.id,{default_payment_method:decline.id,proration_behavior:"none"},"decline-default");
+    const invoices=await listInvoices(c.id);
+    assert(updated.id===s.id&&ref(updated.customer)===c.id&&ref(updated.default_payment_method)===decline.id&&ref(updated.latest_invoice)===invoice.id&&updated.status==="active"&&invoices.data.length===1,"decline_setup_changed_current_payment");
+   }
+
    return json({ok:true,clockId,initial:{subtotal:invoice.subtotal,amountPaid:invoice.amount_paid,status:invoice.status,periodEnd:s.items.data[0].current_period_end,taxReasons:invoice.total_taxes?.map((t:any)=>t.taxability_reason),captured:paid.remainingCents},trace});
   }
   const {clock,c,s}=await fixture();
@@ -154,7 +166,7 @@ Deno.serve(async(req)=>{
    const advanced=await post("test_helpers/test_clocks/"+clock.id+"/advance",{frozen_time:next.start_date+7200},"advance");
    return json({ok:true,clockId,status:advanced.status,requestedTime:next.start_date+7200,trace});
   }
-  let paidRenewal=null;
+  let paidRenewal=null,declinedRenewal=null;
   if(clock.status==="ready"&&s.metadata.money_reboot_plan==="basic"&&inv.data.length===2){
    stage="verify_renewal_payment";
    const invoice=await provider.retrieveInvoice(ref(s.latest_invoice));
@@ -163,17 +175,27 @@ Deno.serve(async(req)=>{
     const evidence={subscription:s,invoice,userId:config.owner,customerId:c.id,subscriptionId:s.id,plan:"basic",nowSeconds:clock.frozen_time};
     assert(invoice.billing_reason==="subscription_cycle"&&invoice.subtotal===998&&eligibleSandboxBaseWithOptionalFamily(evidence)&&eligibleSandboxFamilyPack(evidence)&&paid.remainingCents===invoice.amount_paid,"renewal_verification_failed");
     paidRenewal={verified:true,subtotal:invoice.subtotal,amountPaid:invoice.amount_paid,plan:"basic",family:true,invoiceCount:inv.data.length,proration:false};
+   }else if(config.scenario==="declined"&&invoice.status==="open"&&invoice.attempted===true&&invoice.attempt_count>=1){
+    // Even when Stripe has already changed the schedule's plan metadata,
+    // the new invoice and new term must not qualify for any paid entitlement.
+    const evidence={subscription:s,invoice,userId:config.owner,customerId:c.id,subscriptionId:s.id,plan:"basic",nowSeconds:clock.frozen_time};
+    let paymentRejected=false;try{await verifyPaidRenewalEvidence(provider,invoice,c.id,clock.frozen_time)}catch{paymentRejected=true}
+    const initial=inv.data.find((i:any)=>i.billing_reason==="subscription_create");
+    const linePrices=invoice.lines?.data?.map((l:any)=>ref(l.pricing?.price_details?.price)).sort().join(",");
+    assert(invoice.billing_reason==="subscription_cycle"&&invoice.subtotal===998&&invoice.amount_paid===0&&invoice.amount_remaining===invoice.amount_due&&invoice.amount_due>=998&&initial?.status==="paid"&&initial?.amount_paid===1498&&invoice.lines?.data?.length===2&&linePrices===[planPrice("basic"),familyPrice].sort().join(",")&&invoice.lines.data.every((l:any)=>l.parent?.subscription_item_details?.proration===false)&&paymentRejected&&!eligibleSandboxBaseWithOptionalFamily(evidence)&&!eligibleSandboxFamilyPack(evidence),"failed_renewal_evidence_inadequate");
+    declinedRenewal={verified:true,subtotal:invoice.subtotal,amountPaid:0,amountDue:invoice.amount_due,invoiceStatus:invoice.status,attemptCount:invoice.attempt_count,subscriptionStatus:s.status,baseEntitlement:false,familyEntitlement:false,invoiceCount:inv.data.length,initialPaid:initial.amount_paid};
+
    }
   }
   if(data.action==="cleanup"){
    // Clock and all associated data are disposable, synthetic and independently
    // checked above. The endpoint never deletes an unrelated user's fixture.
-   assert(clock.status==="ready"&&paidRenewal?.verified===true,"cleanup_requires_verified_renewal");
+   assert(clock.status==="ready"&&(config.scenario==="paid"?paidRenewal?.verified===true:declinedRenewal?.verified===true),"cleanup_requires_verified_renewal");
    stage="cleanup";
    const deleted=await request("DELETE","test_helpers/test_clocks/"+clock.id,undefined,undefined,true);
-   return json({ok:true,clockId,deleted:deleted.deleted,paidRenewal,trace});
+   return json({ok:true,clockId,deleted:deleted.deleted,paidRenewal,declinedRenewal,trace});
   }
-  return json({ok:true,clockId,clock:{status:clock.status,frozenTime:clock.frozen_time},plan:s.metadata.money_reboot_plan,schedule:schedule?scheduleShape(schedule):null,invoices,paidRenewal,trace});
+  return json({ok:true,clockId,clock:{status:clock.status,frozenTime:clock.frozen_time},plan:s.metadata.money_reboot_plan,schedule:schedule?scheduleShape(schedule):null,invoices,paidRenewal,declinedRenewal,trace});
  }catch(e){
   return json({ok:false,clockId,stage,error:e instanceof Error&&/^[a-z_]{1,80}$/.test(e.message)?e.message:"fixture_failed",trace},409);
  }

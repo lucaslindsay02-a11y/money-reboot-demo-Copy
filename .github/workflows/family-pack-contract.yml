@@ -51,5 +51,5 @@ jobs:
 
           run_sql < supabase/migrations/20261216232505_stage_subscription_renewal_claims_private_inert.sql
           run_sql < tests/subscription_renewal_claim_security.sql
-          run_sql < docs/staging/subscription-renewal-worker.sql
+          run_sql < supabase/migrations/20261216234816_stage_renewal_private_worker_and_qa_allowlist.sql
           run_sql < tests/subscription_renewal_worker_security.sql
