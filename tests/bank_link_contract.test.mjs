@@ -43,10 +43,13 @@ test("Deno-compatible server guard accepts window alias but rejects DOM",async()
  globalThis.document={};try{await assert.rejects(createSandboxTokenVault(new Uint8Array(32)),{code:"vault_not_configured"});assert.throws(()=>createBankLinkStore({rpc(){}}),{code:"link_storage_not_configured"});}finally{delete globalThis.document;}
 });
 function fixture(opt={}){
- let state="ready",n=0;const calls=[],a={owner,session,sandboxAllowed:true,closing:false};
+ let state="ready",n=0,finishCalls=0,firstFinishArgs;const calls=[],a={owner,session,sandboxAllowed:true,closing:false};
  const store={resume:async()=>{calls.push("resume");return {state,intentId:intent}},reserve:async x=>{calls.push("reserve");return opt.reserve!==false},ready:async x=>{calls.push("ready");assert.equal(x.sealed.link,true);return true},
  inspect:async()=>{calls.push("inspect");return opt.inspect===null?null:{state,sealed:{link:true}}},claim:async()=>{calls.push("claim");if(state!=="ready")return false;state="exchanging";return true},
- finish:async x=>{calls.push("finish");assert.equal(x.itemId,"fictional-item");assert.deepEqual(x.sealed,{access:true});if(opt.finishError)throw Error("DB unavailable");state=opt.finishStatus||"connected";return state},
+ finish:async x=>{calls.push("finish");assert.equal(x.itemId,"fictional-item");assert.deepEqual(x.sealed,{access:true});finishCalls++;if(!firstFinishArgs)firstFinishArgs=x;else assert.equal(x,firstFinishArgs);
+ if(opt.finishError||opt.transientFinish&&finishCalls===1)throw Error("DB unavailable");
+ if(opt.lostCommit&&finishCalls===1){state="connected";throw Error("lost response");}
+ if(state==="connected")return "conflict";state=opt.finishStatus||"connected";return state},
  review:async()=>{calls.push("review");if(state!=="connected")state="review";return true}};
  const service=createSandboxLinkService({enabled:true,verifyRequest:async()=>opt.verify?opt.verify(++n):a,store,
  vault:{sealLink:async x=>{assert.equal(x.linkToken,linkToken);return {link:true}},openLink:async()=>linkToken,seal:async x=>{assert.equal(x.accessToken,accessToken);return {access:true}}},
@@ -78,6 +81,14 @@ test("session switch before claim cannot exchange",async()=>{
 test("ambiguous exchange or failed persistence holds intent and never retries provider",async()=>{
  for(const opt of [{exchangeError:true},{finishError:true},{finishStatus:"review"}]){
   const {service,calls}=fixture(opt);assert.deepEqual(await service.complete({},intent),{status:"review"});assert.deepEqual(await service.complete({},intent),{status:"review"});assert.equal(calls.filter(c=>c==="exchange").length,1);
+ }
+});
+test("persist exact encrypted exchange outcome again after transport failure; never exchange twice",async()=>{
+ for(const opt of [{transientFinish:true},{lostCommit:true}]){
+  const {service,calls}=fixture(opt);assert.deepEqual(await service.complete({},intent),{status:"connected",connectionId:intent});
+  assert.equal(calls.filter(c=>c==="finish").length,2);assert.equal(calls.filter(c=>c==="exchange").length,1);
+  assert.deepEqual(await service.complete({},intent),{status:"connected",connectionId:intent});
+  assert.equal(calls.filter(c=>c==="exchange").length,1);
  }
 });
 test("link storage RPCs use only owner session intent and stage-specific arguments",async()=>{
