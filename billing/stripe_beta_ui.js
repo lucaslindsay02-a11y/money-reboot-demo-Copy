@@ -1,3 +1,4 @@
+import {mountRenewalPanel} from "./subscription_renewal_ui.mjs?v=20261216-renewal-panel1";
 /* Money Reboot Stripe sandbox UI. No live purchases or client-side feature unlocks.
  * Backend readiness and entitlements are always verified server-side.
  * Read-only plan comparison remains unchanged until TEST checkout is configured.
@@ -39,6 +40,7 @@
  panel.append(heading,text,controls,notice);
  notice.textContent="Sign in using Log In / Sign Up at the top-right to check Stripe sandbox checkout.";
  target.append(panel);
+ const renewal=mountRenewalPanel({parent:panel,getIdentity:session,stillOwner});
  let sequence=0;
  let busy=false,readyOwner=null;
  function updatePricing(){
@@ -49,6 +51,7 @@
  familyCheck.addEventListener("change",updatePricing);
  const hide=(reason)=>{
   readyOwner=null;
+  renewal.invalidate();
   panel.hidden=false;
   basic.hidden=true;plus.hidden=true;portal.hidden=true;familyOption.hidden=true;familyCheck.checked=false;updatePricing();
   notice.textContent=reason||"Sign in using Log In / Sign Up at the top-right to check Stripe sandbox checkout.";
@@ -86,7 +89,7 @@
   if(current!==sequence||!await stillOwner(identity.owner,identity.token)||current!==sequence)
    throw Error("Your account changed. Please check billing again.");
   if(!response.ok)throw Error(String(result.error||"Sandbox billing isn't ready."));
-  return {result,owner:identity.owner};
+  return {result,owner:identity.owner,identity};
  }
  function validStripeUrl(value,action){
   try{
@@ -100,7 +103,7 @@
   const current=++sequence;
   hide("Checking sandbox billing…");
   try{
-   const {result,owner}=await request("status",undefined,current);
+   const {result,owner,identity}=await request("status",undefined,current);
    if(current!==sequence)return;
    if(result.environment!=="test"){hide("Unable to verify the Stripe sandbox environment. No checkout is available.");return;}
    if(result.checkoutReady!==true){
@@ -118,6 +121,7 @@
    basic.hidden=!canCheckout;plus.hidden=!canCheckout;portal.hidden=!canPortal;
    familyOption.hidden=!(canCheckout&&result.familyCheckoutReady===true&&result.familyMonthlyCents===familyCents);updatePricing();
    readyOwner=canCheckout||canPortal?owner:null;
+   if(canPortal&&pricingMatches)renewal.configure(result,identity);
    const planLabel={basic:"Basic",plus:"Plus"}[result.membership];
    let activeMessage=planLabel
     ?"Your verified sandbox membership is "+planLabel+(result.familyMembership===true?" + Family Pack":"")+"."
@@ -161,7 +165,7 @@
   if(busy||!readyOwner||button.hidden)return;
   const owner=readyOwner,current=++sequence;
   const withFamily=action==="checkout"&&!familyOption.hidden&&familyCheck.checked===true;
-  busy=true;basic.disabled=true;plus.disabled=true;portal.disabled=true;familyCheck.disabled=true;
+  busy=true;renewal.invalidate();basic.disabled=true;plus.disabled=true;portal.disabled=true;familyCheck.disabled=true;
   notice.textContent="Opening secure Stripe test billing…";
   try{
    const {result}=await request(action,plan,current,owner,withFamily);

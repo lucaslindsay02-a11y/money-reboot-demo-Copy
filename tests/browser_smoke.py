@@ -316,6 +316,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         # Hidden sandbox controls must stay inaccessible to signed-out users.
         self.assertEqual(0, self.page.locator("#pro-command-center button:visible, #pro-command-center input:visible").count())
         self.assertEqual(3, self.page.locator("#mr-billing-test-panel button[hidden]").count())
+        expect(self.page.locator("#mr-billing-test-panel .mr-renewal-panel")).to_be_hidden()
         self.assertEqual(0, self.page.locator("#mr-reboot-ai").count())
         self.assert_no_errors()
 
@@ -1240,6 +1241,53 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("#course-grid .course button:enabled")).to_have_count(1)
         self.page.locator("#learner-select").select_option("1")
         expect(self.page.locator("#course-grid .course button:enabled")).to_have_count(2)
+        self.assert_no_errors()
+
+
+
+    def test_37_renewal_panel_mocked_provider_and_mobile_layout(self):
+        # Isolated frontend integration, no Supabase sessions or Stripe requests.
+        # Inject only a fictional server capability and mock responses into the
+        # exact production component; never enable the real application gate.
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.evaluate("""async () => {
+            const {mountRenewalPanel}=await import('/billing/subscription_renewal_ui.mjs');
+            const fixture=document.createElement('div');
+            fixture.id='renewal-browser-fixture';
+            fixture.style.cssText='position:fixed;z-index:99999;inset:0;padding:12px;overflow:auto;background:#111;';
+            fixture.className='mr-billing-test-panel';
+            document.body.append(fixture);
+            const now=Math.floor(Date.now()/1000), effectiveAt=now+86400;
+            const identity={owner:'fictional-owner',token:'fictional-token'};
+            const capability={environment:'test',renewalReady:true,renewalState:'available',billingState:'active',membership:'plus',familyMembership:true,renewalBaseMonthlyCents:1199,closurePending:false,cancellationScheduled:false,expiresAt:new Date(effectiveAt*1000).toISOString()};
+            const quote={quoteId:'1ab2cd34-1234-4567-89ab-abcdef123456',currentPlan:'plus',currentFamily:true,targetPlan:'basic',targetFamily:true,effectiveAt,expiresAt:now+120,subtotalCents:998,taxCents:0,totalCents:998,immediateChargeCents:0,taxStatus:'sandbox_tax_not_collecting',accessAfterPaidRenewal:true};
+            let calls=0;
+            const controller=mountRenewalPanel({parent:fixture,getIdentity:async()=>identity,stillOwner:async()=>true,fetchImpl:async(_url,options)=>{
+                const request=JSON.parse(options.body);calls++;
+                if(request.action==='quote')return new Response(JSON.stringify({quote}),{status:200});
+                if(request.action==='confirm'&&request.consent.accepted===true&&request.consent.totalCents===998)return new Response(JSON.stringify({status:'scheduled',targetPlan:'basic',targetFamily:true,effectiveAt,immediateChargeCents:0,accessAfterPaidRenewal:true}),{status:200});
+                throw Error('Unexpected fixture action');
+            }});
+            fixture.controller=controller;
+            fixture.calls=()=>calls;
+            controller.configure(capability,identity);
+        }""")
+        panel=self.page.locator("#renewal-browser-fixture .mr-renewal-panel")
+        expect(panel).to_be_visible()
+        expect(panel.get_by_role("button", name="Review renewal price")).to_be_disabled()
+        panel.get_by_label("Next renewal plan").select_option("basic")
+        panel.get_by_role("button", name="Review renewal price").click()
+        expect(panel.locator(".mr-renewal-summary")).to_be_visible()
+        expect(panel.locator(".mr-renewal-summary")).to_contain_text("$9.98")
+        expect(panel.locator(".mr-renewal-summary")).to_contain_text("$0.00")
+        expect(panel.get_by_role("button", name="Schedule change")).to_be_disabled()
+        self.assertTrue(panel.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1"))
+        panel.get_by_label("I confirm this plan and amount for the next paid renewal.").check()
+        panel.get_by_role("button", name="Schedule change").click()
+        expect(panel.get_by_role("status")).to_contain_text("Scheduled: Basic + Family Pack")
+        self.assertEqual(2, self.page.locator("#renewal-browser-fixture").evaluate("(e)=>e.calls()"))
+        self.page.locator("#renewal-browser-fixture").evaluate("(e)=>{e.controller.invalidate();}")
+        expect(panel).to_be_hidden()
         self.assert_no_errors()
 
 

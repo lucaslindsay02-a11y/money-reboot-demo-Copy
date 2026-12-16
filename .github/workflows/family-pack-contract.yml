@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/family_pack_contract.test.mjs tests/family_pack_renewal.test.mjs tests/family_pack_payment_evidence.test.mjs tests/subscription_change.test.mjs tests/subscription_renewal_quote.test.mjs tests/subscription_renewal_scheduler.test.mjs tests/subscription_renewal_http.test.mjs
+      - run: node --test tests/family_pack_contract.test.mjs tests/family_pack_renewal.test.mjs tests/family_pack_payment_evidence.test.mjs tests/subscription_change.test.mjs tests/subscription_renewal_quote.test.mjs tests/subscription_renewal_scheduler.test.mjs tests/subscription_renewal_http.test.mjs tests/subscription_renewal_ui.test.mjs
 
   staged-webhook-database:
     runs-on: ubuntu-latest

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 
-const source=readFileSync(new URL("../billing/stripe_beta_ui.js",import.meta.url),"utf8");
+const renewalSource=readFileSync(new URL("../billing/subscription_renewal_ui.mjs",import.meta.url),"utf8").replace(/^export /gm,"");
+const source=renewalSource+"\n"+readFileSync(new URL("../billing/stripe_beta_ui.js",import.meta.url),"utf8").replace(/^import .*?;\n/,"");
 const validStatus={environment:"test",checkoutReady:true,pricingVersion:"launch_2026_12",monthlyCents:{basic:699,plus:1199},canStartCheckout:true,canOpenPortal:true,billingState:"ended",membership:"none"};
 const json=value=>new Response(JSON.stringify(value),{status:200});
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -22,7 +23,7 @@ function fixture(status=validStatus){
  }};
  const window={moneyRebootRecoveryPending:()=>recoveryPending,moneyRebootAuthClient:client,addEventListener(name,callback){events[name]=callback;},location:{search:"",assign:url=>locations.push(url)}};
  runInNewContext(source,{
-  document:{querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const item=el(tag);if(tag==="button")buttons.push(item);if(tag==="input")inputs.push(item);if(tag==="label")labels.push(item);return item;}},
+  document:{createTextNode(text){return {textContent:text}},querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const item=el(tag);if(tag==="button")buttons.push(item);if(tag==="input")inputs.push(item);if(tag==="label")labels.push(item);return item;}},
   window,URL,URLSearchParams,
   fetch:async(_url,options)=>{
    const request=JSON.parse(options.body);calls.push({request,token:options.headers.Authorization});
@@ -30,7 +31,7 @@ function fixture(status=validStatus){
    return json(request.action==="status"?status:{environment:"test",url:request.action==="portal"?"https://billing.stripe.com/p/session/test":"https://checkout.stripe.com/c/pay/cs_test_mock"});
   }
  });
- return {buttons,calls,locations,events,inputs,labels,notice:()=>target.children[0].children.at(-1).textContent,
+ return {buttons:buttons.slice(0,3),calls,locations,events,inputs,labels,notice:()=>target.children[0].children[3].textContent,renewal:()=>target.children[0].children.find(c=>c.className==="mr-renewal-panel"),
   setOwner:(user,notify=true)=>{owner=user;if(notify)events["moneyreboot:auth"]();},
   rotateToken:()=>{tokenSuffix=":new";},setRecovery:value=>{recoveryPending=value;events["moneyreboot:auth"]();},
   failToken:()=>{tokenFails=true;},onVerify:fn=>{verifyHook=fn;},onRequest:fn=>{requestHook=fn;},
@@ -142,4 +143,17 @@ test("unknown Family state does not present an entitlement and setup secrets sta
  const g=fixture({...active,familyMembership:false});await settle();assert.match(g.notice(),/Family Pack is not currently verified/);
  const h=fixture({...active,checkoutReady:false,checkoutSetupIssue:"test_key_missing"});await settle();
  assert.match(h.notice(),/temporarily unavailable/);assert.doesNotMatch(h.notice(),/secret|key|Supabase/i);
+});
+
+test("renewal UI is hidden from every existing status until explicit endpoint capability is provided",async()=>{
+ const f=fixture({...validStatus,billingState:"active",membership:"plus",familyMembership:true,expiresAt:"2099-12-16T12:00:00Z",closurePending:false,cancellationScheduled:false,canStartCheckout:false});
+ await settle();assert.equal(f.renewal().hidden,true);
+ assert.equal(f.calls.length,1);
+ f.setOwner(null);await settle();assert.equal(f.renewal().hidden,true);
+});
+test("verified renewal capability renders plan controls and clears them on sign-out",async()=>{
+ const f=fixture({...validStatus,billingState:"active",membership:"plus",familyMembership:true,expiresAt:"2099-12-16T12:00:00Z",closurePending:false,cancellationScheduled:false,canStartCheckout:false,renewalReady:true,renewalState:"available",renewalBaseMonthlyCents:1199});
+ await settle();assert.equal(f.renewal().hidden,false);
+ assert.equal(f.calls.length,1);
+ f.setOwner(null);await settle();assert.equal(f.renewal().hidden,true);
 });

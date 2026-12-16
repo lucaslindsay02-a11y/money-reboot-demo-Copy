@@ -10,3 +10,18 @@
 .mr-billing-return-notice{margin:12px 0;padding:12px 15px;border:1px solid #3d7152;border-radius:9px;background:#183526;color:#d7f5df;font-size:13px}
 
 .mr-plus-not-available[hidden]{display:none!important}
+
+/* Gated renewal management; visually matches the existing Sandbox panel. */
+.mr-renewal-panel{margin:12px 0 0;padding:12px;border:1px solid #527e65;border-radius:10px;background:rgba(10,26,18,.5)}
+.mr-renewal-panel[hidden],.mr-renewal-panel [hidden]{display:none!important}
+.mr-renewal-choices{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}
+.mr-renewal-choices label{display:flex;flex:1 1 110px;flex-direction:column;gap:5px;font-size:12px;color:#d9ecdf}
+.mr-renewal-choices select{width:100%;min-height:40px}
+.mr-renewal-panel button{background:#00df83;color:#10251d;font-weight:700;font-size:12px;padding:10px 14px;border:0;min-height:40px}
+.mr-renewal-panel button:disabled{opacity:.5;cursor:not-allowed}
+.mr-renewal-choices .mr-renewal-family,.mr-renewal-family{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:12px;line-height:1.5;color:#d9ecdf}
+.mr-renewal-family input{width:16px;height:16px;flex:0 0 16px;accent-color:#00df83}
+.mr-renewal-summary{padding:10px 0;border-top:1px solid #527e65}
+.mr-renewal-summary dl{display:grid;grid-template-columns:1fr auto;gap:8px 10px;margin:8px 0;font-size:12px;font-variant-numeric:tabular-nums}
+.mr-renewal-summary dt{color:#c1dcc9}.mr-renewal-summary dd{margin:0;text-align:right;font-weight:700;max-width:180px;overflow-wrap:anywhere}
+.mr-renewal-summary .mr-renewal-family{margin:12px 0}.mr-renewal-summary button{width:100%}
