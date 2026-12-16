@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Money Reboot · Bank Sandbox QA</title><style>body{font:16px system-ui;background:#0a1510;color:#eff9f3;margin:0;padding:36px}main{max-width:640px;margin:auto;padding:32px;border:1px solid #335a40;border-radius:18px;background:#101f16}h1{font-size:30px}p{line-height:1.6;color:#b6cabb}a{color:#8df4ba}button{background:#8df4ba;color:#102b1d;padding:12px 20px;font:inherit;font-weight:700;border:0;border-radius:9px;cursor:pointer}button:disabled{opacity:.45;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#07120c;border-radius:9px}button:focus-visible,a:focus-visible{outline:3px solid white;outline-offset:3px}</style></head><body><main><a href="./">Back to Money Reboot</a><h1>Bank connection · Sandbox QA</h1><p>Fictional data only. Approved test account required. This test creates and removes a simulated bank connection without saving or importing any financial records.</p><button id="run" disabled>Run fictional bank sync</button><p id="status" role="status" aria-live="polite">Checking test session…</p><pre id="result" hidden></pre></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js"></script><script>
+const supa=window.supabase.createClient("https://abgkkvkcslezrmbqxbht.supabase.co","sb_publishable_S2CfoBSG7_9rk4n4CmGbNw_Y98b38FK",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:"money-reboot-auth-v1"}});
+const button=document.getElementById("run"),status=document.getElementById("status"),result=document.getElementById("result");
+async function session(){
+ const {data,error}=await supa.auth.getSession();if(error||!data?.session?.access_token)throw Error("Sign in to the approved test account on the main app first.");
+ const jwt=data.session.access_token;const verified=await supa.auth.getUser(jwt);
+ if(verified.error||verified.data?.user?.id!==data.session.user.id)throw Error("Test session could not be verified.");
+ return {jwt,id:data.session.user.id};
+}
+session().then(()=>{button.disabled=false;status.textContent="Signed in. Server will verify QA eligibility before any test request.";}).catch(e=>{status.textContent=e.message;});
+button.addEventListener("click",async()=>{
+ button.disabled=true;result.hidden=true;status.textContent="Running fictional transaction sync…";
+ try{const first=await session();const response=await fetch("https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-reboot-bank-sandbox-qa",{method:"POST",headers:{authorization:"Bearer "+first.jwt,apikey:"sb_publishable_S2CfoBSG7_9rk4n4CmGbNw_Y98b38FK","content-type":"application/json"},body:JSON.stringify({action:"run-fictional-smoke"})});
+ const value=await response.json();const final=await session();if(final.id!==first.id)throw Error("Session changed");
+ status.textContent=response.ok?"Fictional sync complete.":"Sandbox test not completed.";
+ result.textContent=JSON.stringify(value,null,2);result.hidden=false;
+ }catch{status.textContent="Test could not be verified. Check the session before retrying.";}finally{button.disabled=false;}
+});
+</script></body></html>
