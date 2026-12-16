@@ -19,3 +19,9 @@ Before enabling: securely provision server-only database access, implement statu
 ## Hosted private schema verified December 16, 2026
 
 Migration `20261216232505_stage_subscription_renewal_claims_private_inert.sql` has been applied to Supabase. Catalog verification confirmed both new tables exist with forced RLS, eight private functions exist, zero table privileges and zero execute privileges for anon, authenticated and service_role, and zero rows in either table. No renewal service has been enabled. The next integration step is a least-privilege server-only database adapter with no public SQL entry point, plus a verified receipt/status readback.
+
+## Server runtime staged
+
+`supabase/functions/money-reboot-renewal/index.ts` now composes the authenticated handler, verified evidence, Stripe sandbox client, and private claim adapter. The runtime refuses live keys, missing or mismatched QA allowlists, disabled webhook/family flags, foreign origins/projects, and the default administrator DB URL. It will accept only a separately provisioned project-scoped transaction-pooler URL for the proposed `money_reboot_renewal_worker` login, and the driver verifies the actual DB role before executing an exact allowlist of parameterized claim procedures over validated TLS. It does not support arbitrary SQL.
+
+Provisioning the restricted role, grants/RLS policies, worker secret, and verified pending schedule status is still outstanding. The role and credential have **not** been created; do not substitute `SUPABASE_DB_URL`. A hosted invocation has not been made against the proposed dedicated worker. After role policy tests and connection verification, deploy with capability off first, test two synthetic authenticated accounts, then consider allowlisted enablement.
