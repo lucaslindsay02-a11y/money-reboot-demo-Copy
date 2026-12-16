@@ -187,6 +187,7 @@
   void refresh();
  }
  window.addEventListener("moneyreboot:auth",invalidateAndRefresh);
+ window.addEventListener("moneyreboot:closure",invalidateAndRefresh);
  window.addEventListener("pageshow",invalidateAndRefresh);
  // Initial auth script may still be restoring a session; the auth event retries.
  void refresh();
