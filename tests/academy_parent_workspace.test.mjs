@@ -47,7 +47,9 @@ test("two learners have isolated progress, manual saves, next course and immutab
  await w.createSlot(2);assert.deepEqual(w.snapshot().active.progress,empty);
  const slot2=w.snapshot().active.slot;
  await w.selectSlot(slot1);assert.deepEqual(w.snapshot().active.progress,lesson);
- w.setDraft(done);s=await w.save();
+ for(const [lessons,exam,project] of [[2,false,false],[2,true,false],[2,true,true]]){
+  w.setDraft({version:1,courses:{money:{lessons,exam,project}}});s=await w.save();
+ }
  assert.deepEqual(s.active.next,{courseId:"saving",kind:"lesson",index:0});
  assert.equal(s.active.summary.projects,1);
  s.active.progress.courses.money.lessons=0;
@@ -59,6 +61,7 @@ test("prevents skipped courses, regressions, unconfirmed removals and implicit d
  const {workspace:w,records}=setup();
  await w.connect();await w.createSlot(1);const {slot,revision}=w.snapshot().active;
  assert.throws(()=>w.setDraft(invalid));
+ assert.throws(()=>w.setDraft(done),{code:"checkpoint_required"});
  w.setDraft(lesson);assert.throws(()=>w.setDraft(empty),{code:"progress_regression"});
  await assert.rejects(w.refresh(),{code:"unsaved_progress"});
  await assert.rejects(w.exportAll(),{code:"unsaved_progress"});

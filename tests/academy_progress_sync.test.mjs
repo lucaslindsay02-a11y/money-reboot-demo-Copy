@@ -54,3 +54,19 @@ test("failed deletion clears local view without reporting success",async()=>{
  const sync=createProgressSync({catalog,transport:{read:async()=>row("r1"),save:async()=>row("r2"),remove:async()=>({deleted:false})}});
  await sync.open("slot1");await assert.rejects(sync.remove(),{code:"deletion_unconfirmed"});assert.equal(sync.snapshot(),null);
 });
+
+test("cannot skip, regress or repeat a checkpoint; rejected writes preserve local state",async()=>{
+ let writes=0;
+ const sync=createProgressSync({catalog,transport:{
+  read:async()=>row("r1"),save:async()=>{writes++;return row("r2",progress);},remove:async()=>({deleted:true})
+ }});
+ await sync.open("slot1");
+ await assert.rejects(sync.save({version:1,courses:{money:{lessons:2,exam:true,project:true}}}),{code:"checkpoint_required"});
+ await assert.rejects(sync.save(empty),{code:"checkpoint_required"});
+ assert.equal(writes,0);
+ await sync.save(progress);
+ await assert.rejects(sync.save(empty),{code:"progress_regression"});
+ await assert.rejects(sync.save(progress),{code:"checkpoint_required"});
+ assert.equal(writes,1);
+ assert.equal(sync.snapshot().revision,"r2");
+});

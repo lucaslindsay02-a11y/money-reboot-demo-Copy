@@ -3,7 +3,7 @@
 // The transport remains the verified account/authorization boundary. The host
 // MUST call disconnect on sign-out/account/session changes before rendering.
 import {createProgressSync} from "./progress-sync.mjs";
-import {validateSequentialProgress,summarizeProgress,nextStep,mergeProgress} from "./progress.mjs";
+import {validateProgressStep,validateSequentialProgress,summarizeProgress,nextStep,mergeProgress} from "./progress.mjs";
 
 const copy=value=>JSON.parse(JSON.stringify(value));
 const fail=code=>Object.assign(new Error(code),{code});
@@ -101,6 +101,7 @@ export function createAcademyParentWorkspace({catalog,transport}){
   // Only monotonic progression; deletion/reset is a separate deliberate action.
   const merged=normalize(mergeProgress(draft,next,path));
   if(!equal(merged,next))throw fail("progress_regression");
+  if(!equal(current.progress,next))validateProgressStep(current.progress,next,path);
   draft=next;return snapshot();
  }
  function discardDraft(){

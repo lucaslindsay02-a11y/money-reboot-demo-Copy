@@ -43,6 +43,33 @@ begin
 end;
 $$;
 
+-- Each cloud save must advance precisely one checkpoint in the ordered path.
+-- This proves ordering, not mastery; assess answers separately before activation.
+create function academy_private.valid_progress_step(p_before jsonb,p_after jsonb)
+returns boolean language plpgsql immutable security invoker set search_path = pg_catalog
+as $$
+declare
+ course_id text;
+ empty_row constant jsonb := '{"lessons":0,"exam":false,"project":false}';
+ a jsonb; b jsonb; dl integer; de integer; dp integer; advances integer := 0;
+begin
+ if not academy_private.valid_progress(p_before) or not academy_private.valid_progress(p_after) then return false; end if;
+ for course_id in
+   select k from jsonb_object_keys(p_before->'courses') as x(k)
+   union select k from jsonb_object_keys(p_after->'courses') as y(k)
+ loop
+   a := coalesce(p_before->'courses'->course_id,empty_row);
+   b := coalesce(p_after->'courses'->course_id,empty_row);
+   dl := (b->>'lessons')::numeric::integer - (a->>'lessons')::numeric::integer;
+   de := (b->>'exam')::boolean::integer - (a->>'exam')::boolean::integer;
+   dp := (b->>'project')::boolean::integer - (a->>'project')::boolean::integer;
+   if least(dl,de,dp)<0 then return false; end if;
+   advances := advances+dl+de+dp;
+ end loop;
+ return advances=1;
+end;
+$$;
+
 -- Only a reviewed privileged workflow may create approval records. An
 -- account's subscription or editable profile is not evidence of consent.
 create table academy_private.parent_permissions (
@@ -59,6 +86,30 @@ create table academy_private.learner_slots (
   unique (owner_id,slot_number),
   check (academy_private.valid_progress(progress))
 );
+-- Enforce the same rule even if an authorized writer bypasses the RPC.
+create function academy_private.guard_learner_slot()
+returns trigger language plpgsql security invoker set search_path = pg_catalog
+as $$
+begin
+ if tg_op='INSERT' then
+   if new.progress is distinct from '{"version":1,"courses":{}}'::jsonb then
+     raise exception 'New learner must start at the beginning' using errcode='23514';
+   end if;
+ else
+   if new.slot_id is distinct from old.slot_id or new.owner_id is distinct from old.owner_id
+      or new.slot_number is distinct from old.slot_number then
+     raise exception 'Learner slot identity is immutable' using errcode='23514';
+   end if;
+   if not academy_private.valid_progress_step(old.progress,new.progress) then
+     raise exception 'Save exactly one new Academy checkpoint' using errcode='23514';
+   end if;
+   new.revision := gen_random_uuid();
+ end if;
+ return new;
+end;
+$$;
+create trigger guard_learner_slot before insert or update on academy_private.learner_slots
+for each row execute function academy_private.guard_learner_slot();
 alter table academy_private.parent_permissions enable row level security;
 alter table academy_private.learner_slots enable row level security;
 alter table academy_private.parent_permissions force row level security;
@@ -114,7 +165,7 @@ create function academy_private.save_progress(
 language sql security invoker set search_path = pg_catalog
 as $$
  update academy_private.learner_slots s
- set progress=p_progress,revision=gen_random_uuid()
+ set progress=p_progress
  where s.slot_id=p_slot and s.revision=p_expected_revision
    and s.owner_id=(select auth.uid())
  returning s.slot_id,s.revision,s.progress;

@@ -30,8 +30,9 @@ insert into academy_private.learner_slots(slot_id,owner_id,slot_number,revision)
 -- staging schema has no client grants and this fixture never ships to production.
 grant usage on schema academy_private to authenticated;
 grant select on academy_private.parent_permissions to authenticated;
-grant select,insert,delete on academy_private.learner_slots to authenticated;
-grant update(progress,revision) on academy_private.learner_slots to authenticated;
+grant select,delete on academy_private.learner_slots to authenticated;
+grant insert(owner_id,slot_number) on academy_private.learner_slots to authenticated;
+grant update(progress) on academy_private.learner_slots to authenticated;
 grant execute on all functions in schema academy_private to authenticated;
 
 set role authenticated;
@@ -55,6 +56,14 @@ begin
  begin
    update academy_private.learner_slots set owner_id='00000000-0000-4000-8000-000000000002' where slot_id='10000000-0000-4000-8000-000000000001';
    raise exception 'Owner reassignment succeeded';
+ exception when insufficient_privilege then null; end;
+ begin
+   update academy_private.learner_slots set progress='{"version":1,"courses":{"money":{"lessons":2,"exam":true,"project":true}}}' where slot_id='10000000-0000-4000-8000-000000000001';
+   raise exception 'Direct multi-step write succeeded';
+ exception when check_violation then null; end;
+ begin
+   update academy_private.learner_slots set revision=gen_random_uuid();
+   raise exception 'Direct revision spoofing succeeded';
  exception when insufficient_privilege then null; end;
  if not academy_private.remove_progress('10000000-0000-4000-8000-000000000001',next_revision) then raise exception 'Current-revision delete failed'; end if;
  if exists(select 1 from academy_private.learner_slots) then raise exception 'Deleted slot remains visible'; end if;

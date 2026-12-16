@@ -60,3 +60,20 @@ export function validateSequentialProgress(payload,catalog){
  }
  return record;
 }
+
+// The staged account-sync contract saves exactly one new checkpoint per write.
+export function validateProgressStep(before,after,catalog){
+ const previous=validateSequentialProgress(before,catalog),next=validateSequentialProgress(after,catalog);
+ let steps=0;
+ const zero={lessons:0,exam:false,project:false};
+ for(const {id} of catalog){
+  const a=previous.courses[id]||zero,b=next.courses[id]||zero;
+  for(const field of ["lessons","exam","project"]){
+   const change=Number(b[field])-Number(a[field]);
+   if(change<0)throw Object.assign(Error("Progress cannot regress"),{code:"progress_regression"});
+   steps+=change;
+  }
+ }
+ if(steps!==1)throw Object.assign(Error("Save one checkpoint at a time"),{code:"checkpoint_required"});
+ return next;
+}

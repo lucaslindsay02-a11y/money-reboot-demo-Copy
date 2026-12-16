@@ -22,6 +22,29 @@ begin
  select revision into new_rev from public.academy_save_slot(owner,new_slot,old_rev,'{"version":1,"courses":{"money":{"lessons":1,"exam":false,"project":false}}}');
  if new_rev is null or old_rev=new_rev then raise exception 'Save did not advance revision'; end if;
  if exists(select 1 from public.academy_save_slot(owner,new_slot,old_rev,'{"version":1,"courses":{}}')) then raise exception 'Stale write succeeded'; end if;
+ begin
+   perform public.academy_save_slot(owner,new_slot,new_rev,'{"version":1,"courses":{"money":{"lessons":2,"exam":true,"project":true}}}');
+   raise exception 'Multi-checkpoint skip accepted';
+ exception when check_violation then null; end;
+ begin
+   perform public.academy_save_slot(owner,new_slot,new_rev,'{"version":1,"courses":{}}');
+   raise exception 'Regression accepted';
+ exception when check_violation then null; end;
+ begin
+   perform public.academy_save_slot(owner,new_slot,new_rev,'{"version":1,"courses":{"money":{"lessons":1,"exam":false,"project":false}}}');
+   raise exception 'No-op advanced revision';
+ exception when check_violation then null; end;
+ if not exists(select 1 from public.academy_read_slot(owner,new_slot) where revision=new_rev) then
+   raise exception 'Rejected save changed revision';
+ end if;
+ select revision into new_rev from public.academy_save_slot(owner,new_slot,new_rev,'{"version":1,"courses":{"money":{"lessons":2,"exam":false,"project":false}}}');
+ if new_rev is null then raise exception 'Second lesson rejected'; end if;
+ select revision into new_rev from public.academy_save_slot(owner,new_slot,new_rev,'{"version":1,"courses":{"money":{"lessons":2,"exam":true,"project":false}}}');
+ if new_rev is null then raise exception 'Exam rejected'; end if;
+ select revision into new_rev from public.academy_save_slot(owner,new_slot,new_rev,'{"version":1,"courses":{"money":{"lessons":2,"exam":true,"project":true}}}');
+ if new_rev is null then raise exception 'Project rejected'; end if;
+ select revision into new_rev from public.academy_save_slot(owner,new_slot,new_rev,'{"version":1,"courses":{"money":{"lessons":2,"exam":true,"project":true},"saving":{"lessons":1,"exam":false,"project":false}}}');
+ if new_rev is null then raise exception 'Next course rejected'; end if;
  if public.academy_remove_slot(owner,new_slot,old_rev) then raise exception 'Stale delete succeeded'; end if;
  if not public.academy_remove_slot(owner,new_slot,new_rev) then raise exception 'Current delete failed'; end if;
  if exists(select 1 from public.academy_read_slot(owner,new_slot)) then raise exception 'Deleted slot remains'; end if;
