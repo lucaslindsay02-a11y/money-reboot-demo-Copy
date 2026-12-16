@@ -47,7 +47,18 @@ document.body.append(dialog);
 const email=$("#mr-account-input-email"),password=$("#mr-account-input-password"),confirmation=$("#mr-account-confirm"),
 submit=$("#mr-account-submit"),message=$("#mr-account-message");
 const openBtn=$("#mr-account-open"),logoutBtn=$("#mr-account-logout"),emailDisplay=$("#mr-account-email");
-let client=null,mode="login",busy=false,ready=false,lastAuthUserId=null;
+let client=null,mode="login",busy=false,ready=false,lastAuthUserId=null,authVersion=0;
+const RECOVERY_KEY="money-reboot-password-recovery-v1";
+const recoveryInUrl=new URLSearchParams(window.location.hash.slice(1)).get("type")==="recovery";
+function storedRecovery(){try{return localStorage.getItem(RECOVERY_KEY)==="pending";}catch{return false;}}
+let recoveryPending=recoveryInUrl||storedRecovery();
+window.moneyRebootRecoveryPending=()=>recoveryPending||storedRecovery();
+function markRecovery(value){
+  recoveryPending=value;
+  try{if(value)localStorage.setItem(RECOVERY_KEY,"pending");else localStorage.removeItem(RECOVERY_KEY);}catch{}
+}
+function accountBlocked(){return window.moneyRebootRecoveryPending();}
+if(recoveryPending)markRecovery(true);
 const meta={
 login:["Welcome back.","Sign in to your account.","Log In"],
 signup:["Create your account.","Invited beta testers can use their approved email address.","Create Account"],
@@ -62,6 +73,7 @@ $("#mr-account-toggle").setAttribute("aria-pressed","false");
 }
 function setMode(next){
 if(busy)return;
+if(accountBlocked()&&next!=="recovery")return;
 if(next!==mode)clearSensitiveFields();
 mode=next;
 $("#mr-account-title").textContent=meta[mode][0];$("#mr-account-description").textContent=meta[mode][1];
@@ -73,27 +85,40 @@ password.required=needsPassword;password.autocomplete=mode==="login"?"current-pa
 confirmation.hidden=!needsConfirm;$("#mr-account-confirm-label").hidden=!needsConfirm;confirmation.required=needsConfirm;
 email.hidden=mode==="recovery";$("#mr-account-input-email").previousElementSibling.hidden=mode==="recovery";
 email.required=mode!=="recovery";$("#mr-account-forgot").hidden=mode!=="login";$("#mr-account-back").hidden=mode==="login"||mode==="signup";
+$("#mr-account-back").textContent=mode==="recovery"?"Cancel password reset":"Back to Log In";
 showMessage("");
 }
-function show(next="login"){setMode(next);if(!dialog.open)dialog.showModal();(next==="recovery"?password:email).focus();}
+function show(next="login"){if(accountBlocked())next="recovery";setMode(next);if(!dialog.open)dialog.showModal();(next==="recovery"?password:email).focus();}
 function hide(){if(busy)return;clearSensitiveFields();if(dialog.open)dialog.close();}
+async function cancelRecovery(){
+if(busy||!client)return;
+setBusy(true);
+try{
+  const ended=await client.auth.signOut({scope:"local"});
+  if(ended?.error)throw ended.error;
+  markRecovery(false);setBusy(false);userChanged(null);setMode("login");hide();
+}catch(_){showMessage("Could not end the recovery session. Please retry before leaving account recovery.",true);}
+finally{setBusy(false);}
+}
+function closeRequested(){if(accountBlocked()){void cancelRecovery();return;}hide();}
 function userChanged(user){
+if(accountBlocked())user=null;
 const id=user?.id||null;
 const changed=id!==lastAuthUserId;
 lastAuthUserId=id;
-if(changed)window.dispatchEvent(new CustomEvent("moneyreboot:auth",{detail:{userId:id}}));
+if(changed||accountBlocked())window.dispatchEvent(new CustomEvent("moneyreboot:auth",{detail:{userId:id}}));
 const authenticated=!!user?.id;openBtn.hidden=authenticated;logoutBtn.hidden=!authenticated;
 emailDisplay.hidden=!authenticated;emailDisplay.textContent=authenticated?String(user.email||""):"";emailDisplay.title=authenticated?String(user.email||""):"";
 if(authenticated&&dialog.open&&mode!=="recovery")hide();
 }
-$("#mr-account-close").addEventListener("click",hide);
-dialog.addEventListener("click",e=>{if(e.target===dialog)hide();});
-dialog.addEventListener("cancel",e=>{e.preventDefault();hide();});
+$("#mr-account-close").addEventListener("click",closeRequested);
+dialog.addEventListener("click",e=>{if(e.target===dialog)closeRequested();});
+dialog.addEventListener("cancel",e=>{e.preventDefault();closeRequested();});
 dialog.addEventListener("close",clearSensitiveFields);
 openBtn.addEventListener("click",()=>show());
 $("#mr-account-tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-mode]");if(b)setMode(b.dataset.mode);});
 $("#mr-account-forgot").addEventListener("click",()=>setMode("forgot"));
-$("#mr-account-back").addEventListener("click",()=>setMode("login"));
+$("#mr-account-back").addEventListener("click",()=>{if(accountBlocked())void cancelRecovery();else setMode("login");});
 $("#mr-account-toggle").addEventListener("click",()=>{
 const visible=password.type==="text";password.type=visible?"password":"text";
 $("#mr-account-toggle").textContent=visible?"Show":"Hide";
@@ -102,6 +127,7 @@ $("#mr-account-toggle").setAttribute("aria-pressed",String(!visible));
 function setBusy(value){busy=value;submit.disabled=value||!ready;email.disabled=value;password.disabled=value;confirmation.disabled=value;submit.textContent=value?"Working…":meta[mode][2];}
 $("#mr-account-form").addEventListener("submit",async e=>{
 e.preventDefault();if(busy)return;
+if(accountBlocked()&&mode!=="recovery"){show("recovery");return;}
 if(!client){showMessage("Account service isn't ready. Reload the page.",true);return;}
 const address=email.value.trim(),secret=password.value;
 if(mode!=="recovery"&&!email.checkValidity()){showMessage("Enter a valid email address.",true);email.focus();return;}
@@ -125,6 +151,7 @@ else{
 clearSensitiveFields();
 const ended=await client.auth.signOut();
 if(ended?.error)throw Error("Password was changed, but your recovery session could not be signed out. Please use Log Out and try signing in again.");
+markRecovery(false);
 setBusy(false);
 setMode("login");
 userChanged(null);
@@ -150,7 +177,7 @@ const explanation=code==="email_address_not_authorized"||/email address not auth
   :/failed to fetch|network error|load failed/i.test(detail)
   ?"We couldn’t reach the account service. Check your connection and try again."
   :/password was changed, but your recovery session could not be signed out/i.test(detail)
-  ?"Your password changed, but the recovery session could not be ended. Please log out before signing in again."
+  ?"Your password changed, but the recovery session could not be ended. Select Cancel password reset to end the session before signing in again."
   :"We couldn’t complete that account request. Try again later or continue exploring the demo.";
 showMessage(explanation,true);
 }finally{setBusy(false);if((mode==="login"||mode==="signup")&&openBtn.hidden&&dialog.open)hide();}
@@ -169,9 +196,33 @@ if(!window.supabase?.createClient)throw Error("Auth library failed to load.");
 client=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"implicit",storageKey:"money-reboot-auth-v1"}});
 window.moneyRebootAuthClient=client;
 ready=true;submit.disabled=false;
-client.auth.onAuthStateChange((event,session)=>{userChanged(session?.user||null);if(event==="PASSWORD_RECOVERY")show("recovery");});
-const r=await client.auth.getSession();if(r.error)throw r.error;userChanged(r.data?.session?.user||null);
+client.auth.onAuthStateChange((event,session)=>{
+  authVersion++;
+  if(event==="PASSWORD_RECOVERY")markRecovery(true);
+  if(event==="SIGNED_OUT")markRecovery(false);
+  if(event==="INITIAL_SESSION"&&!session?.user&&accountBlocked()){
+    markRecovery(false);
+    if(!busy){show("forgot");showMessage("That recovery session is unavailable or expired. Request a new link.",true);}
+  }
+  userChanged(session?.user||null);
+  if(accountBlocked()&&session?.user&&!busy)show("recovery");
+});
+const attempt=authVersion;
+const r=await client.auth.getSession();
+if(r.error)throw r.error;
+if(attempt===authVersion){
+  const user=r.data?.session?.user||null;
+  if(!user&&accountBlocked()){markRecovery(false);show("forgot");showMessage("That recovery session is unavailable or expired. Request a new link.",true);}
+  else if(user&&accountBlocked())show("recovery");
+  userChanged(user);
+}
 }catch(error){ready=false;openBtn.textContent="Account unavailable";openBtn.disabled=true;console.warn("Money Reboot account service unavailable:",error?.message||"unknown");}
 }
+window.addEventListener("storage",event=>{
+  if(event.key!==RECOVERY_KEY)return;
+  // Clearing the marker in another tab does not authenticate this tab.
+  // Wait for Supabase's signed-out event (or a reload with no session).
+  if(storedRecovery()){recoveryPending=true;userChanged(null);if(!busy)show("recovery");}
+});
 initialize();
 })();

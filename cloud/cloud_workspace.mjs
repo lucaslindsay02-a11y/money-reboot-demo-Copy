@@ -159,6 +159,7 @@ function enterCloud(documentData) {
   status("Future Planner opened. Edits need a manual Save to Cloud.");
 }
 function changeIdentity(id) {
+  if(window.moneyRebootRecoveryPending?.())id=null;
   if (id === accountId) return;
   const attempt = ++epoch;
   if (dialog.open) dialog.close();

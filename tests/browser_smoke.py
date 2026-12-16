@@ -390,6 +390,64 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(dialog).to_be_hidden()
         self.assert_no_errors()
 
+    def test_06b_recovery_isolated_and_cancelled(self):
+        # Deterministic browser integration with a fictional recovery session;
+        # the fake SDK never contacts an external account or sends email.
+        self.context.close()
+        self.context = self.browser.new_context(viewport={"width": 1365, "height": 900})
+        self.page = self.context.new_page()
+        self.javascript_errors = []
+        self.page.on("pageerror", lambda error: self.javascript_errors.append(str(error)))
+        mock = """window.supabase={createClient(){
+          let session={user:{id:"synthetic-recovery-user",email:"qa@example.invalid"},access_token:"fictional"};
+          let listener;
+          window.qaRecovery={signouts:0,updates:0,reads:0,failSignout:true};
+          return {auth:{
+            onAuthStateChange(fn){listener=fn;setTimeout(()=>fn("PASSWORD_RECOVERY",session),0);},
+            async getSession(){return {data:{session}};},
+            async getUser(){window.qaRecovery.reads++;return {data:{user:session?.user}};},
+            async signOut(){window.qaRecovery.signouts++;if(window.qaRecovery.failSignout)return {error:{message:"synthetic failure"}};session=null;listener("SIGNED_OUT",null);return {};},
+            async updateUser(){window.qaRecovery.updates++;return {};}
+          },from(){window.qaRecovery.reads++;throw Error("Account read during recovery");}};
+        }};"""
+        self.context.route("**/supabase-js@*/dist/umd/supabase.min.js",
+                           lambda route: route.fulfill(status=200, content_type="application/javascript", body=mock))
+        self.page.goto(BASE_URL + "/#type=recovery", wait_until="domcontentloaded")
+        dialog = self.page.locator("#mr-account-dialog")
+        expect(dialog).to_be_visible()
+        expect(self.page.locator("#mr-account-title")).to_have_text("Set a new password.")
+        expect(self.page.locator("#mr-account-email")).to_be_hidden()
+        expect(self.page.locator("#mr-cloud-toolbar")).to_be_hidden()
+        self.assertTrue(self.page.evaluate("window.moneyRebootRecoveryPending()"))
+        # A failed cancellation must keep the recovery session isolated.
+        self.page.keyboard.press("Escape")
+        expect(self.page.locator("#mr-account-message")).to_contain_text("Could not end the recovery session")
+        expect(dialog).to_be_visible()
+        self.assertEqual(self.page.evaluate("window.qaRecovery.reads"), 0)
+        self.page.evaluate("window.qaRecovery.failSignout=false")
+        self.page.locator("#mr-account-back").click()
+        expect(dialog).to_be_hidden()
+        self.assertFalse(self.page.evaluate("window.moneyRebootRecoveryPending()"))
+        self.assertEqual(self.page.evaluate("window.qaRecovery.signouts"), 2)
+        self.assertEqual(self.page.evaluate("window.qaRecovery.updates"), 0)
+        self.assert_no_errors()
+
+        # Visit a new synthetic recovery link and complete password update;
+        # successful reset must end recovery before normal login is exposed.
+        self.page.reload(wait_until="domcontentloaded")
+        expect(dialog).to_be_visible()
+        self.page.evaluate("window.qaRecovery.failSignout=false")
+        self.page.locator("#mr-account-input-password").fill("fictional-reset-password")
+        self.page.locator("#mr-account-confirm").fill("fictional-reset-password")
+        self.page.locator("#mr-account-submit").click()
+        expect(self.page.locator("#mr-account-title")).to_have_text("Welcome back.")
+        expect(self.page.locator("#mr-account-message")).to_contain_text("Password updated successfully")
+        self.assertFalse(self.page.evaluate("window.moneyRebootRecoveryPending()"))
+        self.assertEqual(self.page.evaluate("window.qaRecovery.updates"), 1)
+        self.assertEqual(self.page.evaluate("window.qaRecovery.signouts"), 1)
+        expect(self.page.locator("#mr-cloud-toolbar")).to_be_hidden()
+        self.assert_no_errors()
+
     def test_07_cloud_is_opt_in_and_hidden_when_signed_out(self):
         # Privacy check: a fresh signed-out browser starts with no active cloud workspace.
         self.page.locator("#mr-cloud-toolbar").wait_for(state="attached", timeout=12000)

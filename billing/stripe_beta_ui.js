@@ -43,6 +43,7 @@
   if(unavailable)unavailable.hidden=false;
  };
  async function session(){
+  if(window.moneyRebootRecoveryPending?.())return null;
   const client=window.moneyRebootAuthClient;
   if(!client?.auth?.getSession || !client?.auth?.getUser)return null;
   const result=await client.auth.getSession();
@@ -54,7 +55,7 @@
  }
  async function stillOwner(owner){
   const fresh=await window.moneyRebootAuthClient?.auth?.getSession?.();
-  return !fresh?.error && fresh?.data?.session?.user?.id===owner && !!fresh?.data?.session?.access_token;
+  return !window.moneyRebootRecoveryPending?.() && !fresh?.error && fresh?.data?.session?.user?.id===owner && !!fresh?.data?.session?.access_token;
  }
  async function request(action,plan,current,expectedOwner=null){
   const identity=await session();

@@ -10,7 +10,7 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
 function fixture(){
  const buttons=[],events={},calls=[],locations=[];
- let owner="user-a",verifyHook=null,requestHook=null,tokenFails=false;
+ let owner="user-a",verifyHook=null,requestHook=null,tokenFails=false,recoveryPending=false;
  const el=tag=>({tag,hidden:false,disabled:false,children:[],listeners:{},setAttribute(){},append(...items){this.children.push(...items);},addEventListener(name,callback){this.listeners[name]=callback;}});
  const target=el("target"),unavailable=el("unavailable");target.querySelector=()=>unavailable;
  const client={auth:{
@@ -20,7 +20,7 @@ function fixture(){
    return {data:{user:{id:tokenFails?"unexpected":token.slice(6),is_anonymous:false}}};
   }
  }};
- const window={moneyRebootAuthClient:client,addEventListener(name,callback){events[name]=callback;},location:{search:"",assign:url=>locations.push(url)}};
+ const window={moneyRebootRecoveryPending:()=>recoveryPending,moneyRebootAuthClient:client,addEventListener(name,callback){events[name]=callback;},location:{search:"",assign:url=>locations.push(url)}};
  runInNewContext(source,{
   document:{querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const item=el(tag);if(tag==="button")buttons.push(item);return item;}},
   window,URL,URLSearchParams,
@@ -32,6 +32,7 @@ function fixture(){
  });
  return {buttons,calls,locations,events,notice:()=>target.children[0].children.at(-1).textContent,
   setOwner:(user,notify=true)=>{owner=user;if(notify)events["moneyreboot:auth"]();},
+  setRecovery:value=>{recoveryPending=value;events["moneyreboot:auth"]();},
   failToken:()=>{tokenFails=true;},onVerify:fn=>{verifyHook=fn;},onRequest:fn=>{requestHook=fn;},
   checkout:()=>buttons[0].listeners.click(),portal:()=>buttons[2].listeners.click()};
 }
@@ -92,4 +93,14 @@ test("mismatched verified token owner is rejected and navigation requires the ex
   g.onRequest(()=>json({environment:"test",url}));
   g.checkout();await settle();assert.deepEqual(g.locations,[]);assert.match(g.notice(),/Unexpected checkout destination/);
  }
+});
+
+test("recovery session immediately removes billing controls and blocks new checkout",async()=>{
+ const f=fixture();await settle();
+ const before=f.calls.length;
+ f.setRecovery(true);await settle();
+ assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);
+ f.checkout();await settle();
+ assert.equal(f.calls.length,before);
+ assert.deepEqual(f.locations,[]);
 });

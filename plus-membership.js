@@ -36,6 +36,7 @@
 
   async function refresh(){
     const attempt=++sequence;
+    if(window.moneyRebootRecoveryPending?.()){signedOut();return;}
     const client=window.moneyRebootAuthClient;
     if(!client?.auth?.getUser || !client?.from){unavailable();return;}
     pending();
@@ -43,7 +44,7 @@
       // getUser() verifies the identity against the Auth server, not the
       // potentially stale or locally editable cached session object.
       const identity=await client.auth.getUser();
-      if(attempt!==sequence)return;
+      if(attempt!==sequence||window.moneyRebootRecoveryPending?.())return;
       if(identity.error){
         // Supabase returns AuthSessionMissingError for ordinary signed-out
         // visitors. That is not a backend outage and never grants access.
@@ -57,7 +58,7 @@
         .select("plan,status,current_period_end,verified_at")
         .eq("user_id",user.id)
         .maybeSingle();
-      if(attempt!==sequence)return;
+      if(attempt!==sequence||window.moneyRebootRecoveryPending?.())return;
       if(result.error)throw result.error;
       // A canonical active/inactive decision is computed in PostgreSQL
       // using the caller's verified user ID and the DATABASE clock.
@@ -65,7 +66,7 @@
         client.rpc("money_reboot_has_active_plan",{required_plan:"basic"}),
         client.rpc("money_reboot_has_active_plan",{required_plan:"plus"})
       ]);
-      if(attempt!==sequence)return;
+      if(attempt!==sequence||window.moneyRebootRecoveryPending?.())return;
       if(basePermission.error || plusPermission.error)throw (basePermission.error||plusPermission.error);
       const verified=activeRecord(result.data);
       const basicActive=verified&&basePermission.data===true;
