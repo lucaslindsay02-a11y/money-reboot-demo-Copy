@@ -68,6 +68,13 @@ async function userFromJWT(request){
     user.is_anonymous===true || user.role!=="authenticated" || typeof user.email!=="string" ||
     !user.email.includes("@") || typeof user.email_confirmed_at!=="string" ||
     !Number.isFinite(Date.parse(user.email_confirmed_at)))return null;
+ // Auth /user confirms identity, but a still-valid JWT must not outlive
+ // the authenticated session for billing operations using the admin key.
+ const gate=await fetch(URL+"/rest/v1/rpc/money_reboot_has_current_session",{
+  method:"POST",headers:{"apikey":PUBLIC_KEY,"Authorization":authorization,"Content-Type":"application/json"},body:"{}"
+ });
+ if(!gate.ok)throw Error("Current session verification unavailable");
+ if(await gate.json()!==true)return null;
  return user;
 }
 async function ownMembership(id){
