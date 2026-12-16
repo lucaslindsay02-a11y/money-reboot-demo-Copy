@@ -103,7 +103,10 @@ async function accessOptions(member,userId){
  }
  const state=linked.status==="past_due"||linked.status==="unpaid"||linked.status==="incomplete"?"payment_recovery":
   linked.status==="active"&&member.status==="active"&&Date.parse(member.current_period_end)>Date.now()?"active":linked.status==="paused"?"paused":"review_required";
- return {canStartCheckout:false,canOpenPortal:true,billingState:state};
+ // Only disclose cancellation timing for a verified, current linked subscription.
+ const cancellationScheduled=state==="active"&&(linked.cancel_at_period_end===true||
+  Number.isSafeInteger(linked.cancel_at)&&linked.cancel_at>Math.floor(Date.now()/1000));
+ return {canStartCheckout:false,canOpenPortal:true,billingState:state,cancellationScheduled};
 }
 async function pending(id){
  const data=await requestJson("/rest/v1/money_reboot_checkout_reservations?select=plan,session_id,expires_at,created_at&user_id=eq."+encodeURIComponent(id)+"&limit=1");
@@ -170,6 +173,16 @@ async function familyReady(id){
  if(!familyEnabled(id)||!ready())return false;
  try{return typeof await requestJson("/rest/v1/rpc/money_reboot_family_test_eligible",{method:"POST",body:JSON.stringify({p_user_id:id})})==="boolean";}
  catch{return false;}
+}
+// Status is read-only and scoped to the verified bearer identity. Existing
+// Family entitlements remain visible when new Family checkout is disabled.
+async function familyMembership(id,permitted){
+ const qa=Deno.env.get("MONEY_REBOOT_TEST_FAMILY_QA_USER_ID")||"";
+ if(!permitted||id!==qa||Deno.env.get("MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED")!=="true")return null;
+ try{
+  const eligible=await requestJson("/rest/v1/rpc/money_reboot_family_test_eligible",{method:"POST",body:JSON.stringify({p_user_id:id})});
+  return typeof eligible==="boolean"?eligible:null;
+ }catch{return null;}
 }
 async function checkout(user,plan,pricingVersion,expectedCents,familyPack=false){
  if(!Object.hasOwn(PRICE,plan))return reply(400,{error:"Choose Basic or Plus."});
@@ -307,7 +320,7 @@ Deno.serve(async request=>{
    if(options.canStartCheckout&&unresolvedReservation(await pending(user.id)))
     options={...options,canStartCheckout:false,billingState:"review_required"};
    const permitted=m?.billing_mode==="test" && m?.status==="active" && Date.parse(m.current_period_end)>Date.now()&&options.billingState==="active";
-   return reply(200,{environment:"test",checkoutReady:ready(),pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},checkoutSetupIssue:checkoutSetupIssue(),familyCheckoutReady:options.canStartCheckout&&await familyReady(user.id),familyMonthlyCents:FAMILY_PRICE.cents,membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null,...options});
+   return reply(200,{environment:"test",checkoutReady:ready(),pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},familyMembership:await familyMembership(user.id,permitted),familyCheckoutReady:options.canStartCheckout&&await familyReady(user.id),familyMonthlyCents:FAMILY_PRICE.cents,membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null,...options});
   }
   if(body.action==="checkout")return await checkout(user,body.plan,body.pricingVersion,body.expectedCents,body.familyPack===undefined?false:body.familyPack);
   if(body.action==="portal")return await portal(user);
