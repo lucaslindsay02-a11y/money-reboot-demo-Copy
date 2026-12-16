@@ -6,7 +6,7 @@ const source=readFileSync(new URL("../account-privacy.js",import.meta.url),"utf8
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(){
  const nodes=new Map(),events={},rows=new Map(),calls=[];
- let owner="a",recovery=false,fail=false,wait=null;
+ let owner="a",recovery=false,fail=false,wait=null;const opened=[];
  const create=()=>{const node={open:false,hidden:false,disabled:false,listeners:{},textContent:"",setAttribute(){},append(){},addEventListener(k,v){this.listeners[k]=v;},showModal(){this.open=true;},close(){this.open=false;}};
  Object.defineProperty(node,"id",{set(id){nodes.set("#"+id,node);}});
  Object.defineProperty(node,"innerHTML",{set(html){for(const match of html.matchAll(/id="([^"]+)"/g)){const child=create();child.id=match[1];}}});
@@ -28,9 +28,9 @@ function fixture(){
  }
  const client={auth:{async getSession(){return {data:{session:owner?{user:{id:owner},access_token:"token-"+owner}:null}};},
   async getUser(token){return {data:{user:{id:token.slice(6),email_confirmed_at:"2026-12-16T00:00:00Z",is_anonymous:false}}};}},from:builder};
- const window={moneyRebootAuthClient:client,moneyRebootRecoveryPending:()=>recovery,confirm:()=>true,addEventListener(k,fn){events[k]=fn;}};
+ const window={moneyRebootCloud:{openPrivacyTools(id){opened.push(id);return id===owner;}},moneyRebootAuthClient:client,moneyRebootRecoveryPending:()=>recovery,confirm:()=>true,addEventListener(k,fn){events[k]=fn;}};
  runInNewContext(source,{window,document:{querySelector:s=>nodes.get(s),createElement:create,body:{append(){}}}});
- return {get,calls,rows,click:id=>get(id).listeners.click(),setOwner(v){owner=v;events["moneyreboot:auth"]({detail:{userId:v}});},
+ return {get,calls,rows,opened,click:id=>get(id).listeners.click(),setOwner(v){owner=v;events["moneyreboot:auth"]({detail:{userId:v}});},
   setRecovery(v){recovery=v;events["moneyreboot:auth"]({detail:{userId:owner}});},setFail(v){fail=v;},delay(){let release;wait=new Promise(r=>release=r);return release;}};
 }
 test("customer can request and cancel own pending account closure without deletion",async()=>{
@@ -60,4 +60,11 @@ test("account switch or recovery hides closure UI and suppresses a delayed respo
  h.setRecovery(true);
  assert.equal(h.get("mr-account-privacy-open").hidden,true);
  assert.equal(h.get("mr-account-privacy").open,false);
+});
+
+test("privacy tools opens the verified same-account planner without changing data",async()=>{
+ const h=fixture();await settle();h.click("mr-account-privacy-open");await settle();
+ h.click("mr-privacy-plan-tools");await settle();
+ assert.deepEqual(h.opened,["a"]);assert.equal(h.get("mr-account-privacy").open,false);assert.equal(h.rows.size,0);
+ h.setRecovery(true);h.click("mr-privacy-plan-tools");await settle();assert.deepEqual(h.opened,["a"]);
 });
