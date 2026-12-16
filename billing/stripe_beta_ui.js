@@ -34,8 +34,9 @@
  notice.textContent="Sign in using Log In / Sign Up at the top-right to check Stripe sandbox checkout.";
  target.append(panel);
  let sequence=0;
- let busy=false;
+ let busy=false,readyOwner=null;
  const hide=(reason)=>{
+  readyOwner=null;
   panel.hidden=false;
   basic.hidden=true;plus.hidden=true;portal.hidden=true;
   notice.textContent=reason||"Sign in using Log In / Sign Up at the top-right to check Stripe sandbox checkout.";
@@ -45,36 +46,48 @@
   const client=window.moneyRebootAuthClient;
   if(!client?.auth?.getSession || !client?.auth?.getUser)return null;
   const result=await client.auth.getSession();
-  if(result.error || !result.data?.session?.access_token)return null;
-  const token=result.data.session.access_token;
-  const user=await client.auth.getUser(token);
-  if(user.error||!user.data?.user?.id)return null;
-  return token;
+  const stored=result.data?.session;
+  if(result.error || !stored?.access_token || !stored.user?.id)return null;
+  const verified=await client.auth.getUser(stored.access_token);
+  if(verified.error||verified.data?.user?.id!==stored.user.id||verified.data?.user?.is_anonymous===true)return null;
+  return {token:stored.access_token,owner:stored.user.id};
  }
- async function request(action,plan){
-  const token=await session();
-  if(!token)throw Error("Sign in to your Money Reboot account first.");
+ async function stillOwner(owner){
+  const fresh=await window.moneyRebootAuthClient?.auth?.getSession?.();
+  return !fresh?.error && fresh?.data?.session?.user?.id===owner && !!fresh?.data?.session?.access_token;
+ }
+ async function request(action,plan,current,expectedOwner=null){
+  const identity=await session();
+  if(!identity)throw Error("Sign in to your Money Reboot account first.");
+  if(current!==sequence||expectedOwner&&expectedOwner!==identity.owner||!await stillOwner(identity.owner)||current!==sequence)
+   throw Error("Your account changed. Please check billing again.");
   const response=await fetch(api,{
    method:"POST",
-   headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+   headers:{"Authorization":"Bearer "+identity.token,"Content-Type":"application/json"},
    body:JSON.stringify(plan?{action,plan,pricingVersion,expectedCents:expectedCents[plan]}:{action}),
    cache:"no-store"
   });
   const result=await response.json().catch(()=>({}));
+  // Never publish a status or navigate to a hosted session if auth changed while
+  // the request was in flight. The token is pinned to the original request.
+  if(current!==sequence||!await stillOwner(identity.owner)||current!==sequence)
+   throw Error("Your account changed. Please check billing again.");
   if(!response.ok)throw Error(String(result.error||"Sandbox billing isn't ready."));
-  return result;
+  return {result,owner:identity.owner};
  }
- function validStripeUrl(value){
+ function validStripeUrl(value,action){
   try{
    const url=new URL(value);
-   return url.protocol==="https:" && ["checkout.stripe.com","billing.stripe.com"].includes(url.hostname);
+   return url.protocol==="https:" && !url.username && !url.password && !url.port
+    && url.hostname===(action==="checkout"?"checkout.stripe.com":"billing.stripe.com");
   }catch{return false;}
  }
  async function refresh(){
-  const current=++sequence;
   if(busy)return;
+  const current=++sequence;
+  hide("Checking sandbox billing…");
   try{
-   const result=await request("status");
+   const {result,owner}=await request("status",undefined,current);
    if(current!==sequence)return;
    if(result.environment!=="test"){hide("Unable to verify the Stripe sandbox environment. No checkout is available.");return;}
    if(result.checkoutReady!==true){
@@ -96,6 +109,7 @@
    panel.hidden=false;
    if(unavailable)unavailable.hidden=canCheckout||canPortal;
    basic.hidden=!canCheckout;plus.hidden=!canCheckout;portal.hidden=!canPortal;
+   readyOwner=canCheckout||canPortal?owner:null;
    const messages={
     new:"Your account is ready for a sandbox checkout. Test card numbers only.",
     active:"Your verified sandbox membership is "+result.membership+". Manage your payment details or cancel in the test billing portal.",
@@ -121,25 +135,36 @@
   }
  }
  async function act(action,plan){
-  if(busy)return;
+  const button=action==="portal"?portal:plan==="basic"?basic:plus;
+  if(busy||!readyOwner||button.hidden)return;
+  const owner=readyOwner,current=++sequence;
   busy=true;basic.disabled=true;plus.disabled=true;portal.disabled=true;
   notice.textContent="Opening secure Stripe test billing…";
   try{
-   const result=await request(action,plan);
-   if(result.environment!=="test" || !validStripeUrl(result.url))
+   const {result}=await request(action,plan,current,owner);
+   if(current!==sequence)return;
+   if(result.environment!=="test" || !validStripeUrl(result.url,action))
     throw Error("Unexpected checkout destination.");
    window.location.assign(result.url);
   }catch(e){
-   notice.textContent=String(e?.message||"Unable to open test billing.");
+   if(current===sequence){
+    if(/account changed|Sign in to your Money Reboot/i.test(String(e?.message||"")))hide("Your account changed. Sign in and check billing again.");
+    else notice.textContent=String(e?.message||"Unable to open test billing.");
+   }
   }finally{
-   busy=false;basic.disabled=false;plus.disabled=false;portal.disabled=false;
+   if(current===sequence){busy=false;basic.disabled=false;plus.disabled=false;portal.disabled=false;}
   }
  }
  basic.addEventListener("click",()=>void act("checkout","basic"));
  plus.addEventListener("click",()=>void act("checkout","plus"));
  portal.addEventListener("click",()=>void act("portal"));
- window.addEventListener("moneyreboot:auth",()=>void refresh());
- window.addEventListener("pageshow",()=>void refresh());
+ function invalidateAndRefresh(){
+  ++sequence;busy=false;hide("Checking sandbox billing…");
+  basic.disabled=false;plus.disabled=false;portal.disabled=false;
+  void refresh();
+ }
+ window.addEventListener("moneyreboot:auth",invalidateAndRefresh);
+ window.addEventListener("pageshow",invalidateAndRefresh);
  // Initial auth script may still be restoring a session; the auth event retries.
  void refresh();
  // Returning from Checkout never grants access by itself.

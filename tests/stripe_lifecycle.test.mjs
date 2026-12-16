@@ -190,7 +190,7 @@ test("billing UI exposes recovery portal without offering a duplicate checkout; 
   const target=make("target"),unavailable=make("status");target.querySelector=()=>unavailable;
   const context={
    document:{querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const el=make(tag);if(tag==="button")buttons.push(el);return el;}},
-   window:{moneyRebootAuthClient:{auth:{getSession:async()=>({data:{session:{access_token:"mock"}}}),getUser:async()=>({data:{user:{id:uid}}})}},addEventListener(){},location:{search:""}},
+   window:{moneyRebootAuthClient:{auth:{getSession:async()=>({data:{session:{access_token:"mock",user:{id:uid}}}}),getUser:async()=>({data:{user:{id:uid}}})}},addEventListener(){},location:{search:""}},
    fetch:async()=>json({environment:"test",checkoutReady:true,pricingVersion:catalog.pricingVersion,monthlyCents:{basic:699,plus:1199},...status}),
    URL,URLSearchParams
   };

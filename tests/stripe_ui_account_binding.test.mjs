@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+
+const source=readFileSync(new URL("../billing/stripe_beta_ui.js",import.meta.url),"utf8");
+const validStatus={environment:"test",checkoutReady:true,pricingVersion:"launch_2026_12",monthlyCents:{basic:699,plus:1199},canStartCheckout:true,canOpenPortal:true,billingState:"ended",membership:"none"};
+const json=value=>new Response(JSON.stringify(value),{status:200});
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
+function fixture(){
+ const buttons=[],events={},calls=[],locations=[];
+ let owner="user-a",verifyHook=null,requestHook=null,tokenFails=false;
+ const el=tag=>({tag,hidden:false,disabled:false,children:[],listeners:{},setAttribute(){},append(...items){this.children.push(...items);},addEventListener(name,callback){this.listeners[name]=callback;}});
+ const target=el("target"),unavailable=el("unavailable");target.querySelector=()=>unavailable;
+ const client={auth:{
+  getSession:async()=>({data:{session:owner?{access_token:"token-"+owner,user:{id:owner}}:null}}),
+  getUser:async(token)=>{
+   if(verifyHook)return verifyHook(token);
+   return {data:{user:{id:tokenFails?"unexpected":token.slice(6),is_anonymous:false}}};
+  }
+ }};
+ const window={moneyRebootAuthClient:client,addEventListener(name,callback){events[name]=callback;},location:{search:"",assign:url=>locations.push(url)}};
+ runInNewContext(source,{
+  document:{querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const item=el(tag);if(tag==="button")buttons.push(item);return item;}},
+  window,URL,URLSearchParams,
+  fetch:async(_url,options)=>{
+   const request=JSON.parse(options.body);calls.push({request,token:options.headers.Authorization});
+   if(requestHook)return requestHook(request,options);
+   return json(request.action==="status"?validStatus:{environment:"test",url:request.action==="portal"?"https://billing.stripe.com/p/session/test":"https://checkout.stripe.com/c/pay/cs_test_mock"});
+  }
+ });
+ return {buttons,calls,locations,events,notice:()=>target.children[0].children.at(-1).textContent,
+  setOwner:(user,notify=true)=>{owner=user;if(notify)events["moneyreboot:auth"]();},
+  failToken:()=>{tokenFails=true;},onVerify:fn=>{verifyHook=fn;},onRequest:fn=>{requestHook=fn;},
+  checkout:()=>buttons[0].listeners.click(),portal:()=>buttons[2].listeners.click()};
+}
+
+test("verified current user may start only the matching sandbox checkout",async()=>{
+ const f=fixture();await settle();
+ assert.deepEqual(f.buttons.map(b=>b.hidden),[false,false,false]);
+ f.checkout();await settle();
+ assert.deepEqual(f.calls.at(-1),{request:{action:"checkout",plan:"basic",pricingVersion:"launch_2026_12",expectedCents:699},token:"Bearer token-user-a"});
+ assert.deepEqual(f.locations,["https://checkout.stripe.com/c/pay/cs_test_mock"]);
+});
+test("logout while checkout is in flight hides controls immediately and never redirects",async()=>{
+ const f=fixture();await settle();
+ const later=deferred();f.onRequest(request=>request.action==="status"?json(validStatus):later.promise);
+ f.checkout();await settle();assert.equal(f.calls.at(-1).request.action,"checkout");
+ f.setOwner(null);
+ assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);
+ later.resolve(json({environment:"test",url:"https://checkout.stripe.com/c/pay/cs_test_old"}));
+ await settle();assert.deepEqual(f.locations,[]);assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);
+});
+test("old checkout and old status response cannot affect a new owner's controls",async()=>{
+ const f=fixture();await settle();
+ const late=deferred(),latePortal=deferred();
+ f.onRequest((request,options)=>options.headers.Authorization==="Bearer token-user-a"&&request.action==="portal"?latePortal.promise:
+  options.headers.Authorization==="Bearer token-user-a"&&request.action==="status"?late.promise:
+  json({...validStatus,canStartCheckout:false,canOpenPortal:true,billingState:"payment_recovery"}));
+ f.portal();await settle();
+ f.setOwner("user-b");
+ assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);
+ await settle();assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,false]);
+ latePortal.resolve(json({environment:"test",url:"https://billing.stripe.com/p/session/old"}));
+ await settle();
+ assert.deepEqual(f.locations,[]);assert.match(f.notice(),/payment attention/);
+ assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,false]);
+ // Also race an old status request against an auth event.
+ f.setOwner("user-a");await settle();f.setOwner("user-b");await settle();
+ late.resolve(json(validStatus));await settle();
+ assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,false]);
+});
+test("silent account switch before click never sends a checkout request",async()=>{
+ const f=fixture();await settle();f.setOwner("user-b",false);f.checkout();await settle();
+ assert.equal(f.calls.filter(x=>x.request.action==="checkout").length,0);
+ assert.deepEqual(f.locations,[]);assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);
+});
+test("an auth event during getUser invalidates authorization before dispatch",async()=>{
+ const f=fixture();await settle();const wait=deferred();
+ f.onVerify(token=>token==="token-user-a"?wait.promise:Promise.resolve({data:{user:{id:"user-b",is_anonymous:false}}}));
+ f.checkout();await settle();f.setOwner("user-b");await settle();
+ wait.resolve({data:{user:{id:"user-a",is_anonymous:false}}});await settle();
+ assert.equal(f.calls.filter(x=>x.request.action==="checkout").length,0);
+ assert.equal(f.calls.at(-1).token,"Bearer token-user-b");assert.deepEqual(f.locations,[]);
+});
+test("mismatched verified token owner is rejected and navigation requires the expected Stripe host",async()=>{
+ const f=fixture();await settle();f.failToken();f.events.pageshow();await settle();
+ assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);
+ for(const url of ["https://billing.stripe.com/p/session/wrong","https://checkout.stripe.com.evil.invalid/c/pay/mock","https://username@checkout.stripe.com/c/pay/mock","http://checkout.stripe.com/c/pay/mock"]){
+  const g=fixture();await settle();
+  g.onRequest(()=>json({environment:"test",url}));
+  g.checkout();await settle();assert.deepEqual(g.locations,[]);assert.match(g.notice(),/Unexpected checkout destination/);
+ }
+});
