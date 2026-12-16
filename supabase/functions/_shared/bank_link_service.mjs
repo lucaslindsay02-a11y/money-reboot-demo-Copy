@@ -5,7 +5,7 @@ import {isHostedSandboxUrl} from "./plaid_sandbox.mjs";
 const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const fail=code=>Object.assign(new Error(code),{code});
 export function createSandboxLinkService({verifyRequest,store,vault,provider,enabled=false}){
- if(typeof document!=="undefined"||enabled!==true||typeof verifyRequest!=="function"||!store?.reserve||!store?.ready||!store?.inspect||!store?.claim||!store?.finish||!store?.review||!vault?.sealLink||!vault?.openLink||!vault?.seal||!provider?.createHostedLink||!provider?.getHostedResult||!provider?.exchange)throw fail("link_disabled");
+ if(typeof document!=="undefined"||enabled!==true||typeof verifyRequest!=="function"||!store?.resume||!store?.reserve||!store?.ready||!store?.inspect||!store?.claim||!store?.finish||!store?.review||!vault?.sealLink||!vault?.openLink||!vault?.seal||!provider?.createHostedLink||!provider?.getHostedResult||!provider?.exchange)throw fail("link_disabled");
  async function actor(request){
   const a=await verifyRequest(request);
   if(!uuid(a?.owner)||!uuid(a?.session)||a.sandboxAllowed!==true||a.closing!==false)throw fail("sandbox_access_denied");
@@ -60,5 +60,6 @@ export function createSandboxLinkService({verifyRequest,store,vault,provider,ena
    return {status:"review"};
   }
  }
- return Object.freeze({start,complete});
+ async function resume(request){const a=await actor(request);const row=await store.resume(a);await unchanged(request,a);return row?{intentId:row.intentId,status:row.state}:{status:"idle"};}
+ return Object.freeze({start,complete,resume});
 }
