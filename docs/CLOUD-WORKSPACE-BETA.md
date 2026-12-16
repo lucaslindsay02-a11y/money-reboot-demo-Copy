@@ -56,3 +56,11 @@ A new **Private Workspace** control appears after a user signs in. It uses the e
 - [ ] Confirm legal and privacy obligations, security review, support operations and monitoring.
 - [ ] Upgrade email delivery configuration before inviting external users.
 - [ ] Only then authorize production real financial information and subscription billing.
+
+## December 15 account-bound request hardening
+
+- Each cloud adapter is scoped to the account reported by the current UI. It verifies the session's access token with Supabase Auth, checks the account again before dispatch, and pins that token in the PostgREST request Authorization header. The pinned Supabase JS 2.117.1 build supports this header binding. No service key or new permission is used. Row-level security remains the server-side authorization boundary.
+- Verify the current account again before returning results; disposing an adapter on sign-out or switch permanently prevents late responses from being acknowledged, including same-account re-login. A prior authorized request may already have completed on the server; uncertain outcomes must be reconciled by reloading.
+- Writes and deletes match owner, revision and the database-generated creation timestamp. This also blocks stale operations after a delete/recreate with the same revision but a different creation timestamp. Production should consider an immutable random document-generation identifier as a stronger guarantee. Returned owner, revision and generation are validated before acknowledging results.
+- Switching identities resets the busy state and removes the previous draft; browser back/forward cache is cleared of the previous account's displayed plan and the session is reconciled on restoration. A delayed identity read cannot resurrect a session after sign-out.
+- Added ten mock regression cases covering request token binding, silent/late account changes, response shape, missing header binding, account switch during save, same-revision delete/recreate and history restoration. Existing test coverage remains. These tests do not replace two real verified test logins, production data-handling review, or verified backup/deletion testing. No live customer data or payments have been enabled.

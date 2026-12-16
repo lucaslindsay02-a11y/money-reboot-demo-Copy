@@ -4,7 +4,7 @@
  * The initial cloud document is created ONLY by explicit user action.
  * Changes to an active workspace are in-memory drafts until Save to Cloud.
  */
-import { createCloudDocumentStore, emptyCloudDocument } from "./supabase_document_store.mjs";
+import { createCloudDocumentStore, emptyCloudDocument } from "./supabase_document_store.mjs?v=20261215-owner-session-v2";
 
 const app = window.moneyRebootApp;
 const $ = selector => document.querySelector(selector);
@@ -164,7 +164,9 @@ function changeIdentity(id) {
   if (dialog.open) dialog.close();
   restoreLocal();
   accountId = id;
+  store?.dispose();
   store = null;
+  busy = false;
   ready = false;
   exists = false;
   currentMessage = "";
@@ -177,7 +179,8 @@ async function loadForAccount(id,attempt) {
   const authClient = window.moneyRebootAuthClient;
   if (!authClient) { if (epoch===attempt) status("Account service not ready. Reload this page."); return; }
   try {
-    const candidate = createCloudDocumentStore(authClient);
+    const candidate = createCloudDocumentStore(authClient,id);
+    store = candidate;
     const result = await candidate.load();
     if (epoch !== attempt || accountId !== id) return;
     store = candidate;
@@ -188,7 +191,7 @@ async function loadForAccount(id,attempt) {
     else renderState();
   } catch (_) {
     if (epoch===attempt && accountId===id) {
-      ready=false;store=null;
+      ready=false;store?.dispose();store=null;
       status("Unable to check your saved plan. Check your connection and reload; no data was uploaded.");
     }
   }
@@ -206,7 +209,7 @@ async function createWorkspace(copyDemo) {
     enterCloud(candidate);
     status(copyDemo ? "Fictional demo copied to Future Planner.":"Blank saved plan created. Your local demo is preserved.");
   } catch(_) {
-    if (attempt===epoch) status("Could not create workspace. Nothing from this browser was uploaded successfully. Reload and try again.");
+    if (attempt===epoch) status("Could not confirm workspace creation. Reload to check whether it was saved before trying again.");
   } finally {if (attempt===epoch){busy=false;renderState();}}
 }
 async function saveCloud() {
@@ -273,7 +276,7 @@ async function deleteCloud() {
     exists=false;
     status("Saved plan deleted. Your account and local browser demo are unchanged.");
   } catch(_) {
-    if(attempt===epoch)status("Could not delete saved plan. It may have changed on another device. Your cloud data has not been deleted; reload the latest version before trying again.");
+    if(attempt===epoch)status("Could not delete saved plan. It may have changed on another device. Whether it was deleted could not be confirmed. Reload before trying again.");
   } finally{if(attempt===epoch){busy=false;renderState();}}
 }
 $("#mr-cloud-manage").addEventListener("click",()=>{if(!dialog.open)dialog.showModal();renderState();});
@@ -304,9 +307,23 @@ window.addEventListener("beforeunload",event=>{
   event.preventDefault();
   event.returnValue = "";
 });
-window.addEventListener("moneyreboot:auth",event=>changeIdentity(event.detail?.userId||null));
-if (window.moneyRebootAuthClient) {
-  void window.moneyRebootAuthClient.auth.getUser().then(({data,error})=>{
-    if (!error && data?.user?.id && !accountId) changeIdentity(data.user.id);
-  }).catch(()=>{});
+// The initial identity read can finish after a newer auth event. Do not
+// resurrect the old session or keep a restored history page's private data.
+async function reconcileIdentity() {
+  const attempt=epoch;
+  try {
+    const client=window.moneyRebootAuthClient;
+    if(!client?.auth?.getSession)return;
+    const {data,error}=await client.auth.getSession();
+    if(attempt!==epoch)return;
+    changeIdentity(error?null:data?.session?.user?.id||null);
+  }catch{if(attempt===epoch)changeIdentity(null);}
 }
+window.addEventListener("moneyreboot:auth",event=>{
+  const next=event.detail?.userId||null;
+  if(next===accountId){if(!next)epoch++;return;}
+  changeIdentity(next);
+});
+window.addEventListener("pagehide",event=>{if(event.persisted){if(accountId===null)epoch++;else changeIdentity(null);}});
+window.addEventListener("pageshow",event=>{if(event.persisted)void reconcileIdentity();});
+void reconcileIdentity();

@@ -13,16 +13,22 @@ import {
 function createFakeBackend() {
   const rows = new Map();
   const identity = { id: "tenant-a" };
+  const requests=[]; let clock=0;
   const client = {
     auth: {
-      async getUser() {
-        return { data: { user: identity.id ? { id: identity.id } : null }, error: null };
+      async getSession() {
+        return {data:{session:identity.id?{user:{id:identity.id},access_token:"token:"+identity.id}:null},error:null};
+      },
+      async getUser(token) {
+        const id=token?.startsWith("token:")?token.slice(6):null;
+        return {data:{user:id?{id,is_anonymous:false}:null},error:null};
       }
     },
     from(table) {
       assert.equal(table, "money_reboot_documents");
       return {
-        mode: "select", payload: null, filters: {},
+        mode: "select", payload: null, filters: {}, authHeader:null,
+        setHeader(name,value) { assert.equal(name,"Authorization"); this.authHeader=value; return this; },
         select() { return this; },
         insert(payload) { this.mode = "insert"; this.payload = payload; return this; },
         update(payload) { this.mode = "update"; this.payload = payload; return this; },
@@ -30,26 +36,28 @@ function createFakeBackend() {
         eq(field, value) { this.filters[field] = value; return this; },
         async run() {
           const userId = this.filters.user_id ?? this.payload?.user_id;
-          if (userId !== identity.id) return { data: null, error: { code: "42501" } };
+          requests.push({userId,authHeader:this.authHeader,mode:this.mode});
+          if (this.authHeader!=="Bearer token:"+userId) return { data: null, error: { code: "42501" } };
           const existing = rows.get(userId);
           if (this.mode === "select") return { data: existing ?? null, error: null };
           if (this.mode === "insert") {
             if (existing) return { data: null, error: { code: "23505" } };
-            rows.set(userId, { ...this.payload, revision: 1, updated_at: "2026-12-13" });
-            return { data: { revision: 1 }, error: null };
+            const created_at=new Date(Date.UTC(2026,11,15,0,0,clock++)).toISOString();
+            rows.set(userId, { ...this.payload, revision: 1, created_at,updated_at:created_at });
+            return { data: {user_id:userId,revision:1,created_at}, error:null };
           }
           if (this.mode === "update") {
-            if (!existing || existing.revision !== this.filters.revision)
+            if (!existing || existing.revision !== this.filters.revision || existing.created_at!==this.filters.created_at)
               return { data: null, error: null };
             const revision = existing.revision + 1;
             rows.set(userId, { ...existing, ...this.payload, revision });
-            return { data: { revision }, error: null };
+            return { data: {user_id:userId,revision,created_at:existing.created_at}, error:null };
           }
           if (this.mode === "delete") {
-            if (!existing || existing.revision !== this.filters.revision)
+            if (!existing || existing.revision !== this.filters.revision || existing.created_at!==this.filters.created_at)
               return { data: null, error: null };
             rows.delete(userId);
-            return { data: { revision: existing.revision }, error: null };
+            return { data: {user_id:userId,revision:existing.revision,created_at:existing.created_at},error:null };
           }
           throw Error("Unsupported mock operation");
         },
@@ -59,12 +67,12 @@ function createFakeBackend() {
       };
     }
   };
-  return { rows, identity, client };
+  return { rows, identity, client,requests };
 }
 
 test("documents are private to the authenticated account and have no demo auto-import", async () => {
   const { client, identity, rows } = createFakeBackend();
-  const store = createCloudDocumentStore(client);
+  const store = createCloudDocumentStore(client,"tenant-a");
   const initial = await store.load();
   assert.equal(initial.document, null);
   assert.equal(initial.revision, null);
@@ -75,22 +83,24 @@ test("documents are private to the authenticated account and have no demo auto-i
 
   identity.id = "tenant-b";
   await assert.rejects(store.load(), /Account changed/);
-  store.resetForSignOut();
-  const other = await store.load();
+  store.dispose();
+  await assert.rejects(store.load(),/Account changed/);
+  const otherStore=createCloudDocumentStore(client,"tenant-b");
+  const other = await otherStore.load();
   assert.equal(other.document, null);
   assert.equal(rows.get("tenant-a").revision, 1);
-  await store.save(emptyCloudDocument());
+  await otherStore.save(emptyCloudDocument());
   assert.equal(rows.get("tenant-b").revision, 1);
 
   identity.id = null;
-  await assert.rejects(store.load(), /Sign in/);
-  await assert.rejects(store.save(emptyCloudDocument()), /Sign in/);
+  await assert.rejects(otherStore.load(), /Sign in/);
+  await assert.rejects(otherStore.save(emptyCloudDocument()), /Sign in/);
 });
 
 test("stale revisions fail rather than overwriting another session", async () => {
   const { client, rows } = createFakeBackend();
-  const first = createCloudDocumentStore(client);
-  const second = createCloudDocumentStore(client);
+  const first = createCloudDocumentStore(client,"tenant-a");
+  const second = createCloudDocumentStore(client,"tenant-a");
   await first.load();
   await first.save(emptyCloudDocument());
   await second.load();
@@ -103,7 +113,7 @@ test("stale revisions fail rather than overwriting another session", async () =>
 
 test("invalid shapes and oversized uploads are rejected before the database", async () => {
   const { client, rows } = createFakeBackend();
-  const store = createCloudDocumentStore(client);
+  const store = createCloudDocumentStore(client,"tenant-a");
   await store.load();
   await assert.rejects(store.save({ tx: [] }), /Missing document list/);
   const huge = { ...emptyCloudDocument(), review: { oversized: "x".repeat(1_100_000) } };
@@ -113,22 +123,23 @@ test("invalid shapes and oversized uploads are rejected before the database", as
 
 test("delete only removes the current account's document", async () => {
   const { client, identity, rows } = createFakeBackend();
-  const store = createCloudDocumentStore(client);
+  const store = createCloudDocumentStore(client,"tenant-a");
   await store.load();
   await store.save(emptyCloudDocument());
   identity.id = "tenant-b";
-  store.resetForSignOut();
-  await store.load();
-  await store.save(emptyCloudDocument());
-  assert.equal((await store.removeDocument()).removed, true);
+  store.dispose();
+  const otherStore=createCloudDocumentStore(client,"tenant-b");
+  await otherStore.load();
+  await otherStore.save(emptyCloudDocument());
+  assert.equal((await otherStore.removeDocument()).removed, true);
   assert.equal(rows.has("tenant-b"), false);
   assert.equal(rows.has("tenant-a"), true);
 });
 
 test("delete refuses to erase a newer revision saved by another device", async () => {
   const { client, rows } = createFakeBackend();
-  const first = createCloudDocumentStore(client);
-  const second = createCloudDocumentStore(client);
+  const first = createCloudDocumentStore(client,"tenant-a");
+  const second = createCloudDocumentStore(client,"tenant-a");
   await first.load();
   await first.save(emptyCloudDocument());
   await second.load();
@@ -145,8 +156,8 @@ test("delete refuses to erase a newer revision saved by another device", async (
 
 test("deleting a missing record never reports success", async () => {
   const { client, rows } = createFakeBackend();
-  const first = createCloudDocumentStore(client);
-  const second = createCloudDocumentStore(client);
+  const first = createCloudDocumentStore(client,"tenant-a");
+  const second = createCloudDocumentStore(client,"tenant-a");
   await first.load();
   await assert.rejects(first.removeDocument(), /No saved document/);
   await first.save(emptyCloudDocument());
@@ -160,7 +171,7 @@ test("deleting a missing record never reports success", async () => {
 
 test("account switch during cloud read cannot return previous user's plan",async()=>{
   const {client,rows,identity}=createFakeBackend();
-  rows.set("tenant-a",{payload:emptyCloudDocument(),revision:3,updated_at:"2026-12-15"});
+  rows.set("tenant-a",{user_id:"tenant-a",payload:emptyCloudDocument(),revision:3,created_at:"2026-12-15T00:00:00Z",updated_at:"2026-12-15T00:00:00Z"});
   const from=client.from.bind(client);
   client.from=(table)=>{
     const query=from(table);
@@ -172,15 +183,15 @@ test("account switch during cloud read cannot return previous user's plan",async
     };
     return query;
   };
-  const store=createCloudDocumentStore(client);
-  await assert.rejects(store.load(),/Account changed during cloud load/);
+  const store=createCloudDocumentStore(client,"tenant-a");
+  await assert.rejects(store.load(),/Account changed/);
   assert.equal(store.getRevision(),null);
   assert.equal(rows.has("tenant-a"),true);
 });
 
 test("account switch while saving never acknowledges an old account's write",async()=>{
   const {client,rows,identity}=createFakeBackend();
-  const store=createCloudDocumentStore(client);
+  const store=createCloudDocumentStore(client,"tenant-a");
   await store.load();
   const from=client.from.bind(client);
   client.from=(table)=>{
@@ -198,4 +209,100 @@ test("account switch while saving never acknowledges an old account's write",asy
   assert.equal(rows.get("tenant-a").revision,1);
   // The client does not reassign account A's revision to account B.
   await assert.rejects(store.load(),/Account changed/);
+});
+
+test("initial load refuses a silently changed account before dispatch",async()=>{
+  const {client,identity,requests}=createFakeBackend();
+  const store=createCloudDocumentStore(client,"tenant-a");
+  identity.id="tenant-b";
+  await assert.rejects(store.load(),/Account changed/);
+  assert.equal(requests.length,0);
+});
+
+test("token verification and session refresh must match the expected account",async()=>{
+  const {client,identity,requests}=createFakeBackend();
+  const store=createCloudDocumentStore(client,"tenant-a");
+  client.auth.getUser=async()=>({data:{user:{id:"tenant-b",is_anonymous:false}},error:null});
+  await assert.rejects(store.load(),/Account changed/);
+  assert.equal(requests.length,0);
+  client.auth.getUser=async()=>{
+    identity.id="tenant-b";
+    return {data:{user:{id:"tenant-a",is_anonymous:false}},error:null};
+  };
+  await assert.rejects(store.load(),/Account changed/);
+  assert.equal(requests.length,0);
+});
+
+test("a pinned Authorization header, not the ambient session, selects the request owner",async()=>{
+  const {client,identity,requests,rows}=createFakeBackend();
+  const store=createCloudDocumentStore(client,"tenant-a");
+  await store.load();
+  const from=client.from.bind(client);
+  client.from=table=>{
+    const builder=from(table);
+    const single=builder.single.bind(builder);
+    builder.single=async()=>{identity.id="tenant-b";return single();};
+    return builder;
+  };
+  await assert.rejects(store.save(emptyCloudDocument()),/Account changed/);
+  assert.equal(requests.at(-1).authHeader,"Bearer token:tenant-a");
+  assert.equal(rows.has("tenant-b"),false);
+  assert.equal(store.getRevision(),null);
+});
+
+test("disposed pending request cannot become active again after same-account relogin",async()=>{
+  const {client,rows}=createFakeBackend();
+  const store=createCloudDocumentStore(client,"tenant-a");
+  await store.load();
+  const from=client.from.bind(client);
+  let release,entered;
+  const pending=new Promise(r=>release=r), begin=new Promise(r=>entered=r);
+  client.from=table=>{
+    const builder=from(table),single=builder.single.bind(builder);
+    builder.single=async()=>{const result=await single();entered();await pending;return result;};
+    return builder;
+  };
+  const saving=store.save(emptyCloudDocument());
+  await begin;
+  store.dispose();
+  release();
+  await assert.rejects(saving,/Account changed/);
+  assert.equal(store.getRevision(),null);
+  assert.equal(rows.has("tenant-a"),true);
+  await assert.rejects(store.load(),/Account changed/);
+});
+
+test("stale save and delete cannot target a deleted-and-recreated document with the same revision",async()=>{
+  const {client,rows}=createFakeBackend();
+  const old=createCloudDocumentStore(client,"tenant-a"), other=createCloudDocumentStore(client,"tenant-a");
+  await old.load();await old.save(emptyCloudDocument());
+  await other.load();await other.removeDocument();
+  const replacement=emptyCloudDocument();replacement.tx.push({name:"New document"});
+  await other.save(replacement);
+  assert.equal(rows.get("tenant-a").revision,1);
+  await assert.rejects(old.save(emptyCloudDocument()),/another session changed/);
+  await assert.rejects(old.removeDocument(),/another session changed/);
+  assert.equal(rows.get("tenant-a").payload.tx[0].name,"New document");
+});
+
+test("invalid response leaves initialized revision untouched",async()=>{
+  const {client}=createFakeBackend();
+  const store=createCloudDocumentStore(client,"tenant-a");
+  const from=client.from.bind(client);
+  client.from=table=>{
+    const builder=from(table);
+    builder.maybeSingle=async()=>({data:{user_id:"tenant-b",payload:emptyCloudDocument(),revision:5,created_at:"2026-12-15T00:00:00Z"},error:null});
+    return builder;
+  };
+  await assert.rejects(store.load(),/inconsistent account-owned/);
+  assert.equal(store.getRevision(),null);
+});
+
+test("missing authorization-header binding fails closed before the data request",async()=>{
+  const {client,requests}=createFakeBackend();
+  const from=client.from.bind(client);
+  client.from=table=>{const builder=from(table);delete builder.setHeader;return builder;};
+  const store=createCloudDocumentStore(client,"tenant-a");
+  await assert.rejects(store.load(),/Account-bound cloud requests/);
+  assert.equal(requests.length,0);
 });

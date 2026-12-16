@@ -8,7 +8,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
 function empty() {return {tx:[],budget:{},goal:[],debt:[],sub:[],assets:[],bills:[],billPaid:{},review:{},paycheckPlans:[]};}
 function harness() {
   const files = new Map(), nodes = new Map(), events = {};
-  let userId = "accountA", consent = true, fail = false, appData = {...empty(),tx:[{name:"Fictional Local",amount:10,date:"2026-12-13",type:"Expense",category:"Food"}]};
+  let userId = "accountA", consent = true, fail = false, pendingSave=null, pendingSession=null, appData = {...empty(),tx:[{name:"Fictional Local",amount:10,date:"2026-12-13",type:"Expense",category:"Food"}]};
   function element(tag="div"){
     const handlers = {}; let id="",html="";
     const e = {
@@ -31,27 +31,30 @@ function harness() {
   nodes.set(".mr-demo-banner",nodes.get("#mr-demo-banner"));
   const document = {querySelector:selector=>nodes.get(selector)||null,createElement:element,body:{append(){}}};
   const app = {snapshot:()=>clone(appData),replaceDocument:payload=>{appData=clone(payload)}};
-  const client = {auth:{async getUser(){return {data:{user:userId?{id:userId}:null},error:null}}}};
+  const client = {auth:{async getSession(){const snapshot={data:{session:userId?{user:{id:userId},access_token:"token:"+userId}:null},error:null};if(pendingSession){const wait=pendingSession;pendingSession=null;await wait;}return snapshot;}}};
   const window = {moneyRebootApp:app,moneyRebootAuthClient:client,
     confirm(){return consent},alert(){},addEventListener(name,fn){events[name]=fn}};
-  function createStore() {
-    const pinned=userId;let revision=null;
+  function createStore(_client,pinned) {
+    let revision=null,disposed=false;
     return {
       async load(){
-        if(userId!==pinned)throw Error("Account changed");
+        if(disposed||userId!==pinned)throw Error("Account changed");
         const saved=files.get(pinned);revision=saved?.revision??null;
         return {document:saved?clone(saved.payload):null,revision};
       },
       async save(payload){
         if(fail)throw Error("Network failed");
-        if(userId!==pinned)throw Error("Account changed");
+        if(disposed||userId!==pinned)throw Error("Account changed");
         const saved=files.get(pinned);
         if((saved?.revision??null)!==revision)throw Error("Revision conflict");
         revision=(revision||0)+1;files.set(pinned,{revision,payload:clone(payload)});
+        if(pendingSave){const wait=pendingSave;pendingSave=null;await wait;}
+        if(disposed||userId!==pinned)throw Error("Account changed");
         return {revision};
       },
+      dispose(){disposed=true;},
       async removeDocument(){
-        if(userId!==pinned)throw Error("Account changed");
+        if(disposed||userId!==pinned)throw Error("Account changed");
         files.delete(pinned);revision=null;return {removed:true};
       }
     };
@@ -70,6 +73,10 @@ function harness() {
       return {prevented:event.prevented,returnValue:event.returnValue};
     },
     set user(value){userId=value;events["moneyreboot:auth"]({detail:{userId:value}})},
+    delaySave(){let release;pendingSave=new Promise(r=>release=r);return release;},
+    delaySession(){let release;pendingSession=new Promise(r=>release=r);return release;},
+    pagehide(){events.pagehide?.({persisted:true});},
+    pageshow(){events.pageshow?.({persisted:true});},
     set consent(value){consent=value},
     set fail(value){fail=value},
     edit(value){
@@ -154,4 +161,46 @@ test("warn before unloading an unsaved Future Planner draft, not a clean plan",a
   assert.equal(h.unload().prevented,true);
   h.user=null;
   assert.equal(h.unload().prevented,false);
+});
+
+test("a delayed save from account A cannot keep account B's controls busy or replace its draft",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+  h.edit("Only A");
+  const release=h.delaySave();
+  await h.$("mr-cloud-save").click();await h.tick();
+  assert.equal(h.$("mr-cloud-manage").disabled,true);
+  h.user="accountB";await h.tick();
+  assert.equal(h.$("mr-cloud-manage").disabled,false);
+  assert.equal(h.data.tx[0].name,"Fictional Local");
+  await h.$("mr-cloud-start").click();await h.tick();
+  h.edit("Only B");release();await h.tick();
+  assert.equal(h.data.tx[0].name,"Only B");
+  assert.match(h.$("mr-cloud-pill").textContent,/Not saved/);
+  await h.$("mr-cloud-save").click();await h.tick();
+  assert.equal(h.files.get("accountA").payload.tx[0].name,"Only A");
+  assert.equal(h.files.get("accountB").payload.tx[0].name,"Only B");
+});
+
+test("history cache clears private workspace and re-verifies the active account before loading",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+  h.edit("Private A");await h.$("mr-cloud-save").click();await h.tick();
+  h.pagehide();
+  assert.equal(h.window.moneyRebootCloud.isActive(),false);
+  assert.equal(h.data.tx[0].name,"Fictional Local");
+  assert.equal(h.$("mr-cloud-toolbar").hidden,true);
+  h.pageshow();await h.tick();
+  assert.equal(h.data.tx[0].name,"Private A");
+  assert.equal(h.window.moneyRebootCloud.isActive(),true);
+});
+
+test("late browser-history identity lookup cannot resurrect a signed-out account",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+  h.edit("Private A");await h.$("mr-cloud-save").click();await h.tick();
+  h.pagehide();
+  const release=h.delaySession();
+  h.pageshow();await h.tick();
+  h.user=null;release();await h.tick();
+  assert.equal(h.$("mr-cloud-toolbar").hidden,true);
+  assert.equal(h.window.moneyRebootCloud.isActive(),false);
+  assert.equal(h.data.tx[0].name,"Fictional Local");
 });
