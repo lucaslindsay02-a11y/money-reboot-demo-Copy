@@ -12,7 +12,7 @@ const PRICES=Object.freeze({
  "price_1UmQP53sMfEtaFyhzLfYkktb":{plan:"plus",cents:1499,product:"prod_Vo2Uhu5OBQC4xJ"}
 });
 const FAMILY_PRICE=Object.freeze({id:"price_1Un2kj3sMfEtaFyhiJTShlgf",product:"prod_Vog64tgiAwlrSA",cents:299});
-const familyEnabled=()=>Deno.env.get("MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED")==="true";
+const familyEnabled=userId=>{const qa=Deno.env.get("MONEY_REBOOT_TEST_FAMILY_QA_USER_ID")||"";return UUID.test(qa)&&userId===qa&&Deno.env.get("MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED")==="true";};
 const accepted=new Set([
  "checkout.session.completed","checkout.session.async_payment_succeeded","checkout.session.async_payment_failed",
  "customer.subscription.created","customer.subscription.updated",
@@ -64,11 +64,11 @@ async function stripeGet(path){
  return payload;
 }
 async function applyState(o,family){
- const rpc=familyEnabled()?"money_reboot_apply_family_test_event":"money_reboot_apply_stripe_event_cas";
+ const rpc=familyEnabled(o.p_user_id)?"money_reboot_apply_family_test_event":"money_reboot_apply_stripe_event_cas";
  const r=await fetch(URL+"/rest/v1/rpc/"+rpc,{
   method:"POST",headers:{"apikey":ADMIN_KEY,
    "Authorization":"Bearer "+ADMIN_KEY,"Content-Type":"application/json"},
-  body:JSON.stringify(familyEnabled()?{...o,p_family_eligible:family===true}:o)
+  body:JSON.stringify(familyEnabled(o.p_user_id)?{...o,p_family_eligible:family===true}:o)
  });
  if(!r.ok)throw Error("Membership sync database rejected update "+r.status);
  const result=await r.json();
@@ -223,7 +223,7 @@ async function process(event){
  if(bases.length!==1)return {ignored:true};
  const item=bases[0];
  const addon=items.find(x=>x!==item);
- if(addon&&!familyEnabled())return {ignored:true};
+ if(addon&&!familyEnabled(userId))return {ignored:true};
  let family=addon&&ref(addon.price)===FAMILY_PRICE.id&&id(addon.id,"si_")&&addon.id!==item.id&&subscription.metadata?.money_reboot_family_pack==="true"?addon:null;
  // An unexpected add-on does not preserve stale Family access; a separately
  // verified paid base line may still be retained by the atomic test wrapper.

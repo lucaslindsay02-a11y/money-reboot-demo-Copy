@@ -139,12 +139,12 @@ function priceMatches(price,plan){
   price.recurring?.usage_type==="licensed"&&price.billing_scheme==="per_unit"&&
   !price.transform_quantity&&price.tax_behavior==="exclusive");
 }
-function familyEnabled(){return Deno.env.get("MONEY_REBOOT_TEST_FAMILY_ENABLED")==="true"&&Deno.env.get("MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED")==="true";}
+function familyEnabled(id){const qa=Deno.env.get("MONEY_REBOOT_TEST_FAMILY_QA_USER_ID")||"";return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(qa)&&id===qa&&Deno.env.get("MONEY_REBOOT_TEST_FAMILY_ENABLED")==="true"&&Deno.env.get("MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED")==="true";}
 function familyPriceMatches(price){
  return price?.id===FAMILY_PRICE.id&&price.product===FAMILY_PRICE.product&&price.active===true&&price.livemode===false&&price.currency==="usd"&&price.unit_amount===FAMILY_PRICE.cents&&price.recurring?.interval==="month"&&price.recurring?.interval_count===1&&price.recurring?.usage_type==="licensed"&&price.billing_scheme==="per_unit"&&!price.transform_quantity&&price.tax_behavior==="exclusive";
 }
 async function familyReady(id){
- if(!familyEnabled()||!ready())return false;
+ if(!familyEnabled(id)||!ready())return false;
  try{return typeof await requestJson("/rest/v1/rpc/money_reboot_family_test_eligible",{method:"POST",body:JSON.stringify({p_user_id:id})})==="boolean";}
  catch{return false;}
 }

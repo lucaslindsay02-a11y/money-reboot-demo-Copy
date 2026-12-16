@@ -96,3 +96,6 @@ The Supabase function gateway has verify_jwt=false for both functions by design.
 - tests/stripe_contract.mjs
 
 This repository is public. No secret or customer payment data belongs in it.
+
+## December 16 — single-account Family Pack QA fence
+Family Pack test checkout and mixed subscription webhook require the exact UUID configured privately as `MONEY_REBOOT_TEST_FAMILY_QA_USER_ID`. Missing/invalid/nonmatching account fails closed. Both existing Family checkout and webhook flags must be true for checkout; webhook processing for the approved QA account remains available when checkout is switched off, so an already-created test subscription can be reconciled through cancellation. Never publish the QA identity in code, and never enable live billing. This fence is for one test identity only, not production Family rollout.

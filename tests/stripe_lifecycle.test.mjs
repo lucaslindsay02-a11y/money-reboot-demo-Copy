@@ -22,7 +22,7 @@ const stripeSub=(status="past_due")=>({id:subID,customer,livemode:false,status,m
 const order={action:"checkout",plan:"basic",pricingVersion:catalog.pricingVersion,expectedCents:699};
 const familyOrder={...order,expectedCents:998,familyPack:true};
 const familyPrice={...price,id:"price_1Un2kj3sMfEtaFyhiJTShlgf",product:"prod_Vog64tgiAwlrSA",unit_amount:299};
-const familyEnv={MONEY_REBOOT_TEST_FAMILY_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED:"true"};
+const familyEnv={MONEY_REBOOT_TEST_FAMILY_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_QA_USER_ID:uid};
 function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyPriceOverride=familyPrice,denyReserve=false,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
  const calls=[];
  const hold={plan:"basic",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+(35-holdAgeMinutes)*60000).toISOString()};
@@ -308,4 +308,23 @@ test("unknown or malformed optional item clears Family while a verified base rem
 });
 test("duplicate Stripe charge entries cannot double-count captured money",async()=>{
  const f=webhookFixture();f.state.charges.data.push(f.state.charges.data[0]);assert.equal((await f.deliver()).status,500);assert.equal(f.applied.length,0);
+});
+
+test("Family Pack checkout is limited to one configured QA identity; absent or wrong ID fails closed",async()=>{
+ for(const qa of ["",other,"not-a-uuid"]){
+  const f=billingFixture({local:null,featureEnv:{...familyEnv,MONEY_REBOOT_TEST_FAMILY_QA_USER_ID:qa}});
+  const state=await(await f.request({action:"status"})).json();assert.equal(state.familyCheckoutReady,false);
+  assert.equal((await f.request(familyOrder)).status,503);
+  assert.equal(f.calls.some(c=>c.path.includes("reserve_checkout")||c.path==="/v1/checkout/sessions"),false);
+ }
+});
+test("Family webhook rejects non-allowlisted mixed subscription and still processes base-only events",async()=>{
+ const f=webhookFixture({...familyEnv,MONEY_REBOOT_TEST_FAMILY_QA_USER_ID:other});
+ assert.equal((await f.deliver()).status,200);assert.equal(f.applied.at(-1).p_family_eligible,undefined);
+ const before=f.applied.length;addFamily(f);
+ assert.equal((await f.deliver()).status,200);assert.equal(f.applied.length,before);
+});
+test("Family webhook continues processing an allowlisted account when new Family purchases are switched off",async()=>{
+ const f=webhookFixture({...familyEnv,MONEY_REBOOT_TEST_FAMILY_ENABLED:"false"});addFamily(f);
+ assert.equal((await f.deliver()).status,200);assert.equal(f.applied.at(-1).p_family_eligible,true);
 });
