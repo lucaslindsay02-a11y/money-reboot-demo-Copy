@@ -7,7 +7,7 @@ const token=(v,prefix)=>id(v)&&v.startsWith(prefix);
 const error=code=>Object.assign(new Error(code),{code});
 const allowedErrors=new Set(["TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION","ITEM_LOGIN_REQUIRED","PRODUCT_NOT_READY","RATE_LIMIT_EXCEEDED","TRANSACTIONS_SYNC_ITEM_LIMIT_EXCEEDED","INVALID_ACCESS_TOKEN"]);
 export function createPlaidSandbox({clientId,clientSecret,fetcher=globalThis.fetch,enabled=false}={}){
- if(typeof window!=="undefined"||enabled!==true||!secret(clientId)||!secret(clientSecret)||typeof fetcher!=="function")throw error("sandbox_not_configured");
+ if(typeof document!=="undefined"||enabled!==true||!secret(clientId)||!secret(clientSecret)||typeof fetcher!=="function")throw error("sandbox_not_configured");
  async function post(path,payload){
   let response;
   try{
