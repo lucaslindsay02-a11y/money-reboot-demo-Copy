@@ -12,15 +12,18 @@ const env={SUPABASE_URL:"https://mock.example",SUPABASE_ANON_KEY:"mock",SUPABASE
 const json=(obj,status=200)=>new Response(JSON.stringify(obj),{status});
 const list=data=>({has_more:false,data});
 const price={id:catalog.plans.basic.priceId,product:catalog.plans.basic.productId,active:true,livemode:false,currency:"usd",unit_amount:699,billing_scheme:"per_unit",tax_behavior:"exclusive",recurring:{interval:"month",interval_count:1,usage_type:"licensed"}};
-function load(slug,fetch){
+function load(slug,fetch,overrides={}){
  let handler;
- runInNewContext(readFileSync(new URL("../supabase/functions/"+slug+"/index.js",import.meta.url),"utf8"),{Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn;}},fetch,Response,Request,URLSearchParams,TextEncoder,TextDecoder,crypto:webcrypto,console:{error(){}}});
+ runInNewContext(readFileSync(new URL("../supabase/functions/"+slug+"/index.js",import.meta.url),"utf8"),{Deno:{env:{get:k=>overrides[k]??env[k]},serve:fn=>{handler=fn;}},fetch,Response,Request,URLSearchParams,TextEncoder,TextDecoder,crypto:webcrypto,console:{error(){}}});
  return handler;
 }
 const member=(status="past_due")=>({billing_mode:"test",status,plan:"basic",stripe_customer_id:customer,stripe_subscription_id:subID,current_period_end:new Date(Date.now()+3600000).toISOString()});
 const stripeSub=(status="past_due")=>({id:subID,customer,livemode:false,status,metadata:{money_reboot_user_id:uid}});
 const order={action:"checkout",plan:"basic",pricingVersion:catalog.pricingVersion,expectedCents:699};
-function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
+const familyOrder={...order,expectedCents:998,familyPack:true};
+const familyPrice={...price,id:"price_1Un2kj3sMfEtaFyhiJTShlgf",product:"prod_Vog64tgiAwlrSA",unit_amount:299};
+const familyEnv={MONEY_REBOOT_TEST_FAMILY_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED:"true"};
+function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyPriceOverride=familyPrice,denyReserve=false,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
  const calls=[];
  const hold={plan:"basic",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+(35-holdAgeMinutes)*60000).toISOString()};
  let reserved=false;
@@ -30,14 +33,15 @@ function billingFixture({local=member(),subscriptions=list([stripeSub()]),previo
   if(path==="/auth/v1/user")return json(authUser);
   if(path==="/rest/v1/money_reboot_memberships")return json(local?[local]:[]);
   if(path==="/v1/subscriptions"){if(failList)return json({},503);assert.equal(u.searchParams.get("customer"),customer);assert.equal(u.searchParams.get("status"),"all");return json(subscriptions);}
+  if(path.includes("money_reboot_family_test_eligible"))return familyRpcReady?json(false):json({},404);
   if(path.includes("money_reboot_checkout_reservations"))return json(opts.method==="PATCH"?(changedReservation?[]:[{...hold,...JSON.parse(opts.body)}]):reserved?[hold]:previous?[previous]:[]);
-  if(path.includes("money_reboot_reserve_checkout")){reserved=true;return json(true);}
+  if(path.includes("money_reboot_reserve_checkout")){if(denyReserve)return json(false);reserved=true;return json(true);}
   if(path.startsWith("/v1/checkout/sessions/"))return json(previousStripe);
-  if(path.startsWith("/v1/prices/"))return failPrice?json({},503):json(price);
+  if(path.startsWith("/v1/prices/"))return failPrice?json({},503):json(path.endsWith(familyPrice.id)?familyPriceOverride:price);
   if(path==="/v1/checkout/sessions")return json({id:"cs_test_synthetic",livemode:false,client_reference_id:uid,mode:"subscription",status:"open",expires_at:Number(new URLSearchParams(opts.body).get("expires_at")),url:"https://checkout.stripe.com/c/pay/cs_test_synthetic"});
   if(path==="/v1/billing_portal/sessions")return json({livemode:false,url:"https://billing.stripe.com/p/session/test_synthetic"});
   throw Error("Unexpected mock request "+path);
- });
+ },featureEnv);
  return {calls,request:body=>handler(new Request(origin,{method:"POST",headers:{origin,authorization:"Bearer mock"},body:JSON.stringify(body)}))};
 }
 test("nonterminal subscriptions cannot create another checkout and can manage billing",async()=>{
@@ -116,7 +120,7 @@ test("too old reservation or failed price check releases only the exact prefligh
   assert.equal(JSON.parse(patch.body).expires_at,new Date(0).toISOString());
  }
 });
-function webhookFixture(){
+function webhookFixture(featureEnv={}){
  const t=clock(),start=t-100,end=t+3600;
  const item={id:"si_synthetic",price:{...price},quantity:1,current_period_start:start,current_period_end:end};
  const invoice={id:invoiceID,livemode:false,customer,subscription:subID,currency:"usd",status:"paid",amount_remaining:0,amount_paid:699,status_transitions:{paid_at:t},lines:list([{subscription_item:item.id,price:price.id,proration:false,quantity:1,amount:699,period:{start,end}}])};
@@ -135,9 +139,9 @@ function webhookFixture(){
   if(path==="/v1/charges")return json(state.charges);
   if(path==="/v1/disputes")return state.failRisk?json({},503):json(state.disputes);
   if(path==="/v1/radar/early_fraud_warnings")return json(state.warnings);
-  if(path.includes("money_reboot_apply_stripe_event")){if(state.conflict)return json({},409);applied.push(JSON.parse(opts.body));return json(true);}
+  if(path.includes("money_reboot_apply_stripe_event")||path.includes("money_reboot_apply_family_test_event")){if(state.conflict)return json({},409);applied.push(JSON.parse(opts.body));return json(true);}
   throw Error("Unexpected mock request "+path);
- });
+ },featureEnv);
  let counter=0;
  async function deliver(type="customer.subscription.updated",object={id:subID}){
   const stamp=clock(),body=JSON.stringify({id:"evt_synthetic"+ ++counter,created:stamp,livemode:false,type,data:{object}});
@@ -250,4 +254,58 @@ test("all billing actions require a verified email, non-anonymous authenticated 
   for(const action of [{action:"status"},order,{action:"portal"}])assert.equal((await f.request(action)).status,401);
   assert.ok(f.calls.every(c=>c.path==="/auth/v1/user"));
  }
+});
+
+test("Family checkout requires two server flags and an installed sandbox state RPC",async()=>{
+ for(const opts of [{featureEnv:{}},{featureEnv:{MONEY_REBOOT_TEST_FAMILY_ENABLED:"true"}},{featureEnv:familyEnv,familyRpcReady:false}]){
+  const f=billingFixture({local:null,...opts});
+  assert.equal((await f.request(familyOrder)).status,503);
+  assert.ok(!f.calls.some(c=>c.path.includes("reserve_checkout")||c.path==="/v1/checkout/sessions"));
+ }
+ const f=billingFixture({local:null,featureEnv:familyEnv});
+ const status=await(await f.request({action:"status"})).json();assert.equal(status.familyCheckoutReady,true);assert.equal(status.familyMonthlyCents,299);
+ assert.equal((await f.request({...familyOrder,expectedCents:699})).status,409);
+ assert.equal((await f.request(familyOrder)).status,200);
+ const params=new URLSearchParams(f.calls.find(c=>c.path==="/v1/checkout/sessions").body);
+ assert.equal(params.get("line_items[0][price]"),price.id);assert.equal(params.get("line_items[1][price]"),familyPrice.id);assert.equal(params.get("line_items[1][quantity]"),"1");
+ assert.equal(params.get("subscription_data[metadata][money_reboot_family_pack]"),"true");
+});
+test("Family checkout refuses altered price and never creates a second subscription for existing users",async()=>{
+ const f=billingFixture({local:null,featureEnv:familyEnv,familyPriceOverride:{...familyPrice,unit_amount:399}});
+ assert.equal((await f.request(familyOrder)).status,503);assert.ok(!f.calls.some(c=>c.path==="/v1/checkout/sessions"));
+ const active=billingFixture({local:member("active"),subscriptions:list([stripeSub("active")]),featureEnv:familyEnv});
+ assert.equal((await active.request(familyOrder)).status,409);assert.ok(!active.calls.some(c=>c.path==="/v1/checkout/sessions"));
+});
+function addFamily(f){
+ const {state:s}=f,fi={id:"si_family",price:{...familyPrice},quantity:1,current_period_start:s.item.current_period_start,current_period_end:s.item.current_period_end};
+ s.sub.metadata.money_reboot_family_pack="true";s.sub.items.data.push(fi);s.invoice.lines.data.push({subscription_item:fi.id,price:fi.price.id,proration:false,quantity:1,amount:299,period:{start:fi.current_period_start,end:fi.current_period_end}});
+ s.invoice.amount_paid=998;s.payments.data[0].amount_paid=998;s.charges.data[0].amount_captured=998;
+}
+test("two-item webhook uses atomic Family CAS only with explicit sandbox flag",async()=>{
+ const off=webhookFixture();addFamily(off);assert.equal((await off.deliver()).status,200);assert.equal(off.applied.length,0);
+ const f=webhookFixture(familyEnv);addFamily(f);assert.equal((await f.deliver()).status,200);assert.equal(f.applied.at(-1).p_status,"active");assert.equal(f.applied.at(-1).p_family_eligible,true);assert.ok(f.calls.some(c=>c.includes("money_reboot_apply_family_test_event")));
+ f.state.charges.data[0].amount_refunded=299;await f.deliver();assert.equal(f.applied.at(-1).p_status,"active");assert.equal(f.applied.at(-1).p_family_eligible,false);
+ f.state.charges.data[0].amount_refunded=998;await f.deliver();assert.equal(f.applied.at(-1).p_status,"inactive");assert.equal(f.applied.at(-1).p_family_eligible,false);
+});
+test("removing Family or receiving a base-only invoice never grants Family access",async()=>{
+ const f=webhookFixture(familyEnv);addFamily(f);f.state.invoice.lines.data.pop();f.state.invoice.amount_paid=699;f.state.payments.data[0].amount_paid=699;f.state.charges.data[0].amount_captured=699;
+ await f.deliver();assert.equal(f.applied.at(-1).p_status,"active");assert.equal(f.applied.at(-1).p_family_eligible,false);
+ f.state.sub.items.data.pop();await f.deliver();assert.equal(f.applied.at(-1).p_status,"active");assert.equal(f.applied.at(-1).p_family_eligible,false);
+});
+
+test("reserved sessions resume only if exact Basic/Family cart matches; no second checkout",async()=>{
+ const previous={plan:"basic",session_id:"cs_test_reserved",expires_at:new Date(Date.now()+600000).toISOString()};
+ const stripeSession={livemode:false,status:"open",client_reference_id:uid,mode:"subscription",url:"https://checkout.stripe.com/c/pay/cs_test_reserved"};
+ for(const [lineItems,request,expected] of [[[price],familyOrder,409],[[price,familyPrice],order,409],[[price,familyPrice],familyOrder,200]]){
+  const f=billingFixture({local:null,featureEnv:familyEnv,denyReserve:true,previous,previousStripe:{...stripeSession,line_items:list(lineItems.map(p=>({price:p,quantity:1})))}});
+  assert.equal((await f.request(request)).status,expected);assert.ok(!f.calls.some(c=>c.path==="/v1/checkout/sessions"));
+ }
+});
+
+test("unknown or malformed optional item clears Family while a verified base remains paid",async()=>{
+ const f=webhookFixture(familyEnv);addFamily(f);await f.deliver();assert.equal(f.applied.at(-1).p_family_eligible,true);
+ f.state.sub.items.data[1].price={...familyPrice,id:"price_other"};await f.deliver();assert.equal(f.applied.at(-1).p_status,"active");assert.equal(f.applied.at(-1).p_family_eligible,false);
+});
+test("duplicate Stripe charge entries cannot double-count captured money",async()=>{
+ const f=webhookFixture();f.state.charges.data.push(f.state.charges.data[0]);assert.equal((await f.deliver()).status,500);assert.equal(f.applied.length,0);
 });

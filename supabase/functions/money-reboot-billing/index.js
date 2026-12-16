@@ -9,6 +9,7 @@ const PRICE = Object.freeze({
  basic: {id:"price_1Un2xZ3sMfEtaFyhQo3jK6uu", product:"prod_Vo2U1aGj90k1xI",cents:699},
  plus: {id:"price_1Un2xb3sMfEtaFyhmEIcUJOg", product:"prod_Vo2Uhu5OBQC4xJ",cents:1199}
 });
+const FAMILY_PRICE=Object.freeze({id:"price_1Un2kj3sMfEtaFyhiJTShlgf",product:"prod_Vog64tgiAwlrSA",cents:299});
 const PRICING_VERSION = "launch_2026_12";
 const PORTAL_CONFIG = "bpc_1UmQQn3sMfEtaFyhU1v0KvOl";
 const cors = {
@@ -138,11 +139,22 @@ function priceMatches(price,plan){
   price.recurring?.usage_type==="licensed"&&price.billing_scheme==="per_unit"&&
   !price.transform_quantity&&price.tax_behavior==="exclusive");
 }
-async function checkout(user,plan,pricingVersion,expectedCents){
+function familyEnabled(){return Deno.env.get("MONEY_REBOOT_TEST_FAMILY_ENABLED")==="true"&&Deno.env.get("MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED")==="true";}
+function familyPriceMatches(price){
+ return price?.id===FAMILY_PRICE.id&&price.product===FAMILY_PRICE.product&&price.active===true&&price.livemode===false&&price.currency==="usd"&&price.unit_amount===FAMILY_PRICE.cents&&price.recurring?.interval==="month"&&price.recurring?.interval_count===1&&price.recurring?.usage_type==="licensed"&&price.billing_scheme==="per_unit"&&!price.transform_quantity&&price.tax_behavior==="exclusive";
+}
+async function familyReady(id){
+ if(!familyEnabled()||!ready())return false;
+ try{return typeof await requestJson("/rest/v1/rpc/money_reboot_family_test_eligible",{method:"POST",body:JSON.stringify({p_user_id:id})})==="boolean";}
+ catch{return false;}
+}
+async function checkout(user,plan,pricingVersion,expectedCents,familyPack=false){
  if(!Object.hasOwn(PRICE,plan))return reply(400,{error:"Choose Basic or Plus."});
- if(pricingVersion!==PRICING_VERSION||expectedCents!==PRICE[plan].cents)return reply(409,{error:"Pricing has changed. Refresh Money Reboot before starting test checkout."});
+ if(typeof familyPack!=="boolean")return reply(400,{error:"Invalid Family Pack option."});
+ if(pricingVersion!==PRICING_VERSION||expectedCents!==PRICE[plan].cents+(familyPack?FAMILY_PRICE.cents:0))return reply(409,{error:"Pricing has changed. Refresh Money Reboot before starting test checkout."});
  if(!ready())return reply(503,{error:"Test checkout is not ready. No payment was started."});
  if(!user.email_confirmed_at)return reply(403,{error:"Confirm your account email before starting a test checkout."});
+ if(familyPack&&!await familyReady(user.id))return reply(503,{error:"Family Pack sandbox checkout is not ready. No payment was started."});
  const member=await ownMembership(user.id);
  const options=await accessOptions(member,user.id);
  if(!options.canStartCheckout)return reply(409,{error:options.canOpenPortal?"Manage or recover your existing subscription in the test billing portal before starting another.":"Your billing account requires verification. No new test subscription was started."});
@@ -166,8 +178,9 @@ async function checkout(user,plan,pricingVersion,expectedCents){
    const existing=await stripe("GET","/checkout/sessions/"+encodeURIComponent(old.session_id)+"?expand%5B%5D=line_items");
    const lines=existing.line_items?.data;
    if(existing.livemode===false&&existing.status==="open"&&existing.client_reference_id===user.id&&
-      existing.mode==="subscription"&&existing.line_items?.has_more===false&&Array.isArray(lines)&&lines.length===1&&
-      lines[0].quantity===1&&priceMatches(lines[0].price,plan)&&typeof existing.url==="string")
+      existing.mode==="subscription"&&existing.line_items?.has_more===false&&Array.isArray(lines)&&lines.length===(familyPack?2:1)&&
+      lines.every(l=>l.quantity===1)&&lines.filter(l=>priceMatches(l.price,plan)).length===1&&
+      (!familyPack||lines.filter(l=>familyPriceMatches(l.price)).length===1)&&typeof existing.url==="string")
     return reply(200,{url:existing.url,environment:"test"});
    // Old-price sessions are never reopened as the new price. Preserve the
    // existing hold until expiration rather than risk a second subscription.
@@ -182,6 +195,10 @@ async function checkout(user,plan,pricingVersion,expectedCents){
   hold=claimedHold;
   const price=await stripe("GET","/prices/"+encodeURIComponent(PRICE[plan].id));
   if(!priceMatches(price,plan))throw Error("Configured sandbox price does not match approved plan");
+  if(familyPack){
+   const familyPrice=await stripe("GET","/prices/"+encodeURIComponent(FAMILY_PRICE.id));
+   if(!familyPriceMatches(familyPrice))throw Error("Configured Family Pack sandbox price is invalid");
+  }
   // Use the reservation's original expiry, not a fresh clock which could
   // extend Stripe's session past the database hold. Require a full 30-minute
   // Stripe checkout window with an additional minute of request margin.
@@ -201,11 +218,16 @@ async function checkout(user,plan,pricingVersion,expectedCents){
    cancel_url:ORIGIN+"/?billing=cancel",
    expires_at:String(expires)
   };
+  if(familyPack){
+   params["line_items[1][price]"]=FAMILY_PRICE.id;
+   params["line_items[1][quantity]"]="1";
+   params["subscription_data[metadata][money_reboot_family_pack]"]="true";
+  }
   if(member?.stripe_customer_id?.startsWith("cus_"))params.customer=member.stripe_customer_id;
   else params.customer_email=user.email;
   sessionRequested=true; // a lost response may still mean Stripe created a session
   const session=await stripe("POST","/checkout/sessions",params,
-   "moneyreboot-"+user.id+"-"+plan+"-"+String(hold?.created_at||""));
+   "moneyreboot-"+user.id+"-"+plan+(familyPack?"-family":"")+"-"+String(hold?.created_at||""));
   if(session.livemode!==false || !session.id?.startsWith("cs_test_") ||
      session.client_reference_id!==user.id || session.mode!=="subscription" || session.status!=="open" ||
      session.expires_at!==expires || typeof session.url!=="string" || !session.url.startsWith("https://checkout.stripe.com/"))
@@ -257,9 +279,9 @@ Deno.serve(async request=>{
    if(options.canStartCheckout&&unresolvedReservation(await pending(user.id)))
     options={...options,canStartCheckout:false,billingState:"review_required"};
    const permitted=m?.billing_mode==="test" && m?.status==="active" && Date.parse(m.current_period_end)>Date.now()&&options.billingState==="active";
-   return reply(200,{environment:"test",checkoutReady:ready(),pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},checkoutSetupIssue:checkoutSetupIssue(),membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null,...options});
+   return reply(200,{environment:"test",checkoutReady:ready(),pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},checkoutSetupIssue:checkoutSetupIssue(),familyCheckoutReady:options.canStartCheckout&&await familyReady(user.id),familyMonthlyCents:FAMILY_PRICE.cents,membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null,...options});
   }
-  if(body.action==="checkout")return await checkout(user,body.plan,body.pricingVersion,body.expectedCents);
+  if(body.action==="checkout")return await checkout(user,body.plan,body.pricingVersion,body.expectedCents,body.familyPack===undefined?false:body.familyPack);
   if(body.action==="portal")return await portal(user);
   return reply(400,{error:"Unknown action"});
  }catch(error){

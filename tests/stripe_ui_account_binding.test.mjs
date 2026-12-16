@@ -8,8 +8,8 @@ const validStatus={environment:"test",checkoutReady:true,pricingVersion:"launch_
 const json=value=>new Response(JSON.stringify(value),{status:200});
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
-function fixture(){
- const buttons=[],events={},calls=[],locations=[];
+function fixture(status=validStatus){
+ const buttons=[],events={},calls=[],locations=[],inputs=[],labels=[];
  let owner="user-a",verifyHook=null,requestHook=null,tokenFails=false,recoveryPending=false,tokenSuffix="";
  const el=tag=>({tag,hidden:false,disabled:false,children:[],listeners:{},setAttribute(){},append(...items){this.children.push(...items);},addEventListener(name,callback){this.listeners[name]=callback;}});
  const target=el("target"),unavailable=el("unavailable");target.querySelector=()=>unavailable;
@@ -22,15 +22,15 @@ function fixture(){
  }};
  const window={moneyRebootRecoveryPending:()=>recoveryPending,moneyRebootAuthClient:client,addEventListener(name,callback){events[name]=callback;},location:{search:"",assign:url=>locations.push(url)}};
  runInNewContext(source,{
-  document:{querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const item=el(tag);if(tag==="button")buttons.push(item);return item;}},
+  document:{querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const item=el(tag);if(tag==="button")buttons.push(item);if(tag==="input")inputs.push(item);if(tag==="label")labels.push(item);return item;}},
   window,URL,URLSearchParams,
   fetch:async(_url,options)=>{
    const request=JSON.parse(options.body);calls.push({request,token:options.headers.Authorization});
    if(requestHook)return requestHook(request,options);
-   return json(request.action==="status"?validStatus:{environment:"test",url:request.action==="portal"?"https://billing.stripe.com/p/session/test":"https://checkout.stripe.com/c/pay/cs_test_mock"});
+   return json(request.action==="status"?status:{environment:"test",url:request.action==="portal"?"https://billing.stripe.com/p/session/test":"https://checkout.stripe.com/c/pay/cs_test_mock"});
   }
  });
- return {buttons,calls,locations,events,notice:()=>target.children[0].children.at(-1).textContent,
+ return {buttons,calls,locations,events,inputs,labels,notice:()=>target.children[0].children.at(-1).textContent,
   setOwner:(user,notify=true)=>{owner=user;if(notify)events["moneyreboot:auth"]();},
   rotateToken:()=>{tokenSuffix=":new";},setRecovery:value=>{recoveryPending=value;events["moneyreboot:auth"]();},
   failToken:()=>{tokenFails=true;},onVerify:fn=>{verifyHook=fn;},onRequest:fn=>{requestHook=fn;},
@@ -113,4 +113,15 @@ test("silent token change during same-account checkout blocks stale redirect",as
 test("unconfirmed email cannot enable billing controls",async()=>{
  const f=fixture();await settle();f.onVerify(()=>Promise.resolve({data:{user:{id:"user-a",is_anonymous:false,email_confirmed_at:null}}}));
  f.events.pageshow();await settle();assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);
+});
+
+test("optional Family selection is available only with exact server readiness and pricing",async()=>{
+ const f=fixture({...validStatus,familyCheckoutReady:true,familyMonthlyCents:299});await settle();
+ assert.equal(f.labels[0].hidden,false);f.inputs[0].checked=true;f.inputs[0].listeners.change();
+ assert.equal(f.buttons[0].textContent,"Test Basic + Family — $9.98/mo");
+ assert.equal(f.buttons[1].textContent,"Test Plus + Family — $14.98/mo");
+ f.checkout();await settle();assert.deepEqual(f.calls.at(-1).request,{action:"checkout",plan:"basic",pricingVersion:"launch_2026_12",expectedCents:998,familyPack:true});
+ for(const status of [{familyCheckoutReady:false,familyMonthlyCents:299},{familyCheckoutReady:true,familyMonthlyCents:399}]){
+  const g=fixture({...validStatus,...status});await settle();assert.equal(g.labels[0].hidden,true);g.inputs[0].checked=true;g.checkout();await settle();assert.equal(g.calls.at(-1).request.expectedCents,699);assert.equal(g.calls.at(-1).request.familyPack,undefined);
+ }
 });

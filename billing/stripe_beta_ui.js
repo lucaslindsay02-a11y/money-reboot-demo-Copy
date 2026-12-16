@@ -6,6 +6,7 @@
  "use strict";
  const pricingVersion="launch_2026_12";
  const expectedCents={basic:699,plus:1199};
+ const familyCents=299;
  const api="https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-reboot-billing";
  const target=document.querySelector("#pro-command-center .mr-plus-price");
  if(!target || document.querySelector("#mr-billing-test-panel"))return;
@@ -26,7 +27,12 @@
  plus.type="button";plus.textContent="Test Plus — $11.99/mo";
  const portal=document.createElement("button");
  portal.type="button";portal.textContent="Test billing portal";
- controls.append(basic,plus,portal);
+ const familyOption=document.createElement("label");
+ familyOption.hidden=true;familyOption.className="mr-billing-family-option";
+ const familyCheck=document.createElement("input");familyCheck.type="checkbox";familyCheck.checked=false;
+ const familyText=document.createElement("span");familyText.textContent="Include Family Pack (+$2.99/mo; sandbox)";
+ familyOption.append(familyCheck,familyText);
+ controls.append(familyOption,basic,plus,portal);
  basic.hidden=true;plus.hidden=true;portal.hidden=true;
  const notice=document.createElement("p");notice.setAttribute("role","status");
  notice.setAttribute("aria-live","polite");
@@ -35,10 +41,16 @@
  target.append(panel);
  let sequence=0;
  let busy=false,readyOwner=null;
+ function updatePricing(){
+  const family=!familyOption.hidden&&familyCheck.checked;
+  basic.textContent=family?"Test Basic + Family — $9.98/mo":"Test Basic — $6.99/mo";
+  plus.textContent=family?"Test Plus + Family — $14.98/mo":"Test Plus — $11.99/mo";
+ }
+ familyCheck.addEventListener("change",updatePricing);
  const hide=(reason)=>{
   readyOwner=null;
   panel.hidden=false;
-  basic.hidden=true;plus.hidden=true;portal.hidden=true;
+  basic.hidden=true;plus.hidden=true;portal.hidden=true;familyOption.hidden=true;familyCheck.checked=false;updatePricing();
   notice.textContent=reason||"Sign in using Log In / Sign Up at the top-right to check Stripe sandbox checkout.";
   if(unavailable)unavailable.hidden=false;
  };
@@ -57,7 +69,7 @@
   const fresh=await window.moneyRebootAuthClient?.auth?.getSession?.();
   return !window.moneyRebootRecoveryPending?.() && !fresh?.error && fresh?.data?.session?.user?.id===owner && fresh?.data?.session?.access_token===token;
  }
- async function request(action,plan,current,expectedOwner=null){
+ async function request(action,plan,current,expectedOwner=null,familyPack=false){
   const identity=await session();
   if(!identity)throw Error("Sign in to your Money Reboot account first.");
   if(current!==sequence||expectedOwner&&expectedOwner!==identity.owner||!await stillOwner(identity.owner,identity.token)||current!==sequence)
@@ -65,7 +77,7 @@
   const response=await fetch(api,{
    method:"POST",
    headers:{"Authorization":"Bearer "+identity.token,"Content-Type":"application/json"},
-   body:JSON.stringify(plan?{action,plan,pricingVersion,expectedCents:expectedCents[plan]}:{action}),
+   body:JSON.stringify(plan?{action,plan,pricingVersion,expectedCents:expectedCents[plan]+(familyPack?familyCents:0),...(familyPack?{familyPack:true}:{})}:{action}),
    cache:"no-store"
   });
   const result=await response.json().catch(()=>({}));
@@ -110,6 +122,7 @@
    panel.hidden=false;
    if(unavailable)unavailable.hidden=canCheckout||canPortal;
    basic.hidden=!canCheckout;plus.hidden=!canCheckout;portal.hidden=!canPortal;
+   familyOption.hidden=!(canCheckout&&result.familyCheckoutReady===true&&result.familyMonthlyCents===familyCents);updatePricing();
    readyOwner=canCheckout||canPortal?owner:null;
    const messages={
     new:"Your account is ready for a sandbox checkout. Test card numbers only.",
@@ -139,10 +152,11 @@
   const button=action==="portal"?portal:plan==="basic"?basic:plus;
   if(busy||!readyOwner||button.hidden)return;
   const owner=readyOwner,current=++sequence;
-  busy=true;basic.disabled=true;plus.disabled=true;portal.disabled=true;
+  const withFamily=action==="checkout"&&!familyOption.hidden&&familyCheck.checked===true;
+  busy=true;basic.disabled=true;plus.disabled=true;portal.disabled=true;familyCheck.disabled=true;
   notice.textContent="Opening secure Stripe test billing…";
   try{
-   const {result}=await request(action,plan,current,owner);
+   const {result}=await request(action,plan,current,owner,withFamily);
    if(current!==sequence)return;
    if(result.environment!=="test" || !validStripeUrl(result.url,action))
     throw Error("Unexpected checkout destination.");
@@ -153,7 +167,7 @@
     else notice.textContent=String(e?.message||"Unable to open test billing.");
    }
   }finally{
-   if(current===sequence){busy=false;basic.disabled=false;plus.disabled=false;portal.disabled=false;}
+   if(current===sequence){busy=false;basic.disabled=false;plus.disabled=false;portal.disabled=false;familyCheck.disabled=false;}
   }
  }
  basic.addEventListener("click",()=>void act("checkout","basic"));
@@ -161,7 +175,7 @@
  portal.addEventListener("click",()=>void act("portal"));
  function invalidateAndRefresh(){
   ++sequence;busy=false;hide("Checking sandbox billing…");
-  basic.disabled=false;plus.disabled=false;portal.disabled=false;
+  basic.disabled=false;plus.disabled=false;portal.disabled=false;familyCheck.disabled=false;
   void refresh();
  }
  window.addEventListener("moneyreboot:auth",invalidateAndRefresh);

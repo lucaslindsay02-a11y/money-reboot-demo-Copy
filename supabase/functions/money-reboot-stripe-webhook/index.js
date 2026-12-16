@@ -11,6 +11,8 @@ const PRICES=Object.freeze({
  "price_1UmQP33sMfEtaFyh6JNMRyit":{plan:"basic",cents:999,product:"prod_Vo2U1aGj90k1xI"},
  "price_1UmQP53sMfEtaFyhzLfYkktb":{plan:"plus",cents:1499,product:"prod_Vo2Uhu5OBQC4xJ"}
 });
+const FAMILY_PRICE=Object.freeze({id:"price_1Un2kj3sMfEtaFyhiJTShlgf",product:"prod_Vog64tgiAwlrSA",cents:299});
+const familyEnabled=()=>Deno.env.get("MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED")==="true";
 const accepted=new Set([
  "checkout.session.completed","checkout.session.async_payment_succeeded","checkout.session.async_payment_failed",
  "customer.subscription.created","customer.subscription.updated",
@@ -61,11 +63,12 @@ async function stripeGet(path){
  if(!r.ok || payload.livemode===true)throw Error("Stripe test retrieval failed: "+r.status);
  return payload;
 }
-async function applyState(o){
- const r=await fetch(URL+"/rest/v1/rpc/money_reboot_apply_stripe_event_cas",{
+async function applyState(o,family){
+ const rpc=familyEnabled()?"money_reboot_apply_family_test_event":"money_reboot_apply_stripe_event_cas";
+ const r=await fetch(URL+"/rest/v1/rpc/"+rpc,{
   method:"POST",headers:{"apikey":ADMIN_KEY,
    "Authorization":"Bearer "+ADMIN_KEY,"Content-Type":"application/json"},
-  body:JSON.stringify(o)
+  body:JSON.stringify(familyEnabled()?{...o,p_family_eligible:family===true}:o)
  });
  if(!r.ok)throw Error("Membership sync database rejected update "+r.status);
  const result=await r.json();
@@ -129,10 +132,10 @@ async function paymentRisk(charge){
  return (charge.disputed===true&&ds.length===0)||
   ds.some(x=>!["won","warning_closed"].includes(x.status))||ws.some(x=>x.actionable!==false);
 }
-async function hasUnrefundedPaidCardCharge(invoice,minimumCents,customer){
+async function paidCardEvidence(invoice,customer){
  const payments=completeList(await stripeGet("/invoice_payments?invoice="+encodeURIComponent(invoice.id)+"&limit=100"));
- let captured=0,remaining=0;
- const seenIntents=new Set();
+ let captured=0,remaining=0,refunds=0;
+ const seenIntents=new Set(),seenCharges=new Set();
  for(const item of payments){
   if(item.invoice!==invoice.id||item.livemode!==false||item.currency!=="usd")throw Error("Unexpected invoice payment scope");
   if(item.status!=="paid"||item.payment?.type!=="payment_intent")continue;
@@ -143,21 +146,23 @@ async function hasUnrefundedPaidCardCharge(invoice,minimumCents,customer){
   const charges=completeList(await stripeGet("/charges?payment_intent="+encodeURIComponent(pi)+"&limit=100"));
   let intentCaptured=0,intentRefunded=0;
   for(const charge of charges){
-   if(charge.livemode!==false||ref(charge.payment_intent)!==pi||ref(charge.customer)!==customer||charge.currency!=="usd")
+   if(!id(charge.id,"ch_")||seenCharges.has(charge.id)||charge.livemode!==false||ref(charge.payment_intent)!==pi||ref(charge.customer)!==customer||charge.currency!=="usd")
     throw Error("Unexpected payment charge scope");
+   seenCharges.add(charge.id);
    if(charge.paid!==true||charge.status!=="succeeded"||charge.captured!==true)continue;
    const amount=charge.amount_captured,refunded=charge.amount_refunded;
    if(!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(refunded)||refunded<0||refunded>amount)
     throw Error("Invalid Stripe charge amounts");
-   if(await paymentRisk(charge))return false;
+   if(await paymentRisk(charge))return {captured:0,remaining:0,refunds:0};
    intentCaptured+=amount;intentRefunded+=refunded;
   }
   const allocated=Math.min(item.amount_paid,intentCaptured);
-  captured+=allocated;remaining+=Math.max(0,allocated-intentRefunded);
+  captured+=allocated;remaining+=Math.max(0,allocated-intentRefunded);refunds+=intentRefunded;
+  if(![captured,remaining,refunds].every(Number.isSafeInteger))throw Error("Invalid card payment totals");
  }
  // Preserve access after a legitimate partial refund; fully refunded current
  // terms and payments requiring risk review do not confer test entitlement.
- return captured>=minimumCents&&remaining>0;
+ return {captured,remaining,refunds};
 }
 // Modern charges may not link directly to an invoice. Resolve their PaymentIntent
 // through invoice_payments. Never guess an account from an unrelated charge.
@@ -213,8 +218,15 @@ async function process(event){
  if(subscription.livemode!==false||subscription.id!==subscriptionId||subscription.metadata?.money_reboot_user_id!==userId)
   throw Error("Subscription identity changed while reconciling");
  const items=subscription.items?.data;
- if(subscription.items?.has_more!==false||!Array.isArray(items)||items.length!==1||items[0].quantity!==1)return {ignored:true};
- const item=items[0];
+ if(subscription.items?.has_more!==false||!Array.isArray(items)||items.length<1||items.length>2||items.some(x=>x.quantity!==1))return {ignored:true};
+ const bases=items.filter(x=>Object.hasOwn(PRICES,ref(x.price)));
+ if(bases.length!==1)return {ignored:true};
+ const item=bases[0];
+ const addon=items.find(x=>x!==item);
+ if(addon&&!familyEnabled())return {ignored:true};
+ let family=addon&&ref(addon.price)===FAMILY_PRICE.id&&id(addon.id,"si_")&&addon.id!==item.id&&subscription.metadata?.money_reboot_family_pack==="true"?addon:null;
+ // An unexpected add-on does not preserve stale Family access; a separately
+ // verified paid base line may still be retained by the atomic test wrapper.
  const priceId=typeof item.price==="string"?item.price:item.price?.id;
  if(!Object.hasOwn(PRICES,priceId))return {ignored:true};
  const expected=PRICES[priceId];
@@ -227,6 +239,10 @@ async function process(event){
   price?.recurring?.interval_count===1&&price.recurring?.usage_type==="licensed"&&
   price.billing_scheme==="per_unit"&&!price.transform_quantity;
  if(!valid)return {ignored:true};
+ if(family){
+  const fp=typeof family.price==="string"?await stripeGet("/prices/"+encodeURIComponent(FAMILY_PRICE.id)):family.price;
+  if(fp?.id!==FAMILY_PRICE.id||fp.active!==true||fp.livemode!==false||fp.currency!=="usd"||fp.product!==FAMILY_PRICE.product||fp.unit_amount!==FAMILY_PRICE.cents||fp.tax_behavior!=="exclusive"||fp.recurring?.interval!=="month"||fp.recurring?.interval_count!==1||fp.recurring?.usage_type!=="licensed"||fp.billing_scheme!=="per_unit"||fp.transform_quantity)family=null;
+ }
  const customer=typeof subscription.customer==="string"?subscription.customer:subscription.customer?.id;
  if(!/^cus_[A-Za-z0-9]+$/.test(String(customer)))throw Error("No verified test customer");
  if(event.type.startsWith("checkout.session.") && obj.client_reference_id!==userId)
@@ -240,9 +256,12 @@ async function process(event){
  const potentiallyActive=subscription.status==="active"&&!subscription.pause_collection&&!subscription.pending_update&&
   Number.isSafeInteger(start)&&start<=now&&Number.isSafeInteger(period)&&period>now&&
   !(subscription.cancel_at&&subscription.cancel_at<=now);
- const paid=potentiallyActive&&invoiceMatches(invoice,subscription,item,expected,customer,start,period)&&
-  await hasUnrefundedPaidCardCharge(invoice,expected.cents,customer);
- const active=Boolean(paid);
+ const baseInvoice=potentiallyActive&&invoiceMatches(invoice,subscription,item,expected,customer,start,period);
+ const evidence=baseInvoice?await paidCardEvidence(invoice,customer):{captured:0,remaining:0,refunds:0};
+ const active=baseInvoice&&evidence.captured>=expected.cents&&evidence.remaining>0;
+ const familyPaid=Boolean(active&&family&&family.current_period_start===start&&family.current_period_end===period&&
+  invoiceMatches(invoice,subscription,family,FAMILY_PRICE,customer,start,period)&&
+  invoice.amount_paid>=expected.cents+FAMILY_PRICE.cents&&evidence.remaining>=expected.cents+FAMILY_PRICE.cents&&evidence.refunds===0);
  let status=active?"active":subscription.status==="canceled"?"canceled":
   ["past_due","unpaid"].includes(subscription.status)?"past_due":"inactive";
 
@@ -250,7 +269,7 @@ async function process(event){
   p_event_id:event.id,p_event_timestamp:event.created,p_user_id:userId,
   p_plan:expected.plan,p_status:status,p_customer_id:customer,
   p_subscription_id:subscriptionId,p_period_end:until,p_expected_updated_at:revision
- });
+ },familyPaid);
  return {processed:true,applied:applied===true};
 }
 Deno.serve(async req=>{
