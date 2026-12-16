@@ -4,8 +4,8 @@
  * Stripe API keys and webhook secrets must remain on a trusted server.
  */
 import {createHmac,timingSafeEqual} from "node:crypto";
-export const BASIC_MONTHLY_CENTS=999;
-export const PLUS_MONTHLY_CENTS=1499;
+export const BASIC_MONTHLY_CENTS=699;
+export const PLUS_MONTHLY_CENTS=1199;
 export const MONTHLY_PLANS=Object.freeze({basic:BASIC_MONTHLY_CENTS,plus:PLUS_MONTHLY_CENTS});
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -48,7 +48,7 @@ export function matchesPlusPrice(price,priceId){
 export function buildCheckoutParams({plan,userId,configuredPriceId,verifiedPrice,successUrl,cancelUrl}){
   if(!uuid.test(String(userId)))throw new Error("Verified Supabase user ID is required");
   if(!matchesPlanPrice(verifiedPrice,configuredPriceId,plan))
-    throw new Error("Stripe Price must match a verified Basic $9.99 or Plus $14.99 USD monthly product and tax behavior");
+    throw new Error("Stripe Price must match a verified Basic $6.99 or Plus $11.99 USD monthly product and tax behavior");
   return {
     mode:"subscription",
     line_items:[{price:configuredPriceId,quantity:1}],

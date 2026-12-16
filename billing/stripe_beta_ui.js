@@ -4,7 +4,8 @@
  */
 (()=>{
  "use strict";
- const site="https://money-reboot-demo.onrender.com";
+ const pricingVersion="launch_2026_12";
+ const expectedCents={basic:699,plus:1199};
  const api="https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-reboot-billing";
  const target=document.querySelector("#pro-command-center .mr-plus-price");
  if(!target || document.querySelector("#mr-billing-test-panel"))return;
@@ -16,13 +17,13 @@
  const heading=document.createElement("strong");
  heading.textContent="Stripe test billing";
  const text=document.createElement("p");
- text.textContent="Sandbox only — no real charges or paid access. Use Stripe test cards. Existing sandbox prices are $9.99 and $14.99; planned launch prices above are $6.99 and $11.99. Sandbox pricing will be migrated separately.";
+ text.textContent="Sandbox only — no real charges or paid access. Use Stripe test cards. New test subscriptions match the planned prices above. Existing test subscriptions retain their original prices.";
  const controls=document.createElement("div");
  controls.className="mr-billing-test-controls";
  const basic=document.createElement("button");
- basic.type="button";basic.textContent="Test Basic — $9.99/mo";
+ basic.type="button";basic.textContent="Test Basic — $6.99/mo";
  const plus=document.createElement("button");
- plus.type="button";plus.textContent="Test Plus — $14.99/mo";
+ plus.type="button";plus.textContent="Test Plus — $11.99/mo";
  const portal=document.createElement("button");
  portal.type="button";portal.textContent="Test billing portal";
  controls.append(basic,plus,portal);
@@ -56,7 +57,7 @@
   const response=await fetch(api,{
    method:"POST",
    headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
-   body:JSON.stringify(plan?{action,plan}:{action}),
+   body:JSON.stringify(plan?{action,plan,pricingVersion,expectedCents:expectedCents[plan]}:{action}),
    cache:"no-store"
   });
   const result=await response.json().catch(()=>({}));
@@ -86,9 +87,12 @@
     hide(reason||"Sandbox checkout is not ready. Open Supabase Edge Function Secrets and verify the Stripe sandbox key and the checkout enable flag.");
     return;
    }
+   const subscribed=["basic","plus"].includes(result.membership);
+   if(!subscribed&&(result.pricingVersion!==pricingVersion||result.monthlyCents?.basic!==expectedCents.basic||result.monthlyCents?.plus!==expectedCents.plus)){
+    hide("Test checkout pricing is being updated. Please refresh and try again later.");return;
+   }
    panel.hidden=false;
    if(unavailable)unavailable.hidden=true;
-   const subscribed=["basic","plus"].includes(result.membership);
    basic.hidden=subscribed;plus.hidden=subscribed;
    portal.hidden=!subscribed;
    notice.textContent=subscribed

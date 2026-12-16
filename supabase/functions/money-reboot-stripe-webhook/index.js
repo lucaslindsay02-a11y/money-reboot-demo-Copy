@@ -3,7 +3,11 @@
 // The endpoint stays unavailable until sandbox-only secrets are configured.
 const URL=Deno.env.get("SUPABASE_URL")||"";
 const ADMIN_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+// Keep exact legacy price IDs for existing test subscriptions. Never initiate new
+// checkouts using those IDs; the checkout endpoint only uses the launch prices.
 const PRICES=Object.freeze({
+ "price_1Un2xZ3sMfEtaFyhQo3jK6uu":{plan:"basic",cents:699,product:"prod_Vo2U1aGj90k1xI"},
+ "price_1Un2xb3sMfEtaFyhmEIcUJOg":{plan:"plus",cents:1199,product:"prod_Vo2Uhu5OBQC4xJ"},
  "price_1UmQP33sMfEtaFyh6JNMRyit":{plan:"basic",cents:999,product:"prod_Vo2U1aGj90k1xI"},
  "price_1UmQP53sMfEtaFyhzLfYkktb":{plan:"plus",cents:1499,product:"prod_Vo2Uhu5OBQC4xJ"}
 });
@@ -130,7 +134,7 @@ async function process(event){
  const userId=subscription.metadata?.money_reboot_user_id;
  if(!UUID.test(String(userId)))return {ignored:true};
  const items=subscription.items?.data;
- if(!Array.isArray(items)||items.length!==1)return {ignored:true};
+ if(subscription.items?.has_more!==false||!Array.isArray(items)||items.length!==1||items[0].quantity!==1)return {ignored:true};
  const item=items[0];
  const priceId=typeof item.price==="string"?item.price:item.price?.id;
  if(!Object.hasOwn(PRICES,priceId))return {ignored:true};
@@ -141,7 +145,8 @@ async function process(event){
   price?.livemode===false && price?.currency==="usd" &&
   price?.product===expected.product && price?.unit_amount===expected.cents &&
   price?.tax_behavior==="exclusive" && price?.recurring?.interval==="month" &&
-  price?.recurring?.interval_count===1;
+  price?.recurring?.interval_count===1&&price.recurring?.usage_type==="licensed"&&
+  price.billing_scheme==="per_unit"&&!price.transform_quantity;
  if(!valid)return {ignored:true};
  const customer=typeof subscription.customer==="string"?subscription.customer:subscription.customer?.id;
  if(!/^cus_[A-Za-z0-9]+$/.test(String(customer)))throw Error("No verified test customer");

@@ -14,9 +14,9 @@ import {
 } from "../billing/stripe_contract.mjs";
 
 const userId="11111111-1111-4111-8111-111111111111";
-const priceId="price_moneyreboot1499";
+const priceId="price_moneyreboot1199";
 const verifiedPrice={
-  id:priceId,active:true,currency:"usd",unit_amount:1499,
+  id:priceId,active:true,currency:"usd",unit_amount:1199,
   recurring:{interval:"month",interval_count:1},tax_behavior:"exclusive"
 };
 const nowSec=1765683000;
@@ -38,8 +38,8 @@ function sign(raw,{timestamp=nowSec,secret=webhookSecret}={}){
   return "t="+timestamp+",v1="+signature;
 }
 
-test("Plus planned price is exactly 1499 cents, active USD monthly",()=>{
-  assert.equal(PLUS_MONTHLY_CENTS,1499);
+test("Plus planned price is exactly 1199 cents, active USD monthly",()=>{
+  assert.equal(PLUS_MONTHLY_CENTS,1199);
   assert.equal(matchesPlusPrice(verifiedPrice,priceId),true);
   for(const bad of [
     {...verifiedPrice,unit_amount:1399},
@@ -111,10 +111,10 @@ test("subscription eligibility fails closed for canceled paused expired or wrong
 });
 
 
-test("Basic costs $9.99 and is distinct from $14.99 Plus",()=>{
-  assert.equal(BASIC_MONTHLY_CENTS,999);
-  assert.equal(PLUS_MONTHLY_CENTS,1499);
-  const basePrice={...verifiedPrice,id:"price_moneyreboot999",unit_amount:999};
+test("Basic costs $6.99 and is distinct from $11.99 Plus",()=>{
+  assert.equal(BASIC_MONTHLY_CENTS,699);
+  assert.equal(PLUS_MONTHLY_CENTS,1199);
+  const basePrice={...verifiedPrice,id:"price_moneyreboot699",unit_amount:699};
   assert.equal(matchesPlanPrice(basePrice,basePrice.id,"basic"),true);
   assert.equal(matchesPlanPrice(basePrice,basePrice.id,"plus"),false);
   assert.equal(matchesPlanPrice(verifiedPrice,priceId,"plus"),true);
@@ -125,9 +125,9 @@ test("Basic costs $9.99 and is distinct from $14.99 Plus",()=>{
 
 test("both plans require automatic Stripe Tax with billing address collection",()=>{
   for(const plan of ["basic","plus"]){
-    const priceId=plan==="basic"?"price_moneyreboot999":"price_moneyreboot1499";
+    const priceId=plan==="basic"?"price_moneyreboot699":"price_moneyreboot1199";
     const verifiedPrice={
-      id:priceId,unit_amount:plan==="basic"?999:1499,active:true,
+      id:priceId,unit_amount:plan==="basic"?699:1199,active:true,
       currency:"usd",tax_behavior:"exclusive",
       recurring:{interval:"month",interval_count:1}
     };
@@ -146,7 +146,7 @@ test("both plans require automatic Stripe Tax with billing address collection",(
 test("a paid invoice is required for either subscription tier",()=>{
   assert.equal(eligiblePlusSubscription({...validSubscription,latest_invoice:{status:"open"}},priceId,nowSec),false);
   assert.equal(eligiblePlusSubscription({...validSubscription,latest_invoice:null},priceId,nowSec),false);
-  const basePrice={...verifiedPrice,id:"price_moneyreboot999",unit_amount:999};
+  const basePrice={...verifiedPrice,id:"price_moneyreboot699",unit_amount:699};
   const baseSub={...validSubscription,items:{data:[{price:basePrice,current_period_end:nowSec+3600}]}};
   assert.equal(eligibleSubscription(baseSub,basePrice.id,"basic",nowSec),true);
   assert.equal(eligibleSubscription(baseSub,basePrice.id,"plus",nowSec),false);

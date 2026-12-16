@@ -6,9 +6,10 @@ const URL = Deno.env.get("SUPABASE_URL") || "";
 const PUBLIC_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const ADMIN_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const PRICE = Object.freeze({
- basic: {id:"price_1UmQP33sMfEtaFyh6JNMRyit", product:"prod_Vo2U1aGj90k1xI",cents:999},
- plus: {id:"price_1UmQP53sMfEtaFyhzLfYkktb", product:"prod_Vo2Uhu5OBQC4xJ",cents:1499}
+ basic: {id:"price_1Un2xZ3sMfEtaFyhQo3jK6uu", product:"prod_Vo2U1aGj90k1xI",cents:699},
+ plus: {id:"price_1Un2xb3sMfEtaFyhmEIcUJOg", product:"prod_Vo2Uhu5OBQC4xJ",cents:1199}
 });
+const PRICING_VERSION = "launch_2026_12";
 const PORTAL_CONFIG = "bpc_1UmQQn3sMfEtaFyhU1v0KvOl";
 const cors = {
  "Access-Control-Allow-Origin":ORIGIN,
@@ -83,8 +84,17 @@ async function updatePending(id,fields){
   method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(fields)
  });
 }
-async function checkout(user,plan){
+function priceMatches(price,plan){
+ const expected=PRICE[plan];
+ return Boolean(expected&&price.id===expected.id&&price.active===true&&price.livemode===false&&
+  price.product===expected.product&&price.currency==="usd"&&price.unit_amount===expected.cents&&
+  price.recurring?.interval==="month"&&price.recurring?.interval_count===1&&
+  price.recurring?.usage_type==="licensed"&&price.billing_scheme==="per_unit"&&
+  !price.transform_quantity&&price.tax_behavior==="exclusive");
+}
+async function checkout(user,plan,pricingVersion,expectedCents){
  if(!Object.hasOwn(PRICE,plan))return reply(400,{error:"Choose Basic or Plus."});
+ if(pricingVersion!==PRICING_VERSION||expectedCents!==PRICE[plan].cents)return reply(409,{error:"Pricing has changed. Refresh Money Reboot before starting test checkout."});
  if(!ready())return reply(503,{error:"Test checkout is not ready. No payment was started."});
  if(!user.email_confirmed_at)return reply(403,{error:"Confirm your account email before starting a test checkout."});
  const member=await ownMembership(user.id);
@@ -95,22 +105,24 @@ async function checkout(user,plan){
  if(!claimed){
   const old=await pending(user.id);
   if(old?.plan===plan && old.session_id && Date.parse(old.expires_at)>Date.now()){
-   const existing=await stripe("GET","/checkout/sessions/"+encodeURIComponent(old.session_id));
-   if(existing.status==="open" && typeof existing.url==="string")
+   const existing=await stripe("GET","/checkout/sessions/"+encodeURIComponent(old.session_id)+"?expand%5B%5D=line_items");
+   const lines=existing.line_items?.data;
+   if(existing.livemode===false&&existing.status==="open"&&existing.client_reference_id===user.id&&
+      existing.mode==="subscription"&&existing.line_items?.has_more===false&&Array.isArray(lines)&&lines.length===1&&
+      lines[0].quantity===1&&priceMatches(lines[0].price,plan)&&typeof existing.url==="string")
     return reply(200,{url:existing.url,environment:"test"});
+   // Old-price sessions are never reopened as the new price. Preserve the
+   // existing hold until expiration rather than risk a second subscription.
+   return reply(409,{error:"An earlier test checkout is still reserved. Wait for it to expire before opening a new checkout."});
   }
   return reply(409,{error:"A test checkout is already in progress. Try again after it expires."});
  }
- let sessionCreated=false;
+ let sessionRequested=false;
  try{
   const price=await stripe("GET","/prices/"+encodeURIComponent(PRICE[plan].id));
-  const valid=price.active===true && price.livemode===false &&
-   price.product===PRICE[plan].product &&
-   price.currency==="usd" && price.unit_amount===PRICE[plan].cents &&
-   price.recurring?.interval==="month" && price.recurring?.interval_count===1 &&
-   price.tax_behavior==="exclusive";
-  if(!valid)throw Error("Configured sandbox price does not match approved plan");
+  if(!priceMatches(price,plan))throw Error("Configured sandbox price does not match approved plan");
   const hold=await pending(user.id);
+  if(!hold||hold.plan!==plan||!hold.created_at||Date.parse(hold.expires_at)<=Date.now())throw Error("Checkout reservation could not be verified");
   const expires=Math.floor(Date.now()/1000)+32*60;
   const params={
    mode:"subscription",
@@ -128,19 +140,19 @@ async function checkout(user,plan){
   };
   if(member?.stripe_customer_id?.startsWith("cus_"))params.customer=member.stripe_customer_id;
   else params.customer_email=user.email;
+  sessionRequested=true; // a lost response may still mean Stripe created a session
   const session=await stripe("POST","/checkout/sessions",params,
    "moneyreboot-"+user.id+"-"+plan+"-"+String(hold?.created_at||""));
   if(session.livemode!==false || !session.id?.startsWith("cs_test_") || !session.url)
    throw Error("Unexpected Stripe checkout session");
-  sessionCreated=true;
   await updatePending(user.id,{session_id:session.id,expires_at:new Date(expires*1000).toISOString()});
   return reply(200,{url:session.url,environment:"test"});
  }catch(error){
   // Never release a reservation for a Stripe session that might still be open.
   // The 35-minute database hold outlasts the 32-minute Stripe session expiry.
-  if(!sessionCreated){try{await updatePending(user.id,{expires_at:new Date(0).toISOString()});}catch(_){}}
+  if(!sessionRequested){try{await updatePending(user.id,{expires_at:new Date(0).toISOString()});}catch(_){}}
   console.error("Money Reboot test checkout failed:",String(error?.message||"unknown"));
-  return reply(503,{error:"Test checkout could not be started. No payment was charged by this request."});
+  return reply(503,{error:"Test checkout could not be confirmed. If a checkout was created, its reservation will expire before a retry."});
  }
 }
 async function portal(user){
@@ -174,9 +186,9 @@ Deno.serve(async request=>{
   if(body.action==="status"){
    const m=await ownMembership(user.id);
    const permitted=m?.billing_mode==="test" && m?.status==="active" && Date.parse(m.current_period_end)>Date.now();
-   return reply(200,{environment:"test",checkoutReady:ready(),checkoutSetupIssue:checkoutSetupIssue(),membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null});
+   return reply(200,{environment:"test",checkoutReady:ready(),pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},checkoutSetupIssue:checkoutSetupIssue(),membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null});
   }
-  if(body.action==="checkout")return await checkout(user,body.plan);
+  if(body.action==="checkout")return await checkout(user,body.plan,body.pricingVersion,body.expectedCents);
   if(body.action==="portal")return await portal(user);
   return reply(400,{error:"Unknown action"});
  }catch(error){

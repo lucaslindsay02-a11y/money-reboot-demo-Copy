@@ -15,7 +15,7 @@ Only fictional customers on the Money Reboot sandbox were used. No live subscrip
 
 The direct add/remove experiments mutate only the fictional subscription immediately with proration disabled. They do NOT prove the future-dated schedule workflow, a real customer-facing checkout, renewal webhook processing, or access provisioning.
 
-Test prices are legacy sandbox Basic 9.99 and Plus 14.99, not final launch prices. Classification is provisional; confirm legal tax treatment and registration requirements before production. Stripe collects no tax in a jurisdiction until a registration is configured there. Next steps: https://docs.stripe.com/tax/set-up
+The observed historical test prices were legacy sandbox Basic 9.99 and Plus 14.99, not final launch prices. See STRIPE-LAUNCH-PRICING.md for the new sandbox catalog. Classification is provisional; confirm legal tax treatment and registration requirements before production. Stripe collects no tax in a jurisdiction until a registration is configured there. Next steps: https://docs.stripe.com/tax/set-up
 
 Current connector discovery did not expose test-clock advance or create-schedule operations, so actual future renewal transitions remain unverified. Two fictional subscriptions remain on the named QA clock for follow-up simulation; Stripe test data only. The code now includes a separate sandbox base-plan eligibility predicate so a recognized unpaid add-on does not itself remove existing paid base access. It is not connected to the production membership resolver.
 

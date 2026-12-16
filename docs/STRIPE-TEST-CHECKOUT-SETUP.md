@@ -2,7 +2,9 @@
 
 Status (December 14, 2026 UTC): Stripe sandbox checkout, signed webhooks, and test-only membership synchronization have been exercised successfully. Private sandbox secrets and enable flags were configured in the Supabase Dashboard. Live billing and production feature entitlements remain disabled.
 
-## Verified Stripe items
+## Original Stripe items (historical)
+
+See [launch pricing migration](STRIPE-LAUNCH-PRICING.md) for the current test checkout amounts and compatibility rules.
 
 | Tier | Product ID | Price ID | Recurring USD |
 | --- | --- | --- | --- |

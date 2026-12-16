@@ -1,5 +1,5 @@
 # Money Reboot — prelaunch growth playbook
-Status: prelaunch demo only. Proposed pricing Basic $6.99/month, Plus $11.99/month. Existing sandbox checkout is separate and still uses the previous test amounts until coordinated migration. No paid advertising authorized.
+Status: prelaunch demo only. Proposed pricing Basic $6.99/month, Plus $11.99/month. New sandbox checkout is being aligned to these amounts; see STRIPE-LAUNCH-PRICING.md. Existing test subscribers retain their original prices. No paid advertising authorized.
 
 ## Positioning
 Give your money a fresh start. A clean financial organization dashboard for people who want to understand where their paycheck goes, track bills and make a practical plan. Avoid promises of savings, debt elimination or investment returns.

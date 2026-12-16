@@ -4,12 +4,14 @@
 
 | Tier | Monthly USD | Includes |
 | --- | ---: | --- |
-| Money Reboot Basic | $9.99 | Manual transactions, monthly budgets, goals, debt and subscriptions tracking, net worth, spending insights, monthly review, and basic planners. |
-| Money Reboot Plus | $14.99 | All Basic tools **plus** Reboot AI guided insights, forecasts, advanced what-if scenarios, Money Momentum Score, avalanche/snowball planner, goal planner. |
+| Money Reboot Basic | $6.99 | Manual transactions, monthly budgets, goals, debt and subscriptions tracking, net worth, spending insights, monthly review, and basic planners. |
+| Money Reboot Plus | $11.99 | All Basic tools **plus** Reboot AI guided insights, forecasts, advanced what-if scenarios, Money Momentum Score, avalanche/snowball planner, goal planner. |
 
 Stripe sandbox prices now use **exclusive** tax behavior (tax added where applicable), but there are **no tax registrations**. Tax treatment must be confirmed under current Texas rules before charging real customers.
 
-## Verified Stripe sandbox state
+## Original Stripe sandbox state (historical)
+
+New test checkout uses the launch catalog documented in [Pricing migration](STRIPE-LAUNCH-PRICING.md). The old price IDs remain valid only for existing sandbox subscriptions and historical tests.
 
 - The connected account is **Money Reboot sandbox** (livemode=false). No products or prices existed at initial inspection.
 - Stripe Tax Settings now report **active** after the merchant provided the head-office address. Avoid committing that private street address to this public repository.

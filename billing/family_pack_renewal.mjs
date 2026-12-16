@@ -2,8 +2,7 @@
 // A trusted backend must retrieve subscription, customer and invoice directly,
 // serialize changes per subscription, preview actual tax and bill, and obtain
 // explicit customer confirmation before creating a Stripe schedule.
-import {matchesPlanPrice} from "./stripe_contract.mjs";
-import {STRIPE_SANDBOX_CATALOG} from "./stripe_sandbox_catalog.mjs";
+import {matchesSandboxBasePrice} from "./stripe_sandbox_catalog.mjs";
 import {FAMILY_PACK_SANDBOX,matchesFamilyPackPrice} from "./family_pack_contract.mjs";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ref=x=>typeof x==="string"?x:x?.id;
@@ -14,7 +13,7 @@ function paidBase({subscription,invoice,userId,customerId,subscriptionId,plan,no
  const items=subscription.items?.data;
  if(subscription.items?.has_more!==false||!Array.isArray(items)||items.length!==1)throw Error("Expected exactly one existing base item");
  const base=items[0],price=base.price;
- if(!validId(base.id,"si_")||base.quantity!==1||price?.livemode!==false||price.billing_scheme!=="per_unit"||price.recurring?.usage_type!=="licensed"||price.transform_quantity||price.tax_behavior!=="exclusive"||!matchesPlanPrice(price,STRIPE_SANDBOX_CATALOG.plans[plan].priceId,plan))throw Error("Unverified base price");
+ if(!validId(base.id,"si_")||base.quantity!==1||price?.livemode!==false||price.billing_scheme!=="per_unit"||price.recurring?.usage_type!=="licensed"||price.transform_quantity||price.tax_behavior!=="exclusive"||!matchesSandboxBasePrice(price,plan,{allowLegacy:true}))throw Error("Unverified base price");
  if(!Number.isSafeInteger(base.current_period_start)||!Number.isSafeInteger(base.current_period_end)||base.current_period_start>nowSeconds||base.current_period_end<=nowSeconds)throw Error("Current paid period required");
  if(invoice?.livemode!==false||!validId(invoice.id,"in_")||ref(subscription.latest_invoice)!==invoice.id||ref(invoice.customer)!==customerId||ref(invoice.parent?.subscription_details?.subscription??invoice.subscription)!==subscriptionId||invoice.status!=="paid"||invoice.currency!=="usd"||invoice.paid_out_of_band===true||!Number.isSafeInteger(invoice.amount_paid)||invoice.amount_paid<price.unit_amount||invoice.lines?.has_more!==false||!Array.isArray(invoice.lines?.data))throw Error("Paid base invoice required");
  const lines=invoice.lines.data.filter(line=>{

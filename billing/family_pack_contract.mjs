@@ -1,6 +1,6 @@
 // Sandbox-only server contract; not a checkout endpoint. No live charges.
-import {buildCheckoutParams,matchesPlanPrice} from "./stripe_contract.mjs";
-import {STRIPE_SANDBOX_CATALOG} from "./stripe_sandbox_catalog.mjs";
+import {buildCheckoutParams} from "./stripe_contract.mjs";
+import {matchesSandboxBasePrice} from "./stripe_sandbox_catalog.mjs";
 export const FAMILY_PACK_SANDBOX=Object.freeze({
  environment:"test",checkoutEnabled:false,productId:"prod_Vog64tgiAwlrSA",
  priceId:"price_1Un2kj3sMfEtaFyhiJTShlgf",amountCents:299,currency:"usd",
@@ -13,14 +13,14 @@ const fixedMonthly=price=>price?.livemode===false&&price.active===true&&price.cu
 export function matchesFamilyPackPrice(price){
  return Boolean(fixedMonthly(price)&&price.id===FAMILY_PACK_SANDBOX.priceId&&ref(price.product)===FAMILY_PACK_SANDBOX.productId&&price.unit_amount===FAMILY_PACK_SANDBOX.amountCents);
 }
-function basePriceMatches(price,plan){
- return ["basic","plus"].includes(plan)&&fixedMonthly(price)&&matchesPlanPrice(price,STRIPE_SANDBOX_CATALOG.plans[plan].priceId,plan);
+function basePriceMatches(price,plan,allowLegacy=true){
+ return matchesSandboxBasePrice(price,plan,{allowLegacy});
 }
 // This only builds parameters for a verified NEW subscription. Existing
 // subscribers require a separately reviewed item-update and invoice-preview flow.
 export function buildFamilyPackSandboxCheckout({plan,userId,basePrice,familyPrice,successUrl,cancelUrl,existingSubscription}){
  if(existingSubscription!==false)throw Error("Existing subscription status must be verified before checkout");
- if(!basePriceMatches(basePrice,plan)||!matchesFamilyPackPrice(familyPrice)||basePrice.id===familyPrice.id)throw Error("Unverified sandbox price");
+ if(!basePriceMatches(basePrice,plan,false)||!matchesFamilyPackPrice(familyPrice)||basePrice.id===familyPrice.id)throw Error("Unverified sandbox price");
  const params=buildCheckoutParams({plan,userId,configuredPriceId:basePrice.id,verifiedPrice:basePrice,successUrl,cancelUrl});
  params.line_items.push({price:familyPrice.id,quantity:1});
  params.subscription_data.metadata.money_reboot_family_pack="true";
