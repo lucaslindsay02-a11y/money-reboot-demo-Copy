@@ -104,12 +104,14 @@ test("webhook recognizes both launch and existing legacy price IDs; rejects inva
   for(const mismatch of [false,true]){
    const paid=price(p), applied=[];
    if(mismatch)paid.unit_amount+=1;
-   const sub={id:"sub_synthetic",livemode:false,customer:"cus_synthetic",metadata:{money_reboot_user_id:uid,money_reboot_plan:plan},status:"active",items:{has_more:false,data:[{price:paid,quantity:1,current_period_end:now()+3600}]},latest_invoice:{id:"in_synthetic",livemode:false,status:"paid",amount_remaining:0,amount_paid:p.amountCents,status_transitions:{paid_at:now()}}};
+   const t=now(), start=t-100,end=t+3600;
+   const sub={id:"sub_synthetic",livemode:false,customer:"cus_synthetic",metadata:{money_reboot_user_id:uid,money_reboot_plan:plan},status:"active",items:{has_more:false,data:[{id:"si_synthetic",price:paid,quantity:1,current_period_start:start,current_period_end:end}]},latest_invoice:{id:"in_synthetic",livemode:false,customer:"cus_synthetic",subscription:"sub_synthetic",currency:"usd",status:"paid",amount_remaining:0,amount_paid:p.amountCents,status_transitions:{paid_at:t},lines:{has_more:false,data:[{subscription_item:"si_synthetic",price:p.priceId,proration:false,quantity:1,amount:p.amountCents,period:{start,end}}]}}};
    const handler=loadHandler("money-reboot-stripe-webhook",async(url,opts)=>{
     const path=new URL(url).pathname;
     if(path.startsWith("/v1/subscriptions/"))return json(sub);
-    if(path==="/v1/invoice_payments")return json({data:[{invoice:"in_synthetic",status:"paid",payment:{type:"payment_intent",payment_intent:"pi_synthetic"}}]});
-    if(path==="/v1/charges")return json({data:[{livemode:false,payment_intent:"pi_synthetic",paid:true,status:"succeeded",amount:p.amountCents,amount_refunded:0}]});
+    if(path==="/v1/invoice_payments")return json({has_more:false,data:[{livemode:false,currency:"usd",amount_paid:p.amountCents,invoice:"in_synthetic",status:"paid",payment:{type:"payment_intent",payment_intent:"pi_synthetic"}}]});
+    if(path==="/v1/charges")return json({has_more:false,data:[{id:"ch_synthetic",livemode:false,customer:"cus_synthetic",currency:"usd",payment_intent:"pi_synthetic",paid:true,status:"succeeded",captured:true,amount_captured:p.amountCents,amount_refunded:0}]})
+    if(path==="/v1/disputes"||path==="/v1/radar/early_fraud_warnings")return json({has_more:false,data:[]});;
     if(path.includes("money_reboot_apply_stripe_event")){applied.push(JSON.parse(opts.body));return json(true);}
     throw Error("Unexpected test request "+path);
    });

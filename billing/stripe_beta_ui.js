@@ -87,17 +87,27 @@
     hide(reason||"Sandbox checkout is not ready. Open Supabase Edge Function Secrets and verify the Stripe sandbox key and the checkout enable flag.");
     return;
    }
-   const subscribed=["basic","plus"].includes(result.membership);
-   if(!subscribed&&(result.pricingVersion!==pricingVersion||result.monthlyCents?.basic!==expectedCents.basic||result.monthlyCents?.plus!==expectedCents.plus)){
-    hide("Test checkout pricing is being updated. Please refresh and try again later.");return;
+   if(typeof result.canStartCheckout!=="boolean"||typeof result.canOpenPortal!=="boolean"){
+    hide("Billing is being updated. Please refresh and try again later.");return;
    }
+   const pricingMatches=result.pricingVersion===pricingVersion&&result.monthlyCents?.basic===expectedCents.basic&&result.monthlyCents?.plus===expectedCents.plus;
+   const canCheckout=result.canStartCheckout&&pricingMatches;
+   const canPortal=result.canOpenPortal;
    panel.hidden=false;
-   if(unavailable)unavailable.hidden=true;
-   basic.hidden=subscribed;plus.hidden=subscribed;
-   portal.hidden=!subscribed;
-   notice.textContent=subscribed
-    ? "Your verified sandbox membership is "+result.membership+". Test plan switching is still disabled."
-    : "Your account is ready for a sandbox checkout. Test card numbers only.";
+   if(unavailable)unavailable.hidden=canCheckout||canPortal;
+   basic.hidden=!canCheckout;plus.hidden=!canCheckout;portal.hidden=!canPortal;
+   const messages={
+    new:"Your account is ready for a sandbox checkout. Test card numbers only.",
+    active:"Your verified sandbox membership is "+result.membership+". Manage your payment details or cancel in the test billing portal.",
+    payment_recovery:"Your existing test subscription needs payment attention. Open the test billing portal to update your payment method; do not purchase another plan.",
+    paused:"Your test subscription is paused. Open the billing portal to manage it.",
+    ended:"Your previous test subscription has ended. Start a new test subscription or view your billing history.",
+    sync_pending:"Your billing status is still synchronizing. Please wait before choosing another subscription.",
+    review_required:"Your previous billing status requires review. Use the test billing portal if available, or contact support.",
+    live_account:"Live billing accounts cannot be managed through the test environment."
+   };
+   notice.textContent=result.canStartCheckout&&!pricingMatches?"Test pricing is being updated. Please refresh and try again later.":messages[result.billingState]||"Billing verification is in progress.";
+
   }catch(error){
    if(current!==sequence)return;
    const message=String(error?.message||"");

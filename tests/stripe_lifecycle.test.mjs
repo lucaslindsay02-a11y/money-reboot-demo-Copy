@@ -1,0 +1,202 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+import {webcrypto,createHmac} from "node:crypto";
+import {STRIPE_SANDBOX_CATALOG as catalog} from "../billing/stripe_sandbox_catalog.mjs";
+const uid="11111111-1111-4111-8111-111111111111",customer="cus_synthetic",subID="sub_synthetic",invoiceID="in_synthetic",chargeID="ch_synthetic",piID="pi_synthetic";
+const other="22222222-2222-4222-8222-222222222222";
+const origin="https://money-reboot-demo.onrender.com";
+const clock=()=>Math.floor(Date.now()/1000);
+const env={SUPABASE_URL:"https://mock.example",SUPABASE_ANON_KEY:"mock",SUPABASE_SERVICE_ROLE_KEY:"mock",MONEY_REBOOT_TEST_CHECKOUT_ENABLED:"true",MONEY_REBOOT_TEST_WEBHOOK_ENABLED:"true",MONEY_REBOOT_STRIPE_TEST_KEY:"sk_test_synthetic",MONEY_REBOOT_STRIPE_TEST_WEBHOOK_SECRET:"whsec_synthetic"};
+const json=(obj,status=200)=>new Response(JSON.stringify(obj),{status});
+const list=data=>({has_more:false,data});
+const price={id:catalog.plans.basic.priceId,product:catalog.plans.basic.productId,active:true,livemode:false,currency:"usd",unit_amount:699,billing_scheme:"per_unit",tax_behavior:"exclusive",recurring:{interval:"month",interval_count:1,usage_type:"licensed"}};
+function load(slug,fetch){
+ let handler;
+ runInNewContext(readFileSync(new URL("../supabase/functions/"+slug+"/index.js",import.meta.url),"utf8"),{Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn;}},fetch,Response,Request,URLSearchParams,TextEncoder,TextDecoder,crypto:webcrypto,console:{error(){}}});
+ return handler;
+}
+const member=(status="past_due")=>({billing_mode:"test",status,plan:"basic",stripe_customer_id:customer,stripe_subscription_id:subID,current_period_end:new Date(Date.now()+3600000).toISOString()});
+const stripeSub=(status="past_due")=>({id:subID,customer,livemode:false,status,metadata:{money_reboot_user_id:uid}});
+const order={action:"checkout",plan:"basic",pricingVersion:catalog.pricingVersion,expectedCents:699};
+function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false}={}){
+ const calls=[];
+ const hold={plan:"basic",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+35*60000).toISOString()};
+ let reserved=false;
+ const handler=load("money-reboot-billing",async(url,opts={})=>{
+  const u=new URL(url),path=u.pathname;
+  calls.push({path,body:opts.body});
+  if(path==="/auth/v1/user")return json({id:uid,email:"synthetic@example.invalid",email_confirmed_at:"verified"});
+  if(path==="/rest/v1/money_reboot_memberships")return json(local?[local]:[]);
+  if(path==="/v1/subscriptions"){if(failList)return json({},503);assert.equal(u.searchParams.get("customer"),customer);assert.equal(u.searchParams.get("status"),"all");return json(subscriptions);}
+  if(path.includes("money_reboot_checkout_reservations"))return json(opts.method==="PATCH"?null:reserved?[hold]:previous?[previous]:[]);
+  if(path.includes("money_reboot_reserve_checkout")){reserved=true;return json(true);}
+  if(path.startsWith("/v1/checkout/sessions/"))return json(previousStripe);
+  if(path.startsWith("/v1/prices/"))return json(price);
+  if(path==="/v1/checkout/sessions")return json({id:"cs_test_synthetic",livemode:false,url:"https://checkout.stripe.com/c/pay/cs_test_synthetic"});
+  if(path==="/v1/billing_portal/sessions")return json({livemode:false,url:"https://billing.stripe.com/p/session/test_synthetic"});
+  throw Error("Unexpected mock request "+path);
+ });
+ return {calls,request:body=>handler(new Request(origin,{method:"POST",headers:{origin,authorization:"Bearer mock"},body:JSON.stringify(body)}))};
+}
+test("nonterminal subscriptions cannot create another checkout and can manage billing",async()=>{
+ for(const status of ["active","past_due","unpaid","incomplete","paused","trialing","unknown"]){
+  const local=member(status==="active"?"active":"past_due"),f=billingFixture({local,subscriptions:list([stripeSub(status)])});
+  const info=await(await f.request({action:"status"})).json();
+  assert.equal(info.canStartCheckout,false,status);assert.equal(info.canOpenPortal,true,status);
+  if(["past_due","unpaid","incomplete"].includes(status))assert.equal(info.billingState,"payment_recovery");
+  assert.equal((await f.request(order)).status,409,status);
+  assert.equal(f.calls.some(c=>c.path.includes("reserve_checkout")||c.path==="/v1/checkout/sessions"),false);
+  assert.equal((await f.request({action:"portal"})).status,200,status);
+ }
+});
+test("only a verified terminal subscription may start a replacement checkout",async()=>{
+ for(const status of ["canceled","incomplete_expired"]){
+  const f=billingFixture({local:member("canceled"),subscriptions:list([stripeSub(status)])});
+  const info=await(await f.request({action:"status"})).json();
+  assert.equal(info.billingState,"ended");assert.equal(info.canStartCheckout,true);assert.equal(info.canOpenPortal,true);
+  assert.equal((await f.request(order)).status,200);
+  assert.equal(f.calls.some(c=>c.path==="/v1/checkout/sessions"),true);
+ }
+});
+test("stale local state, future trial, duplicate Stripe subscription, and scope mismatch cannot authorize checkout",async()=>{
+ for(const opts of [
+  {local:member("active"),subscriptions:list([stripeSub("canceled")])},
+  {local:member("inactive"),subscriptions:list([stripeSub("trialing")])},
+  {local:member("canceled"),subscriptions:list([stripeSub("canceled"),{...stripeSub("active"),id:"sub_second"}])},
+  {subscriptions:list([{...stripeSub("canceled"),metadata:{money_reboot_user_id:other}}])},
+  {subscriptions:list([])},
+  {subscriptions:list([{...stripeSub("canceled"),customer:"cus_other"}])},
+  {subscriptions:{has_more:true,data:[stripeSub("canceled")]}},
+  {failList:true},
+  {local:{...member(),billing_mode:"live"}}
+ ]){
+  const f=billingFixture(opts);
+  assert.notEqual((await f.request(order)).status,200);
+  assert.equal(f.calls.some(c=>c.path.includes("reserve_checkout")||c.path==="/v1/checkout/sessions"),false);
+ }
+});
+test("a verified completed checkout awaiting webhook synchronization cannot be overwritten",async()=>{
+ const previous={plan:"basic",session_id:"cs_test_pending",expires_at:new Date(Date.now()-1000).toISOString()};
+ for(const state of ["complete","open"]){
+  const f=billingFixture({local:null,previous,previousStripe:{livemode:false,mode:"subscription",status:state,client_reference_id:uid,subscription:subID}});
+  assert.equal((await f.request(order)).status,409);
+  assert.equal(f.calls.some(c=>c.path.includes("reserve_checkout")),false);
+ }
+ const f=billingFixture({local:null,previous,previousStripe:{livemode:false,mode:"subscription",status:"expired",client_reference_id:uid}});
+ assert.equal((await f.request(order)).status,200);
+});
+function webhookFixture(){
+ const t=clock(),start=t-100,end=t+3600;
+ const item={id:"si_synthetic",price:{...price},quantity:1,current_period_start:start,current_period_end:end};
+ const invoice={id:invoiceID,livemode:false,customer,subscription:subID,currency:"usd",status:"paid",amount_remaining:0,amount_paid:699,status_transitions:{paid_at:t},lines:list([{subscription_item:item.id,price:price.id,proration:false,quantity:1,amount:699,period:{start,end}}])};
+ const sub={...stripeSub("active"),metadata:{money_reboot_user_id:uid,money_reboot_plan:"basic"},items:list([item]),latest_invoice:invoice};
+ const payment={livemode:false,currency:"usd",amount_paid:699,invoice:invoiceID,status:"paid",payment:{type:"payment_intent",payment_intent:piID}};
+ const charge={id:chargeID,livemode:false,customer,currency:"usd",payment_intent:piID,paid:true,status:"succeeded",captured:true,amount_captured:699,amount_refunded:0,disputed:false};
+ const state={sub,invoice,item,payments:list([payment]),charges:list([charge]),disputes:list([]),warnings:list([]),failRisk:false};
+ const applied=[],calls=[];
+ const handler=load("money-reboot-stripe-webhook",async(url,opts={})=>{
+  const path=new URL(url).pathname;calls.push(path);
+  if(path.startsWith("/v1/subscriptions/"))return json(state.sub);
+  if(path.startsWith("/v1/invoices/"))return json(state.invoice);
+  if(path==="/v1/invoice_payments")return json(state.payments);
+  if(path==="/v1/charges/"+chargeID)return json(state.charges.data[0]);
+  if(path==="/v1/charges")return json(state.charges);
+  if(path==="/v1/disputes")return state.failRisk?json({},503):json(state.disputes);
+  if(path==="/v1/radar/early_fraud_warnings")return json(state.warnings);
+  if(path.includes("money_reboot_apply_stripe_event")){applied.push(JSON.parse(opts.body));return json(true);}
+  throw Error("Unexpected mock request "+path);
+ });
+ let counter=0;
+ async function deliver(type="customer.subscription.updated",object={id:subID}){
+  const stamp=clock(),body=JSON.stringify({id:"evt_synthetic"+ ++counter,created:stamp,livemode:false,type,data:{object}});
+  const signature="t="+stamp+",v1="+createHmac("sha256",env.MONEY_REBOOT_STRIPE_TEST_WEBHOOK_SECRET).update(stamp+"."+body).digest("hex");
+  return handler(new Request(origin,{method:"POST",headers:{"stripe-signature":signature},body}));
+ }
+ return {state,calls,applied,deliver};
+}
+test("paid renewal, cancellation at period end, payment decline, and recovery follow current Stripe state",async()=>{
+ const f=webhookFixture(),{state,applied}=f;
+ assert.equal((await f.deliver("invoice.paid",{subscription:subID})).status,200);
+ assert.equal(applied.at(-1).p_status,"active");
+ state.sub.cancel_at_period_end=true;state.sub.cancel_at=state.item.current_period_end;
+ await f.deliver();assert.equal(applied.at(-1).p_status,"active");
+ state.sub.status="past_due";state.invoice.status="open";
+ await f.deliver("invoice.payment_failed",{subscription:subID});assert.equal(applied.at(-1).p_status,"past_due");
+ state.sub.status="active";state.invoice.status="paid";state.sub.cancel_at_period_end=false;state.sub.cancel_at=null;
+ await f.deliver("invoice.paid",{subscription:subID});assert.equal(applied.at(-1).p_status,"active");
+ state.sub.status="canceled";await f.deliver("customer.subscription.deleted",{id:subID});assert.equal(applied.at(-1).p_status,"canceled");
+});
+test("expired, future, stale, or mismatched invoice lines cannot grant a new period",async()=>{
+ for(const change of [
+  s=>s.invoice.lines.data[0].period.end-=100,
+  s=>s.invoice.lines.data[0].proration=true,
+  s=>s.invoice.lines.data[0].price="price_other",
+  s=>s.invoice.customer="cus_other",
+  s=>s.invoice.subscription="sub_other",
+  s=>s.invoice.paid_out_of_band=true,
+  s=>s.item.current_period_start=clock()+200,
+  s=>s.item.current_period_end=clock()-10,
+  s=>s.sub.pause_collection={behavior:"void"},
+  s=>s.sub.pending_update={}
+ ]){
+  const f=webhookFixture();change(f.state);assert.equal((await f.deliver()).status,200);
+  assert.equal(f.applied.at(-1).p_status,"inactive");
+ }
+});
+test("partial refunds preserve paid access; full refunds revoke and later updates cannot regrant",async()=>{
+ const f=webhookFixture();
+ f.state.charges.data[0].amount_refunded=100;
+ assert.equal((await f.deliver("charge.refunded",{id:chargeID,payment_intent:piID,amount_refunded:100})).status,200);
+ assert.equal(f.applied.at(-1).p_status,"active");
+ f.state.charges.data[0].amount_refunded=699;
+ await f.deliver("charge.refunded",{id:chargeID,payment_intent:piID,amount_refunded:699});
+ assert.equal(f.applied.at(-1).p_status,"inactive");
+ await f.deliver();assert.equal(f.applied.at(-1).p_status,"inactive");
+});
+test("disputes and actionable fraud warnings hold access; reviewed clean payment may recover",async()=>{
+ const f=webhookFixture();const dispute={id:"dp_synthetic",livemode:false,charge:chargeID,status:"needs_response"};
+ f.state.disputes=list([dispute]);f.state.charges.data[0].disputed=true;
+ assert.equal((await f.deliver("charge.dispute.created",{charge:chargeID,payment_intent:piID})).status,200);
+ assert.equal(f.applied.at(-1).p_status,"inactive");
+ await f.deliver();assert.equal(f.applied.at(-1).p_status,"inactive");
+ dispute.status="lost";await f.deliver("charge.dispute.closed",{charge:chargeID});assert.equal(f.applied.at(-1).p_status,"inactive");
+ dispute.status="won";await f.deliver("charge.dispute.closed",{charge:chargeID});assert.equal(f.applied.at(-1).p_status,"active");
+ f.state.warnings=list([{id:"issfr_synthetic",livemode:false,charge:chargeID,actionable:true}]);
+ await f.deliver("radar.early_fraud_warning.created",{charge:chargeID});assert.equal(f.applied.at(-1).p_status,"inactive");
+ f.state.warnings.data[0].actionable=false;await f.deliver();assert.equal(f.applied.at(-1).p_status,"active");
+});
+test("incomplete or unrelated payment evidence and transient risk API failures are retried without mutation",async()=>{
+ for(const change of [
+  s=>s.failRisk=true,s=>s.payments.has_more=true,s=>s.charges.has_more=true,
+  s=>s.disputes.has_more=true,s=>s.payments.data[0].invoice="in_other",
+  s=>s.charges.data[0].customer="cus_other",s=>s.warnings=list([{livemode:false,charge:"ch_other",actionable:true}])
+ ]){
+  const f=webhookFixture();change(f.state);assert.equal((await f.deliver()).status,500);assert.equal(f.applied.length,0);
+ }
+});
+test("billing UI exposes recovery portal without offering a duplicate checkout; ended accounts can choose a new plan",async()=>{
+ const source=readFileSync(new URL("../billing/stripe_beta_ui.js",import.meta.url),"utf8");
+ for(const status of [
+  {billingState:"payment_recovery",canStartCheckout:false,canOpenPortal:true,expected:[true,true,false]},
+  {billingState:"ended",canStartCheckout:true,canOpenPortal:true,expected:[false,false,false]},
+  {billingState:"live_account",canStartCheckout:false,canOpenPortal:false,expected:[true,true,true]},
+  {billingState:"ended",canStartCheckout:true,canOpenPortal:true,pricingVersion:"old",expected:[true,true,false]},
+  {billingState:"new",expected:[true,true,true]}
+ ]){
+  const buttons=[];
+  const make=tag=>({tag,hidden:false,children:[],setAttribute(){},append(...items){this.children.push(...items);},addEventListener(){}});
+  const target=make("target"),unavailable=make("status");target.querySelector=()=>unavailable;
+  const context={
+   document:{querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const el=make(tag);if(tag==="button")buttons.push(el);return el;}},
+   window:{moneyRebootAuthClient:{auth:{getSession:async()=>({data:{session:{access_token:"mock"}}}),getUser:async()=>({data:{user:{id:uid}}})}},addEventListener(){},location:{search:""}},
+   fetch:async()=>json({environment:"test",checkoutReady:true,pricingVersion:catalog.pricingVersion,monthlyCents:{basic:699,plus:1199},...status}),
+   URL,URLSearchParams
+  };
+  runInNewContext(source,context);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(buttons.map(b=>b.hidden),status.expected,status.billingState);
+  if(status.billingState==="payment_recovery")assert.match(target.children[0].children.at(-1).textContent,/payment attention/);
+ }
+});

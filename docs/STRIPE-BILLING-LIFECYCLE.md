@@ -1,0 +1,25 @@
+# Sandbox billing lifecycle hardening — December 15, 2026
+
+No real customer charges, live payments, tax registrations, subscription renewals, cancellations, or refunds are initiated by this change.
+
+## Recovery and duplicate prevention
+
+- Check the trusted membership/customer/subscription mapping and all Stripe subscriptions for that sandbox customer before creating a new Checkout. An active, trialing, paused, incomplete, past-due, or unpaid subscription is not a new purchase opportunity. Unknown, mismatched, and incomplete Stripe evidence also blocks new checkout.
+- Show the authenticated billing portal for eligible existing accounts even when the paid-entitlement status is inactive. Payment recovery prompts the user to update their payment details rather than to purchase again. Only a verified terminal subscription may be replaced; a stale local active membership must synchronize first.
+- Never overwrite a prior completed Checkout reservation when its membership webhook is still pending. Expired abandoned Checkout can be retried after Stripe confirms expiry. Legacy pricing protections are unchanged.
+- Fail closed when the billing server and browser disagree on what actions are permitted.
+
+## Entitlement evidence and risk
+
+- A current subscription term must match an actual full-period non-prorated invoice line: customer, subscription, item, price, quantity, amount, currency, and exact start/end. Paid invoices from previous terms, unrelated invoices, unpaid invoices and out-of-band payment do not grant access.
+- Retrieve the allocated invoice payment and captured, paid charge for the same Stripe customer and PaymentIntent. Check the current charge's disputes and Radar early fraud warnings. Unresolved/lost disputes or actionable warnings hold sandbox access pending review; a won dispute/closed inquiry or clean subsequent payment may recover access.
+- Full refunds revoke current-term sandbox access; partial refunds preserve it as long as a paid allocation remains and there are no blocking risk signals. This is a provisional business policy for the sandbox, not legal advice.
+- Risk events use invoice/payment relationships, not customer email. Earlier-term refunds or disputes reconcile against the latest term, not an automatic permanent ban. Ambiguous or incomplete evidence produces a retry rather than overwriting membership state.
+- Added event handling for dispute creation/update/closure, early fraud warning creation/update and checkout asynchronous payment failure. Actual dashboard event subscriptions must be verified after deployment.
+- The server continues to verify raw webhook signatures; the database still permits only service-role updates to existing test memberships, never production access.
+
+## Verification
+
+79 local Node tests passed, including 10 new lifecycle/recovery tests using a signed synthetic webhook and mocked Stripe/Supabase responses; no real data or charge was used. Read-only Stripe API checks confirmed the shape and amounts of a previously existing fictional test-clock renewal invoice, invoice payment, captured charge, and complete dispute/warning lists. These tests are not a real authenticated browser checkout or an actual failed renewal, dispute, or refund against a linked test account.
+
+Production blockers remain: authenticated payment and renewal recovery tests; reviewed handling of concurrent/reordered events and ownership transitions; production authorization and secure Academy progress; legally confirmed tax setup (sandbox previews returned not_collecting); real customer terms and privacy review. No production Stripe access is enabled.

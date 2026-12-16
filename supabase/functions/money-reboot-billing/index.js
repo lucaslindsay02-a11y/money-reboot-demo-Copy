@@ -70,6 +70,37 @@ async function ownMembership(id){
  const data=await requestJson("/rest/v1/money_reboot_memberships?select=plan,status,billing_mode,current_period_end,stripe_customer_id,stripe_subscription_id&user_id=eq."+encodeURIComponent(id)+"&limit=1");
  return Array.isArray(data)?data[0]||null:null;
 }
+// A failed/paused/incomplete subscription is still an existing billing obligation.
+// Retrieve Stripe's current state before ever opening a replacement checkout.
+const terminalStatuses=new Set(["canceled","incomplete_expired"]);
+const stripeId=(value,prefix)=>typeof value==="string"&&value.startsWith(prefix)&&/^[A-Za-z0-9_]+$/.test(value);
+const ref=value=>typeof value==="string"?value:value?.id;
+async function accessOptions(member,userId){
+ if(member?.billing_mode==="live")return {canStartCheckout:false,canOpenPortal:false,billingState:"live_account"};
+ if(!member)return {canStartCheckout:true,canOpenPortal:false,billingState:"new"};
+ const customer=member.stripe_customer_id,subId=member.stripe_subscription_id;
+ if(member.billing_mode!=="test"||!stripeId(customer,"cus_")||!stripeId(subId,"sub_"))
+  return {canStartCheckout:false,canOpenPortal:false,billingState:"review_required"};
+ if(!ready())return {canStartCheckout:false,canOpenPortal:false,billingState:"unavailable"};
+ const result=await stripe("GET","/subscriptions?customer="+encodeURIComponent(customer)+"&status=all&limit=100");
+ if(result.has_more!==false||!Array.isArray(result.data))throw Error("Incomplete Stripe subscription listing");
+ const records=result.data;
+ if(records.some(x=>x.livemode!==false||ref(x.customer)!==customer||!stripeId(x.id,"sub_")))throw Error("Invalid sandbox subscription listing");
+ const linked=records.find(x=>x.id===subId);
+ // Stripe metadata is supplementary to the trusted local ownership mapping.
+ // A mismatch or a missing subscription requires review rather than a new charge.
+ if(!linked||linked.metadata?.money_reboot_user_id!==userId)
+  return {canStartCheckout:false,canOpenPortal:false,billingState:"review_required"};
+ const otherOpen=records.some(x=>x.id!==subId&&!terminalStatuses.has(x.status));
+ if(otherOpen)return {canStartCheckout:false,canOpenPortal:true,billingState:"review_required"};
+ if(terminalStatuses.has(linked.status)){
+  const localActive=member.status==="active"&&Date.parse(member.current_period_end)>Date.now();
+  return {canStartCheckout:!localActive,canOpenPortal:true,billingState:localActive?"sync_pending":"ended"};
+ }
+ const state=linked.status==="past_due"||linked.status==="unpaid"||linked.status==="incomplete"?"payment_recovery":
+  linked.status==="active"&&member.status==="active"&&Date.parse(member.current_period_end)>Date.now()?"active":linked.status==="paused"?"paused":"review_required";
+ return {canStartCheckout:false,canOpenPortal:true,billingState:state};
+}
 async function pending(id){
  const data=await requestJson("/rest/v1/money_reboot_checkout_reservations?select=plan,session_id,expires_at,created_at&user_id=eq."+encodeURIComponent(id)+"&limit=1");
  return Array.isArray(data)?data[0]||null:null;
@@ -98,9 +129,20 @@ async function checkout(user,plan,pricingVersion,expectedCents){
  if(!ready())return reply(503,{error:"Test checkout is not ready. No payment was started."});
  if(!user.email_confirmed_at)return reply(403,{error:"Confirm your account email before starting a test checkout."});
  const member=await ownMembership(user.id);
- if(member?.billing_mode==="live")return reply(409,{error:"A live billing account cannot be managed in the test environment."});
- if(member?.status==="active" && Date.parse(member.current_period_end)>Date.now())
-  return reply(409,{error:"You already have an active membership. Manage it from billing settings."});
+ const options=await accessOptions(member,user.id);
+ if(!options.canStartCheckout)return reply(409,{error:options.canOpenPortal?"Manage or recover your existing subscription in the test billing portal before starting another.":"Your billing account requires verification. No new test subscription was started."});
+ // A completed Checkout can outlive the local reservation if a webhook is
+ // delayed. Do not replace an old completed session before ownership sync.
+ const previous=await pending(user.id);
+ if(previous?.session_id&&Date.parse(previous.expires_at)<=Date.now()){
+  const historical=await stripe("GET","/checkout/sessions/"+encodeURIComponent(previous.session_id));
+  if(historical.livemode!==false||historical.client_reference_id!==user.id||historical.mode!=="subscription")
+   throw Error("Unexpected historical checkout");
+  if(historical.status==="complete"&&(!member||ref(historical.subscription)!==member.stripe_subscription_id))
+   return reply(409,{error:"A previous test checkout completed but billing is still being verified. Please wait or contact support."});
+  if(historical.status!=="expired"&&historical.status!=="complete")
+   return reply(409,{error:"A previous test checkout is still open. Wait for it to expire before trying again."});
+ }
  const claimed=await reserve(user.id,plan);
  if(!claimed){
   const old=await pending(user.id);
@@ -158,9 +200,11 @@ async function checkout(user,plan,pricingVersion,expectedCents){
 async function portal(user){
  if(!ready())return reply(503,{error:"Test billing portal is not ready."});
  const member=await ownMembership(user.id);
- if(member?.billing_mode!=="test"||!member?.stripe_customer_id?.startsWith("cus_"))
+ if(member?.billing_mode!=="test"||!stripeId(member?.stripe_customer_id,"cus_"))
   return reply(404,{error:"No Stripe billing account linked to this login."});
  try{
+  const options=await accessOptions(member,user.id);
+  if(!options.canOpenPortal)return reply(409,{error:"The billing account requires verification before opening the portal."});
   const config=await stripe("POST","/billing_portal/sessions",{
    customer:member.stripe_customer_id,
    configuration:PORTAL_CONFIG,return_url:ORIGIN+"/"
@@ -181,12 +225,13 @@ Deno.serve(async request=>{
  try{
   const user=await userFromJWT(request);
   if(!user)return reply(401,{error:"Sign in with a verified Money Reboot account."});
-  let body;try{body=JSON.parse(await request.text());}catch{return reply(400,{error:"Invalid JSON"});}
+  let body;try{const raw=await request.text();if(raw.length>4096)return reply(413,{error:"Request too large"});body=JSON.parse(raw);}catch{return reply(400,{error:"Invalid JSON"});}
   if(!body||typeof body!=="object"||Array.isArray(body))return reply(400,{error:"Invalid request"});
   if(body.action==="status"){
    const m=await ownMembership(user.id);
-   const permitted=m?.billing_mode==="test" && m?.status==="active" && Date.parse(m.current_period_end)>Date.now();
-   return reply(200,{environment:"test",checkoutReady:ready(),pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},checkoutSetupIssue:checkoutSetupIssue(),membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null});
+   const options=await accessOptions(m,user.id);
+   const permitted=m?.billing_mode==="test" && m?.status==="active" && Date.parse(m.current_period_end)>Date.now()&&options.billingState==="active";
+   return reply(200,{environment:"test",checkoutReady:ready(),pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},checkoutSetupIssue:checkoutSetupIssue(),membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null,...options});
   }
   if(body.action==="checkout")return await checkout(user,body.plan,body.pricingVersion,body.expectedCents);
   if(body.action==="portal")return await portal(user);
