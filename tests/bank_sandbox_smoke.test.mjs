@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {runSandboxSmoke} from "../supabase/functions/_shared/bank_sandbox_smoke.mjs";
+const row={transaction_id:"fake",account_id:"fake-account",date:"2026-12-15",amount:12.34,pending:false,iso_currency_code:"USD",unofficial_currency_code:null,name:"Sample",personal_finance_category:{primary:"GENERAL_MERCHANDISE"}};
+const provider={createLink:async()=>({linkToken:"private"}),createFixtureToken:async()=>"private",exchange:async()=>({accessToken:"private",itemId:"private"}),syncPage:async()=>({next_cursor:"next",has_more:false,added:[row],modified:[],removed:[]}),disconnect:async()=>({revoked:true})};
+test("fictional smoke returns aggregate-only and removes item",async()=>{const r=await runSandboxSmoke(provider);assert.equal(r.ok,true);assert.equal(r.transactionCount,1);assert.equal(r.cleanupConfirmed,true);assert.ok(!JSON.stringify(r).includes("private"));assert.ok(!JSON.stringify(r).includes("fake"));});
+test("sync error triggers cleanup, cleanup failure is not successful",async()=>{let removed=false;const first=await runSandboxSmoke({...provider,syncPage:async()=>{throw Error("private")},disconnect:async()=>{removed=true;return {revoked:true}}});assert.equal(first.ok,false);assert.equal(removed,true);assert.equal(first.cleanupNeedsReview,false);
+ const second=await runSandboxSmoke({...provider,disconnect:async()=>{throw Error("private")}});assert.equal(second.ok,false);assert.equal(second.cleanupNeedsReview,true);});
+test("exchange uncertainty is reported, no automatic item retry",async()=>{let calls=0;const r=await runSandboxSmoke({...provider,createFixtureToken:async()=>{calls++;return "private"},exchange:async()=>{throw Error("private")}});assert.equal(calls,1);assert.equal(r.cleanupNeedsReview,true);assert.equal(r.stage,"exchange");});
