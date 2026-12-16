@@ -5,7 +5,7 @@ const endpoint="https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-rebo
 const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const validUrl=v=>{try{const u=new URL(v);return u.origin==="https://secure.plaid.com"&&!u.username&&!u.password&&/^\/hl\/[A-Za-z0-9_-]{8,250}$/.test(u.pathname)&&!u.search&&!u.hash;}catch{return false;}};
 const allowed=new Set(["idle","reserved","ready","pending","throttled","exchanging","review","connected","abandoned"]);
-export function createBankLinkClient({getSession,fetcher=globalThis.fetch,enabled=false}){
+export function createBankLinkClient({getSession,publicKey,fetcher=globalThis.fetch,enabled=false}){
  let scope=null,intentId=null,hostedUrl=null,expiresAt=0,busy=false,status=enabled?"idle":"disabled";
  function clear(){scope=null;intentId=null;hostedUrl=null;expiresAt=0;status=enabled?"idle":"disabled";}
  function snapshot(){if(hostedUrl&&Date.now()>=expiresAt){hostedUrl=null;status="review";}return {status,busy,intentId,hostedUrl,expiresAt:hostedUrl?expiresAt:null};}
@@ -22,7 +22,7 @@ export function createBankLinkClient({getSession,fetcher=globalThis.fetch,enable
    const s=await readSession();if(scope&&scope!==s.scope)clear();scope=s.scope;
    if(action==="complete"&&!intentId)return snapshot();
    const body=action==="complete"?{action,intentId}:{action};
-   const r=await fetcher(endpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.accessToken},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)});
+   const r=await fetcher(endpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.accessToken,...(publicKey?{apikey:publicKey}:{})},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)});
    const after=await readSession();if(after.scope!==s.scope){clear();throw Error("session_changed");}
    if(!r.ok)throw Error(r.status===409?"intent_exists":r.status===403?"sandbox_denied":"request_failed");
    const data=await r.json();
