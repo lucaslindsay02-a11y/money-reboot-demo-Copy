@@ -10,14 +10,14 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
 function fixture(){
  const buttons=[],events={},calls=[],locations=[];
- let owner="user-a",verifyHook=null,requestHook=null,tokenFails=false,recoveryPending=false;
+ let owner="user-a",verifyHook=null,requestHook=null,tokenFails=false,recoveryPending=false,tokenSuffix="";
  const el=tag=>({tag,hidden:false,disabled:false,children:[],listeners:{},setAttribute(){},append(...items){this.children.push(...items);},addEventListener(name,callback){this.listeners[name]=callback;}});
  const target=el("target"),unavailable=el("unavailable");target.querySelector=()=>unavailable;
  const client={auth:{
-  getSession:async()=>({data:{session:owner?{access_token:"token-"+owner,user:{id:owner}}:null}}),
+  getSession:async()=>({data:{session:owner?{access_token:"token-"+owner+tokenSuffix,user:{id:owner}}:null}}),
   getUser:async(token)=>{
    if(verifyHook)return verifyHook(token);
-   return {data:{user:{id:tokenFails?"unexpected":token.slice(6),is_anonymous:false}}};
+   return {data:{user:{id:tokenFails?"unexpected":token.slice(6).split(":")[0],is_anonymous:false,email_confirmed_at:"2026-12-16T12:00:00Z"}}};
   }
  }};
  const window={moneyRebootRecoveryPending:()=>recoveryPending,moneyRebootAuthClient:client,addEventListener(name,callback){events[name]=callback;},location:{search:"",assign:url=>locations.push(url)}};
@@ -32,7 +32,7 @@ function fixture(){
  });
  return {buttons,calls,locations,events,notice:()=>target.children[0].children.at(-1).textContent,
   setOwner:(user,notify=true)=>{owner=user;if(notify)events["moneyreboot:auth"]();},
-  setRecovery:value=>{recoveryPending=value;events["moneyreboot:auth"]();},
+  rotateToken:()=>{tokenSuffix=":new";},setRecovery:value=>{recoveryPending=value;events["moneyreboot:auth"]();},
   failToken:()=>{tokenFails=true;},onVerify:fn=>{verifyHook=fn;},onRequest:fn=>{requestHook=fn;},
   checkout:()=>buttons[0].listeners.click(),portal:()=>buttons[2].listeners.click()};
 }
@@ -79,9 +79,9 @@ test("silent account switch before click never sends a checkout request",async()
 });
 test("an auth event during getUser invalidates authorization before dispatch",async()=>{
  const f=fixture();await settle();const wait=deferred();
- f.onVerify(token=>token==="token-user-a"?wait.promise:Promise.resolve({data:{user:{id:"user-b",is_anonymous:false}}}));
+ f.onVerify(token=>token==="token-user-a"?wait.promise:Promise.resolve({data:{user:{id:"user-b",is_anonymous:false,email_confirmed_at:"2026-12-16T12:00:00Z"}}}));
  f.checkout();await settle();f.setOwner("user-b");await settle();
- wait.resolve({data:{user:{id:"user-a",is_anonymous:false}}});await settle();
+ wait.resolve({data:{user:{id:"user-a",is_anonymous:false,email_confirmed_at:"2026-12-16T12:00:00Z"}}});await settle();
  assert.equal(f.calls.filter(x=>x.request.action==="checkout").length,0);
  assert.equal(f.calls.at(-1).token,"Bearer token-user-b");assert.deepEqual(f.locations,[]);
 });
@@ -103,4 +103,14 @@ test("recovery session immediately removes billing controls and blocks new check
  f.checkout();await settle();
  assert.equal(f.calls.length,before);
  assert.deepEqual(f.locations,[]);
+});
+
+test("silent token change during same-account checkout blocks stale redirect",async()=>{
+ const f=fixture();await settle();const reply=deferred();f.onRequest(()=>reply.promise);
+ f.checkout();await settle();f.rotateToken();reply.resolve(json({environment:"test",url:"https://checkout.stripe.com/c/pay/cs_test_old"}));await settle();
+ assert.deepEqual(f.locations,[]);assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);
+});
+test("unconfirmed email cannot enable billing controls",async()=>{
+ const f=fixture();await settle();f.onVerify(()=>Promise.resolve({data:{user:{id:"user-a",is_anonymous:false,email_confirmed_at:null}}}));
+ f.events.pageshow();await settle();assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);
 });

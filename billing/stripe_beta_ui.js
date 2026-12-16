@@ -50,17 +50,17 @@
   const stored=result.data?.session;
   if(result.error || !stored?.access_token || !stored.user?.id)return null;
   const verified=await client.auth.getUser(stored.access_token);
-  if(verified.error||verified.data?.user?.id!==stored.user.id||verified.data?.user?.is_anonymous===true)return null;
+  if(verified.error||verified.data?.user?.id!==stored.user.id||verified.data?.user?.is_anonymous===true||!verified.data?.user?.email_confirmed_at)return null;
   return {token:stored.access_token,owner:stored.user.id};
  }
- async function stillOwner(owner){
+ async function stillOwner(owner,token){
   const fresh=await window.moneyRebootAuthClient?.auth?.getSession?.();
-  return !window.moneyRebootRecoveryPending?.() && !fresh?.error && fresh?.data?.session?.user?.id===owner && !!fresh?.data?.session?.access_token;
+  return !window.moneyRebootRecoveryPending?.() && !fresh?.error && fresh?.data?.session?.user?.id===owner && fresh?.data?.session?.access_token===token;
  }
  async function request(action,plan,current,expectedOwner=null){
   const identity=await session();
   if(!identity)throw Error("Sign in to your Money Reboot account first.");
-  if(current!==sequence||expectedOwner&&expectedOwner!==identity.owner||!await stillOwner(identity.owner)||current!==sequence)
+  if(current!==sequence||expectedOwner&&expectedOwner!==identity.owner||!await stillOwner(identity.owner,identity.token)||current!==sequence)
    throw Error("Your account changed. Please check billing again.");
   const response=await fetch(api,{
    method:"POST",
@@ -71,7 +71,7 @@
   const result=await response.json().catch(()=>({}));
   // Never publish a status or navigate to a hosted session if auth changed while
   // the request was in flight. The token is pinned to the original request.
-  if(current!==sequence||!await stillOwner(identity.owner)||current!==sequence)
+  if(current!==sequence||!await stillOwner(identity.owner,identity.token)||current!==sequence)
    throw Error("Your account changed. Please check billing again.");
   if(!response.ok)throw Error(String(result.error||"Sandbox billing isn't ready."));
   return {result,owner:identity.owner};

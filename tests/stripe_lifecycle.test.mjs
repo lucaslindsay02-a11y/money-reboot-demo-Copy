@@ -20,14 +20,14 @@ function load(slug,fetch){
 const member=(status="past_due")=>({billing_mode:"test",status,plan:"basic",stripe_customer_id:customer,stripe_subscription_id:subID,current_period_end:new Date(Date.now()+3600000).toISOString()});
 const stripeSub=(status="past_due")=>({id:subID,customer,livemode:false,status,metadata:{money_reboot_user_id:uid}});
 const order={action:"checkout",plan:"basic",pricingVersion:catalog.pricingVersion,expectedCents:699};
-function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false}={}){
+function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
  const calls=[];
  const hold={plan:"basic",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+(35-holdAgeMinutes)*60000).toISOString()};
  let reserved=false;
  const handler=load("money-reboot-billing",async(url,opts={})=>{
   const u=new URL(url),path=u.pathname;
   calls.push({path,body:opts.body,method:opts.method,query:u.search});
-  if(path==="/auth/v1/user")return json({id:uid,email:"synthetic@example.invalid",email_confirmed_at:"verified"});
+  if(path==="/auth/v1/user")return json(authUser);
   if(path==="/rest/v1/money_reboot_memberships")return json(local?[local]:[]);
   if(path==="/v1/subscriptions"){if(failList)return json({},503);assert.equal(u.searchParams.get("customer"),customer);assert.equal(u.searchParams.get("status"),"all");return json(subscriptions);}
   if(path.includes("money_reboot_checkout_reservations"))return json(opts.method==="PATCH"?(changedReservation?[]:[{...hold,...JSON.parse(opts.body)}]):reserved?[hold]:previous?[previous]:[]);
@@ -232,7 +232,7 @@ test("billing UI exposes recovery portal without offering a duplicate checkout; 
   const target=make("target"),unavailable=make("status");target.querySelector=()=>unavailable;
   const context={
    document:{querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const el=make(tag);if(tag==="button")buttons.push(el);return el;}},
-   window:{moneyRebootAuthClient:{auth:{getSession:async()=>({data:{session:{access_token:"mock",user:{id:uid}}}}),getUser:async()=>({data:{user:{id:uid}}})}},addEventListener(){},location:{search:""}},
+   window:{moneyRebootAuthClient:{auth:{getSession:async()=>({data:{session:{access_token:"mock",user:{id:uid}}}}),getUser:async()=>({data:{user:{id:uid,email_confirmed_at:"2026-12-16T12:00:00Z"}}})}},addEventListener(){},location:{search:""}},
    fetch:async()=>json({environment:"test",checkoutReady:true,pricingVersion:catalog.pricingVersion,monthlyCents:{basic:699,plus:1199},...status}),
    URL,URLSearchParams
   };
@@ -240,5 +240,14 @@ test("billing UI exposes recovery portal without offering a duplicate checkout; 
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(buttons.map(b=>b.hidden),status.expected,status.billingState);
   if(status.billingState==="payment_recovery")assert.match(target.children[0].children.at(-1).textContent,/payment attention/);
+ }
+});
+
+test("all billing actions require a verified email, non-anonymous authenticated user before database access",async()=>{
+ const base={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false};
+ for(const authUser of [{...base,is_anonymous:true},{...base,email_confirmed_at:null},{...base,email_confirmed_at:"not-date"},{...base,role:"anon"},{...base,id:"11111111-111111111111111111111111111"},{...base,email:""}]){
+  const f=billingFixture({authUser});
+  for(const action of [{action:"status"},order,{action:"portal"}])assert.equal((await f.request(action)).status,401);
+  assert.ok(f.calls.every(c=>c.path==="/auth/v1/user"));
  }
 });

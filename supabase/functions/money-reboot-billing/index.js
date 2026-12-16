@@ -63,7 +63,10 @@ async function userFromJWT(request){
  });
  if(!res.ok)return null;
  const user=await res.json().catch(()=>null);
- if(!user || !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(String(user.id)))return null;
+ if(!user || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(user.id)) ||
+    user.is_anonymous===true || user.role!=="authenticated" || typeof user.email!=="string" ||
+    !user.email.includes("@") || typeof user.email_confirmed_at!=="string" ||
+    !Number.isFinite(Date.parse(user.email_confirmed_at)))return null;
  return user;
 }
 async function ownMembership(id){
