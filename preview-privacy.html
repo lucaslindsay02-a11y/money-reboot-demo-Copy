@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Data and privacy in the beta | Money Reboot</title>
+<meta name="description" content="Learn what Money Reboot's public preview and private account beta store, and how to manage fictional saved data.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080d0c;color:#e9f3ed;font:16px/1.7 system-ui,sans-serif}main,header,footer{max-width:780px;margin:0 auto;padding:22px 24px}header{display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid #263b31}header img{width:120px;height:auto;display:block}a{color:#70e9a5;text-underline-offset:4px}a:focus-visible{outline:3px solid #f4fff7;outline-offset:4px}h1{font-size:clamp(2.1rem,6vw,3.5rem);letter-spacing:-.05em;line-height:1.1;margin:28px 0 15px}h2{font-size:1.35rem;line-height:1.3;margin:32px 0 8px}p,li{color:#c0cec5}ul{padding-left:23px}.note{background:#13251a;border:1px solid #335b43;padding:16px 18px;border-radius:13px}.note strong{color:#ddffe9}footer{border-top:1px solid #263b31;font-size:.9rem;display:flex;gap:18px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header><a href="welcome.html" aria-label="Money Reboot home"><img src="brand/money-reboot-logo.webp" alt="Money Reboot"></a><a href="index.html">Open preview</a></header>
+<main>
+<h1>Data &amp; privacy in our beta</h1>
+<p class="note"><strong>Fictional information only.</strong> This is a prelaunch preview, not a production financial service. Do not enter real balances, account numbers, bank credentials or children's personal information.</p>
+<h2>Public demo</h2>
+<p>You can explore the demo without signing in. Its planning entries are saved in browser storage on your device. Use the local backup and reset controls to manage those entries; clearing this site's browser storage also removes local entries and may sign you out.</p>
+<h2>Private account beta</h2>
+<p>Approved testers can sign in with an email and password through Supabase Auth. If you explicitly create or copy a plan into Future Planner, its last saved fictional entries are kept in that account's Supabase database. Signing in by itself does not upload your local demo.</p>
+<p>Money Reboot uses Render to serve the website and Supabase for account identity and cloud storage. Stripe is connected for sandbox-only payment testing. Do not enter real payment details; no public subscriptions are being sold here. There is no bank-account connection or money movement.</p>
+<h2>Manage saved data</h2>
+<ul><li>In Future Planner, download the last saved plan as JSON, or delete the saved plan. Unsaved edits are separate.</li><li>In Data &amp; privacy, signed-in testers can submit or withdraw a pending account-closure request.</li><li>A request is not confirmation that the account has been deleted; identity, billing, and retention requirements must be reviewed before closure.</li></ul>
+<h2>Family learning preview</h2>
+<p>Academy activities are designed for a parent or guardian to guide using fictional examples. Do not create child accounts or enter identifying information about children. Family progress in the preview is stored in the browser; production child profiles and paid access are not enabled.</p>
+<h2>Before public launch</h2>
+<p>Production privacy disclosures, a verified support channel, data retention and backup procedures, and full account erasure still require completion and review. This notice describes the current preview; it is not a final production privacy policy.</p>
+</main>
+<footer><a href="welcome.html">Return to Money Reboot</a><a href="index.html">Open demo</a></footer>
+</body>
+</html>

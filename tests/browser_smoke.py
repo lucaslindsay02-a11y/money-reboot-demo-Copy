@@ -450,6 +450,17 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.locator("#mr-cloud-toolbar")).to_be_hidden()
         self.assert_no_errors()
 
+    def test_06c_preview_privacy_notice(self):
+        self.page.goto(BASE_URL + "/welcome.html", wait_until="domcontentloaded")
+        self.page.locator('footer a[href="preview-privacy.html"]').click()
+        expect(self.page.locator("h1")).to_have_text("Data & privacy in our beta")
+        expect(self.page.locator(".note")).to_contain_text("Fictional information only")
+        expect(self.page.locator("main")).to_contain_text("A request is not confirmation")
+        expect(self.page.locator("main")).to_contain_text("not a final production privacy policy")
+        self.page.locator('footer a[href="welcome.html"]').click()
+        expect(self.page.locator("h1")).to_have_text("Give your money a fresh start.")
+        self.assert_no_errors()
+
     def test_07_cloud_is_opt_in_and_hidden_when_signed_out(self):
         # Privacy check: a fresh signed-out browser starts with no active cloud workspace.
         self.page.locator("#mr-cloud-toolbar").wait_for(state="attached", timeout=12000)

@@ -41,7 +41,7 @@ dialog.innerHTML='<div class="mr-account-card">'
 +'<button type="submit" id="mr-account-submit" class="mr-account-primary">Log In</button>'
 +'<button type="button" id="mr-account-forgot">Forgot password?</button><button type="button" id="mr-account-back" hidden>Back to Log In</button>'
 +'<p role="status" aria-live="polite" id="mr-account-message"></p></form>'
-+'<div class="mr-account-note"><strong>Private account beta:</strong> Signup and recovery emails are currently limited to approved testers. You can explore the public demo without an account. Use fictional financial information only, including in the private workspace.</div>'
++'<div class="mr-account-note"><strong>Private account beta:</strong> Signup and recovery emails are currently limited to approved testers. You can explore the public demo without an account. Use fictional financial information only, including in the private workspace. <a href="preview-privacy.html">Read the beta data and privacy notice.</a></div>'
 +'</div>';
 document.body.append(dialog);
 const email=$("#mr-account-input-email"),password=$("#mr-account-input-password"),confirmation=$("#mr-account-confirm"),
