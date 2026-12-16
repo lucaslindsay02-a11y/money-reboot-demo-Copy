@@ -111,7 +111,7 @@
     hide("Billing is being updated. Please refresh and try again later.");return;
    }
    const pricingMatches=result.pricingVersion===pricingVersion&&result.monthlyCents?.basic===expectedCents.basic&&result.monthlyCents?.plus===expectedCents.plus;
-   const canCheckout=result.canStartCheckout&&pricingMatches;
+   const canCheckout=result.canStartCheckout&&pricingMatches&&result.closurePending!==true;
    const canPortal=result.canOpenPortal;
    panel.hidden=false;
    if(unavailable)unavailable.hidden=canCheckout||canPortal;
@@ -142,7 +142,7 @@
     review_required:"Your previous billing status requires review. Use the test billing portal if available, or contact support.",
     live_account:"Live billing accounts cannot be managed through the test environment."
    };
-   notice.textContent=result.canStartCheckout&&!pricingMatches?"Test pricing is being updated. Please refresh and try again later.":messages[result.billingState]||"Billing verification is in progress.";
+   notice.textContent=result.closurePending===true?((result.billingState==="active"?activeMessage+" ":"")+"Account closure is pending. New checkout is paused. Manage existing billing or cancel the request in Data & privacy."):result.canStartCheckout&&!pricingMatches?"Test pricing is being updated. Please refresh and try again later.":messages[result.billingState]||"Billing verification is in progress.";
 
   }catch(error){
    if(current!==sequence)return;
