@@ -31,6 +31,7 @@ export function createBankSandboxStore(client){
   if(typeof data!=="boolean")throw fail("invalid_storage_response");
   return {committed:data};
  }
- return Object.freeze({readActive,commitSync});
+ async function isActive(input){const v=await rpc("money_reboot_bank_connection_status",binding(input));if(v!==null&&!["active","disconnecting","review","disconnected"].includes(v))throw fail("invalid_storage_response");return v==="active";}
+ return Object.freeze({readActive,commitSync,isActive});
 }
 
