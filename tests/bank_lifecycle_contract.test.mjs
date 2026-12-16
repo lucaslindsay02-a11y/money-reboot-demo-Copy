@@ -77,3 +77,17 @@ test("HTTP disconnect requires explicit confirmation and forbids provider creden
  for(const body of [{action:"disconnect",connectionId},{action:"disconnect",connectionId,confirm:false},{action:"disconnect",connectionId,confirm:true,accessToken:"private"}])assert.equal((await handler(req(body))).status,400);
  assert.equal(calls,0);assert.equal((await handler(req({action:"disconnect",connectionId,confirm:true}))).status,200);assert.equal(calls,1);
 });
+
+import {createBankLifecycleClient} from "../docs/staging/bank-lifecycle-client.mjs";
+test("browser review/confirmation uses only internal identifiers; disabled client sends nothing",async()=>{
+ const calls=[];const fetcher=async(url,init)=>{const body=JSON.parse(init.body);calls.push(body);return {ok:true,json:async()=>body.action==="current"?{status:"active",connectionId}:body.action==="list"?{status:"ready",revision:1,rows:[row],nextOffset:null}:body.action==="decide"?{status:"saved"}:{status:"disconnected"}}};
+ const getSession=()=>({owner,session,accessToken:"fictional-jwt"});
+ const disabled=createBankLifecycleClient({getSession,fetcher});await disabled.current();assert.equal(calls.length,0);
+ const client=createBankLifecycleClient({getSession,fetcher,enabled:true});await client.current();await client.list();
+ assert.equal(client.snapshot().rows.length,1);await client.decide(reviewId,"approved");assert.deepEqual(calls[2],{action:"decide",connectionId,reviewId,version,decision:"approved"});
+ await client.disconnect(false);assert.equal(calls.length,3);await client.disconnect(true);assert.equal(client.snapshot().status,"disconnected");assert.equal(client.snapshot().rows.length,0);
+});
+test("browser clears review rows and ignores late response after account switch/reset",async()=>{
+ let current={owner,session,accessToken:"fictional-jwt"};const fetcher=async(url,init)=>{const b=JSON.parse(init.body);if(b.action==="current")return {ok:true,json:async()=>({status:"active",connectionId})};current={owner:other,session,accessToken:"new-jwt"};return {ok:true,json:async()=>({status:"ready",revision:1,rows:[row],nextOffset:null})}};
+ const c=createBankLifecycleClient({getSession:()=>current,enabled:true,fetcher});await c.current();await c.list();assert.equal(c.snapshot().connectionId,null);assert.equal(c.snapshot().rows.length,0);
+});
