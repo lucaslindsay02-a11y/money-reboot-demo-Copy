@@ -371,6 +371,12 @@ $("#mr-cloud-export").addEventListener("click",()=>{void exportCloud();});
 window.moneyRebootCloud = {
   isActive: () => active,
   contextVersion: () => contextVersion,
+  openPrivacyTools(expectedOwner) {
+    if(!expectedOwner||expectedOwner!==accountId||!ready||busy||window.moneyRebootRecoveryPending?.())return false;
+    if(!dialog.open)dialog.showModal();
+    renderState();
+    return true;
+  },
   markDirty() {if(!active)return;dirty=true;version++;status("Unsaved changes. Open Future Planner and select Save to Cloud.");},
   beforeSignOut() {
     if (busy) {window.alert("A cloud operation is in progress. Complete it before signing out.");return false;}
