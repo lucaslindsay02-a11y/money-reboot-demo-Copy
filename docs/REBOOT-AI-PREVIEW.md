@@ -33,3 +33,9 @@ The existing GitHub Actions QA workflow remains manual-only and now includes thi
 ## Next phase before calling it generative AI
 
 Design an authenticated, rate-limited server-side endpoint with a model provider key kept in managed secrets; explicit consent and purpose limitation before sending financial information; data minimization and redaction; robust error/timeout handling; human-readable source citations to the app's calculated facts; prompt-injection and abuse tests; privacy/retention/security assessment; and full browser QA. Do not enable real bank-account data or paid subscriptions until release gates are satisfied.
+
+
+## December 16 calculation hardening (staged)
+- The calculation module accepts a single recurring monthly change over 1–120 whole months and explicitly identifies the default 12-month duration.
+- Unsupported frequencies, competing dollar amounts, malformed numeric strings and ambiguous directions prompt clarification rather than producing an apparently precise projection.
+- Local regression suite: 15 tests passed. The module remains staged behind the paid-feature lockout; this change does not load or activate the Plus chat UI, connect a model, or transmit data.

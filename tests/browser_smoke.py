@@ -464,6 +464,22 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.page.locator("#report-back").click()
         return sum(c["lessons"]*40+20 for c in payload["courses"].values())
 
+    def test_37_payday_checklist_is_linked_and_safe(self):
+        self.page.goto(BASE_URL.rstrip("/") + "/welcome.html", wait_until="domcontentloaded")
+        self.page.get_by_role("link", name="Free payday budget checklist").click()
+        expect(self.page.get_by_role("heading", level=1)).to_have_text("Payday budget checklist")
+        self.assertEqual(self.page.locator("ol.checklist li").count(), 5)
+        expect(self.page.locator(".example .total")).to_contain_text("$200")
+        expect(self.page.locator("main")).to_contain_text("Do not enter real financial information.")
+        self.assertEqual(self.page.locator("form, input, script").count(), 0)
+        expect(self.page.locator('link[rel="canonical"]')).to_have_attribute("href", "https://money-reboot-demo.onrender.com/payday-checklist.html")
+        self.page.set_viewport_size({"width": 375, "height": 812})
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        expect(self.page.get_by_role("link", name="Explore the free demo")).to_be_visible()
+        self.page.get_by_role("link", name="Explore the free demo").click()
+        expect(self.page.locator("#nav")).to_be_visible()
+        self.assert_no_errors()
+
     def test_18_academy_course_catalog_and_banking_class(self):
         preview = self.page.locator("#mr-family-learning-link")
         expect(preview).to_be_visible()

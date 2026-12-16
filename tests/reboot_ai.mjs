@@ -83,3 +83,45 @@ test("hypothetical cash flow never claims to be a live bank balance",() => {
   assert.match(response,/\$3,330\.00/);
   assert.match(response,/not a live account balance/);
 });
+
+
+test("what-if amounts with weekly, annual, or one-time frequencies are not treated as monthly", () => {
+  for (const prompt of [
+    "What if I earn $500 more per week?", "What if I earn $500 more weekly?",
+    "What if I earn $500 more per year?", "What if I earn $500 more per paycheck?",
+    "What if I earn $500 more one time?", "What if I earn $500 more every 2 months?",
+    "What if I earn $500 more quarterly?"
+  ]) {
+    const response=ask(prompt);
+    assert.match(response,/one recurring monthly change/);
+    assert.doesNotMatch(response,/new monthly difference would be/);
+  }
+});
+
+test("supported integer durations are used exactly; unsupported durations prompt clarification", () => {
+  assert.match(ask("What if I earn $500 more per month for 2 months?"), /Over 2 months, that is \+\$1,000\.00/);
+  assert.match(ask("What if I earn $500 more for 7 months?"), /Over 7 months, that is \+\$3,500\.00/);
+  assert.match(ask("What if I earn $500 more?"), /12-month duration is assumed/);
+  for (const duration of ["0 months","1.5 months","121 months","2 years"]) {
+    assert.match(ask("What if I earn $500 more for "+duration+"?"), /one recurring monthly change/);
+  }
+});
+
+test("ambiguous scenario inputs are not silently calculated", () => {
+  for (const prompt of [
+    "What if I earn $500 more and add a $200 bill?",
+    "What if I earn $500 or $700 more?",
+    "What if I cut my income by $500?",
+    "What if I earn -$500 more?",
+    "What if I earn $12,34 more?",
+    "What if I earn $12.345 more?"
+  ]) {
+    assert.match(ask(prompt), /one recurring monthly change/);
+  }
+});
+
+test("monthly expense increase correctly lowers the cash-flow difference", () => {
+  const response=ask("What if I add a $100 new bill for 3 months?");
+  assert.match(response,/Over 3 months, that is -\$300\.00/);
+  assert.match(response,/\$3,230\.00/);
+});

@@ -44,24 +44,41 @@ export function summarizeRebootData(document, month) {
 }
 
 function readScenario(question) {
-  const found = question.match(/\$\s*(\d[\d,]*(?:\.\d{1,2})?)/) ||
-    question.match(/\b(?:by|extra|additional|another)\s+(\d[\d,]*(?:\.\d{1,2})?)\b/i);
-  if (!found) return null;
-  const value = Number(found[1].replace(/,/g,""));
-  if (!(value > 0 && value <= 1000000)) return null;
   const lower = question.toLowerCase();
-  let delta = null, description = "";
+  const found = question.match(/\$\s*(\d[\d,]*(?:\.\d+)?)/) ||
+    question.match(/\b(?:by|extra|additional|another)\s+(\d[\d,]*(?:\.\d+)?)/i);
+  if (!found) return null;
+  let deltaSign = null, description = "";
   if (/\b(cut|reduce|lower|spend less|save on)\b/.test(lower)) {
-    delta = value; description = "Reducing monthly spending";
+    deltaSign = 1; description = "Reducing monthly spending";
   } else if (/\b(raise|earn|earned|earning|make|making|income|salary|paycheck)\b/.test(lower) &&
       /\b(more|higher|extra|additional|increase|raise|make|making|earn|earning)\b/.test(lower)) {
-    delta = value; description = "Increasing monthly income";
+    deltaSign = 1; description = "Increasing monthly income";
   } else if (/\b(add|new bill|extra bill|cost more|spend more)\b/.test(lower)) {
-    delta = -value; description = "Adding monthly costs";
+    deltaSign = -1; description = "Adding monthly costs";
   }
-  if (delta === null) return null;
-  const period = lower.match(/\b(3|6|12|18|24)\s*months?\b/);
-  return {delta, description, months:period ? Number(period[1]) : 12};
+  if (deltaSign === null) return null;
+
+  // This preview models one recurring monthly change only. Never silently
+  // reinterpret weekly, annual, one-time or otherwise ambiguous amounts.
+  if (/\b(weeks?|weekly|biweekly|fortnightly|days?|daily|years?|yearly|annual(?:ly)?|hours?|hourly|one[- ]time|once|every other|per check|per paycheck|each paycheck|per pay period|twice|semi[- ]?monthly|fortnights?|quarterly|quarters?|bimonthly|lump sum)\b/.test(lower) ||
+      /\b(?:per|every|each)\s+\d+(?:\.\d+)?\s*months?\b/.test(lower) ||
+      /\b(?:cut|reduce|lower)\b.*\b(?:income|salary|paycheck)\b/.test(lower) ||
+      /\b(?:and|plus|minus|instead|versus|vs\.?|or)\b/.test(lower) ||
+      /[-−+]\s*\$/.test(question) ||
+      (question.match(/\$/g)||[]).length>1 ||
+      !/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(found[1])) {
+    return {clarify:true};
+  }
+  const value = Number(found[1].replace(/,/g,""));
+  if (!(value > 0 && value <= 1000000)) return {clarify:true};
+  const periods = [...lower.matchAll(/\b(\d+(?:\.\d+)?)\s*months?\b/g)];
+  const remainder = question.slice(0,found.index)+question.slice(found.index+found[0].length);
+  // Ignore a single recognized duration when looking for competing numbers.
+  if (periods.length>1 || /\d/.test(remainder.replace(/\b\d+(?:\.\d+)?\s*months?\b/i,""))) return {clarify:true};
+  const months = periods.length ? Number(periods[0][1]) : 12;
+  if (!Number.isInteger(months) || months<1 || months>120) return {clarify:true};
+  return {delta:deltaSign*value, description, months, assumedMonths:periods.length===0};
 }
 
 export function answerRebootQuestion(question, document, month) {
@@ -72,6 +89,9 @@ export function answerRebootQuestion(question, document, month) {
   if (!s.month) return "Choose a month in the dashboard first so I can use the correct sample records.";
 
   const scenario = readScenario(text);
+  if (scenario?.clarify) {
+    return "This preview supports one recurring monthly change at a time, over 1–120 whole months. Enter a single fictional monthly amount, for example: 'What if I earn $500 more per month for 6 months?' I won't convert other frequencies or combine amounts automatically.";
+  }
   if (scenario) {
     const change = scenario.delta * scenario.months;
     const net = s.net + scenario.delta;
@@ -79,7 +99,7 @@ export function answerRebootQuestion(question, document, month) {
       (scenario.delta < 0 ? "-" : "+") + usd(Math.abs(scenario.delta)) + ". Over " + scenario.months +
       " months, that is " + (change < 0 ? "-" : "+") + usd(Math.abs(change)) +
       " relative to the unchanged scenario. With the selected month's sample income and expenses held constant, the new monthly difference would be " +
-      usd(net) + ". This is simple arithmetic, not a forecast; taxes, timing, inflation and other changes aren't included.";
+      usd(net) + ". " + (scenario.assumedMonths ? "A 12-month duration is assumed. " : "") + "This is simple arithmetic, not a forecast; taxes, timing, inflation and other changes aren't included.";
   }
 
   if (/\b(where|biggest|most|top|categories|category|spending|spend on)\b/.test(q) &&

@@ -1,4 +1,4 @@
-import {answerRebootQuestion} from "./reboot-ai-core.mjs";
+import {answerRebootQuestion} from "./reboot-ai-core.mjs?v=20261216-monthly-scenarios";
 
 /**
  * Guided Reboot AI preview.
@@ -31,7 +31,7 @@ import {answerRebootQuestion} from "./reboot-ai-core.mjs";
     '</div>' +
     '<form id="mr-ai-form" class="mr-ai-form">' +
       '<label for="mr-ai-question">Ask about your sample money</label>' +
-      '<div class="mr-ai-entry"><input id="mr-ai-question" type="text" autocomplete="off" maxlength="320" placeholder="Try: What if I earn $500 more?" required>' +
+      '<div class="mr-ai-entry"><input id="mr-ai-question" type="text" autocomplete="off" maxlength="320" placeholder="Try: Earn $500 more per month?" required>' +
       '<button class="primary" type="submit">Ask</button></div>' +
     '</form>' +
     '<div class="mr-ai-controls"><button type="button" id="mr-ai-clear">Clear conversation</button>' +
