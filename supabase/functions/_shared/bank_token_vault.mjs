@@ -12,31 +12,33 @@ function decode(s){
  if(encode(bytes)!==s)throw fail("invalid_ciphertext");
  return bytes;
 }
-function binding(owner,connection){
+function binding(owner,connection,purpose="access"){
  if(!uuid(owner)||!uuid(connection))throw fail("invalid_binding");
- return te.encode("money-reboot:plaid:sandbox:v1:"+owner.toLowerCase()+":"+connection.toLowerCase());
+ return te.encode("money-reboot:plaid:sandbox:v1:"+owner.toLowerCase()+":"+connection.toLowerCase()+(purpose==="link"?":link-intent":""));
 }
 const validToken=t=>typeof t==="string"&&/^access-sandbox-[A-Za-z0-9_-]{1,230}$/.test(t);
+const validLink=t=>typeof t==="string"&&/^link-sandbox-[A-Za-z0-9_-]{1,230}$/.test(t);
 export async function createSandboxTokenVault(keyBytes){
- if(typeof window!=="undefined"||!(keyBytes instanceof Uint8Array)||keyBytes.length!==32)throw fail("vault_not_configured");
+ if(typeof document!=="undefined"||!(keyBytes instanceof Uint8Array)||keyBytes.length!==32)throw fail("vault_not_configured");
  const key=await crypto.subtle.importKey("raw",keyBytes,"AES-GCM",false,["encrypt","decrypt"]);
- async function seal({owner,connection,accessToken}){
-  const aad=binding(owner,connection);
-  if(!validToken(accessToken))throw fail("sandbox_token_required");
+ async function sealValue({owner,connection,accessToken},purpose){
+  const aad=binding(owner,connection,purpose);
+  if(!(purpose==="link"?validLink(accessToken):validToken(accessToken)))throw fail("sandbox_token_required");
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const bytes=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:aad,tagLength:128},key,te.encode(accessToken)));
   return {version:1,iv:encode(iv),ciphertext:encode(bytes)};
  }
- async function open({owner,connection,sealed}){
+ async function openValue({owner,connection,sealed},purpose){
   try{
-   const aad=binding(owner,connection);
+   const aad=binding(owner,connection,purpose);
    if(sealed?.version!==1||Object.keys(sealed).length!==3)throw fail("invalid_ciphertext");
    const iv=decode(sealed.iv),ciphertext=decode(sealed.ciphertext);
    if(iv.length!==12||ciphertext.length<17)throw fail("invalid_ciphertext");
    const plain=td.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:aad,tagLength:128},key,ciphertext));
-   if(!validToken(plain))throw fail("sandbox_token_required");
+   if(!(purpose==="link"?validLink(plain):validToken(plain)))throw fail("sandbox_token_required");
    return plain;
   }catch{throw fail("token_unavailable");}
  }
- return Object.freeze({seal,open});
+ return Object.freeze({seal:x=>sealValue(x,"access"),open:x=>openValue(x,"access"),sealLink:({owner,connection,linkToken})=>sealValue({owner,connection,accessToken:linkToken},"link"),openLink:x=>openValue(x,"link")});
 }
+
