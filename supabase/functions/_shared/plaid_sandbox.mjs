@@ -37,6 +37,12 @@ export function createPlaidSandbox({clientId,clientSecret,fetcher=globalThis.fet
   if(!token(r.access_token,"access-sandbox-")||!id(r.item_id))throw error("provider_invalid_response");
   return {accessToken:r.access_token,itemId:r.item_id};
  }
+ // Diagnostic only: hard-coded fictional Sandbox institution, no caller PII.
+ async function createFixtureToken(){
+  const r=await post("/sandbox/public_token/create",{institution_id:"ins_109508",initial_products:["transactions"],options:{override_username:"user_good",override_password:"pass_good"}});
+  if(!token(r.public_token,"public-sandbox-"))throw error("provider_invalid_response");
+  return r.public_token;
+ }
  async function syncPage(accessToken,cursor=""){
   if(!token(accessToken,"access-sandbox-"))throw error("sandbox_token_required");
   if(typeof cursor!=="string"||cursor.length>4096||cursor==="now")throw error("invalid_cursor");
@@ -49,5 +55,5 @@ export function createPlaidSandbox({clientId,clientSecret,fetcher=globalThis.fet
   await post("/item/remove",{access_token:accessToken});
   return {revoked:true};
  }
- return Object.freeze({createLink,exchange,syncPage,disconnect});
+ return Object.freeze({createLink,exchange,createFixtureToken,syncPage,disconnect});
 }
