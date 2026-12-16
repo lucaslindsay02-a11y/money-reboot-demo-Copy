@@ -23,7 +23,7 @@ const order={action:"checkout",plan:"basic",pricingVersion:catalog.pricingVersio
 const familyOrder={...order,expectedCents:998,familyPack:true};
 const familyPrice={...price,id:"price_1Un2kj3sMfEtaFyhiJTShlgf",product:"prod_Vog64tgiAwlrSA",unit_amount:299};
 const familyEnv={MONEY_REBOOT_TEST_FAMILY_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_QA_USER_ID:uid};
-function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyEligible=false,sessionValid=true,sessionRpcReady=true,familyPriceOverride=familyPrice,denyReserve=false,strictPriorHold=false,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
+function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyEligible=false,sessionValid=true,sessionRpcReady=true,closurePending=false,closureLookupReady=true,familyPriceOverride=familyPrice,denyReserve=false,strictPriorHold=false,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
  const calls=[];
  const hold={plan:"basic",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+(35-holdAgeMinutes)*60000).toISOString()};
  let reserved=false,released=false;
@@ -32,6 +32,7 @@ function billingFixture({local=member(),subscriptions=list([stripeSub()]),previo
   calls.push({path,body:opts.body,method:opts.method,query:u.search});
   if(path==="/auth/v1/user")return json(authUser);
   if(path==="/rest/v1/rpc/money_reboot_has_current_session"){assert.equal(opts.headers.Authorization,"Bearer mock");return sessionRpcReady?json(sessionValid):json({},503);}
+  if(path==="/rest/v1/money_reboot_deletion_requests")return closureLookupReady?json(closurePending?[{status:"pending"}]:[]):json({},503);
   if(path==="/rest/v1/money_reboot_memberships")return json(local?[local]:[]);
   if(path==="/v1/subscriptions"){if(failList)return json({},503);assert.equal(u.searchParams.get("customer"),customer);assert.equal(u.searchParams.get("status"),"all");return json(subscriptions);}
   if(path.includes("money_reboot_family_test_eligible"))return familyRpcReady?json(familyEligible):json({},404);
@@ -394,4 +395,15 @@ test("revoked or unverifiable sessions cannot access billing or create hosted se
   for(const action of [{action:"status"},order,{action:"portal"}])assert.equal((await f.request(action)).status,code);
   assert.ok(f.calls.every(c=>c.path==="/auth/v1/user"||c.path==="/rest/v1/rpc/money_reboot_has_current_session"));
  }
+});
+
+test("closure request disables new checkout but preserves existing membership and portal",async()=>{
+ const newAccount=billingFixture({local:null,closurePending:true});
+ const status=await(await newAccount.request({action:"status"})).json();assert.equal(status.closurePending,true);assert.equal(status.canStartCheckout,false);
+ assert.equal((await newAccount.request(order)).status,409);
+ assert.ok(!newAccount.calls.some(c=>c.path.includes("reserve_checkout")||c.path==="/v1/checkout/sessions"));
+ const active=billingFixture({local:member("active"),subscriptions:list([stripeSub("active")]),closurePending:true});
+ const activeStatus=await(await active.request({action:"status"})).json();assert.equal(activeStatus.membership,"basic");assert.equal(activeStatus.canOpenPortal,true);assert.equal((await active.request({action:"portal"})).status,200);
+ const unknown=billingFixture({local:null,closureLookupReady:false});
+ assert.equal((await unknown.request(order)).status,503);assert.ok(!unknown.calls.some(c=>c.path.startsWith("/v1/")));
 });
