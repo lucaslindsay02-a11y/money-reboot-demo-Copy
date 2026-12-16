@@ -6,6 +6,10 @@ const secret=v=>typeof v==="string"&&v.length>0&&v.length<=512&&!/[\r\n]/.test(v
 const token=(v,prefix)=>id(v)&&v.startsWith(prefix);
 const error=code=>Object.assign(new Error(code),{code});
 const allowedErrors=new Set(["TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION","ITEM_LOGIN_REQUIRED","PRODUCT_NOT_READY","RATE_LIMIT_EXCEEDED","TRANSACTIONS_SYNC_ITEM_LIMIT_EXCEEDED","INVALID_ACCESS_TOKEN"]);
+export function isHostedSandboxUrl(value){
+ if(typeof value!=="string"||value.length>1024||/[\s\x00-\x1f]/.test(value))return false;
+ try{const u=new URL(value);return u.origin==="https://secure.plaid.com"&&!u.username&&!u.password&&/^\/hl\/[A-Za-z0-9_-]{8,250}$/.test(u.pathname)&&!u.search&&!u.hash;}catch{return false;}
+}
 export function createPlaidSandbox({clientId,clientSecret,fetcher=globalThis.fetch,enabled=false}={}){
  if(typeof document!=="undefined"||enabled!==true||!secret(clientId)||!secret(clientSecret)||typeof fetcher!=="function")throw error("sandbox_not_configured");
  async function post(path,payload){
@@ -27,6 +31,34 @@ export function createPlaidSandbox({clientId,clientSecret,fetcher=globalThis.fet
   const r=await post("/link/token/create",{user:{client_user_id:verifiedOwner},client_name:"Money Reboot Sandbox",language:"en",country_codes:["US"],products:["transactions"],transactions:{days_requested:90}});
   if(!token(r.link_token,"link-sandbox-")||!Number.isFinite(Date.parse(r.expiration))||Date.parse(r.expiration)<=Date.now())throw error("provider_invalid_response");
   return {linkToken:r.link_token,expiresAt:r.expiration};
+ }
+ // Hosted Link keeps the completion token between Plaid and this backend.
+ // The URL is a short-lived bearer capability; return it only to the initiating
+ // current session. Do not log, persist in the browser, or accept a caller URL.
+ async function createHostedLink(verifiedOwner){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(verifiedOwner??""))throw error("verified_owner_required");
+  const r=await post("/link/token/create",{user:{client_user_id:verifiedOwner},client_name:"Money Reboot Sandbox",language:"en",country_codes:["US"],products:["transactions"],transactions:{days_requested:90},hosted_link:{url_lifetime_seconds:600}});
+  const expires=Date.parse(r.expiration), now=Date.now();
+  if(!token(r.link_token,"link-sandbox-")||!Number.isFinite(expires)||expires<=now||expires>now+660000||!isHostedSandboxUrl(r.hosted_link_url))throw error("provider_invalid_response");
+  return {linkToken:r.link_token,expiresAt:r.expiration,hostedUrl:r.hosted_link_url};
+ }
+ async function getHostedResult(linkToken){
+  if(!token(linkToken,"link-sandbox-"))throw error("sandbox_token_required");
+  const r=await post("/link/token/get",{link_token:linkToken});
+  if(r.link_token!==linkToken||!Array.isArray(r.link_sessions))throw error("provider_invalid_response");
+  if(!r.link_sessions.length)return {status:"pending"};
+  // Single-Item, single-session only. Ambiguity requires operator review,
+  // never select the first of multiple public tokens or accept a browser token.
+  if(r.link_sessions.length!==1)throw error("ambiguous_link_result");
+  const s=r.link_sessions[0];
+  if(!id(s?.link_session_id)||!Number.isFinite(Date.parse(s.started_at)))throw error("provider_invalid_response");
+  if(!s.finished_at)return {status:"pending"};
+  if(!Number.isFinite(Date.parse(s.finished_at))||Date.parse(s.finished_at)<Date.parse(s.started_at))throw error("provider_invalid_response");
+  const results=s.results?.item_add_results;
+  if(results==null&&!s.on_success)return {status:"not_completed"};
+  if(!Array.isArray(results)||results.length!==1||!token(results[0]?.public_token,"public-sandbox-"))throw error("ambiguous_link_result");
+  if(s.on_success?.public_token&&s.on_success.public_token!==results[0].public_token)throw error("ambiguous_link_result");
+  return {status:"completed",publicToken:results[0].public_token};
  }
  // Server only. Caller must verify a current, matching user and one-time link
  // intent before exchange and atomically store the token encrypted. Never return
@@ -55,5 +87,6 @@ export function createPlaidSandbox({clientId,clientSecret,fetcher=globalThis.fet
   await post("/item/remove",{access_token:accessToken});
   return {revoked:true};
  }
- return Object.freeze({createLink,exchange,createFixtureToken,syncPage,disconnect});
+ return Object.freeze({createLink,createHostedLink,getHostedResult,exchange,createFixtureToken,syncPage,disconnect});
 }
+
