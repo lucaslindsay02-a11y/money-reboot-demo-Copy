@@ -77,6 +77,22 @@ begin
  return jsonb_build_object('state','ready','sealed',r.sealed_link);
 end;
 $$;
+-- Recover the current same-session intent after browser reload, without
+-- returning the capability URL, provider IDs, credentials or bank records.
+create function public.money_reboot_bank_link_resume(p_owner uuid,p_session uuid)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare r bank_sandbox_private.link_intents%rowtype;
+begin
+ perform bank_sandbox_private.assert_active(p_owner,p_session);
+ select * into r from bank_sandbox_private.link_intents where owner_id=p_owner and session_id=p_session and state in ('reserved','ready','exchanging','review','connected') order by created_at desc limit 1 for update;
+ if not found then return null; end if;
+ if r.state='ready' and r.expires_at<=now() then
+  update bank_sandbox_private.link_intents set state='review' where intent_id=r.intent_id;
+  r.state:='review';
+ end if;
+ return jsonb_build_object('intentId',r.intent_id,'state',r.state);
+end;
+$$;
 -- Critical one-way compare-and-swap. No retry of a provider exchange after
 -- entering exchanging, even if the response is lost or the runtime crashes.
 create function public.money_reboot_bank_link_claim(p_owner uuid,p_session uuid,p_intent uuid)
@@ -124,5 +140,5 @@ end;
 $$;
 revoke all on bank_sandbox_private.link_intents from public,anon,authenticated,service_role;
 revoke all on function bank_sandbox_private.valid_envelope(jsonb) from public,anon,authenticated,service_role;
-revoke all on function public.money_reboot_bank_link_reserve(uuid,uuid,uuid),public.money_reboot_bank_link_ready(uuid,uuid,uuid,jsonb,timestamptz),public.money_reboot_bank_link_inspect(uuid,uuid,uuid),public.money_reboot_bank_link_claim(uuid,uuid,uuid),public.money_reboot_bank_link_finish(uuid,uuid,uuid,text,jsonb),public.money_reboot_bank_link_review(uuid,uuid,uuid) from public,anon,authenticated,service_role;
+revoke all on function public.money_reboot_bank_link_reserve(uuid,uuid,uuid),public.money_reboot_bank_link_ready(uuid,uuid,uuid,jsonb,timestamptz),public.money_reboot_bank_link_inspect(uuid,uuid,uuid),public.money_reboot_bank_link_claim(uuid,uuid,uuid),public.money_reboot_bank_link_finish(uuid,uuid,uuid,text,jsonb),public.money_reboot_bank_link_review(uuid,uuid,uuid),public.money_reboot_bank_link_resume(uuid,uuid) from public,anon,authenticated,service_role;
 commit;
