@@ -17,7 +17,7 @@ jobs:
           sudo systemctl start postgresql.service
           sudo -u postgres psql -v ON_ERROR_STOP=1 -c "create role service_role nologin bypassrls"
           sudo -u postgres createdb money_reboot_bank_fixture
-          for script in tests/academy_db_fixture.sql tests/academy_billing_session_fixture.sql docs/staging/bank-sandbox-store.sql tests/bank_sandbox_db_security.sql; do
+          for script in tests/academy_db_fixture.sql tests/academy_billing_session_fixture.sql docs/staging/bank-sandbox-store.sql docs/staging/bank-sandbox-link-intent.sql tests/bank_link_db_security.sql tests/bank_sandbox_db_security.sql; do
             sudo -u postgres psql -d money_reboot_bank_fixture -v ON_ERROR_STOP=1 < "$script"
           done
   offline-bank-contracts:
@@ -27,4 +27,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/bank_transaction_sync.test.mjs tests/bank_sandbox_store.test.mjs tests/bank_sandbox_smoke.test.mjs
+      - run: node --test tests/bank_transaction_sync.test.mjs tests/bank_sandbox_store.test.mjs tests/bank_sandbox_smoke.test.mjs tests/bank_link_contract.test.mjs
