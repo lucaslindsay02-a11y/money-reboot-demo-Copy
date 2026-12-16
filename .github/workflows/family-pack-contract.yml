@@ -45,6 +45,7 @@ jobs:
             supabase/migrations/20261214040100_fix_stripe_event_upsert_rowcount.sql \
             supabase/migrations/20261214040600_separate_stripe_test_entitlements_from_live.sql \
             supabase/migrations/20261214040700_ensure_stripe_test_webhook_cannot_edit_live_memberships.sql \
-            docs/staging/stripe-webhook-cas.sql tests/stripe_webhook_cas_security.sql; do
+            supabase/migrations/20261216174143_add_sandbox_stripe_webhook_cas.sql \
+            supabase/migrations/20261216174208_retire_legacy_sandbox_webhook_write.sql tests/stripe_webhook_cas_security.sql; do
             run_sql < "$script"
           done

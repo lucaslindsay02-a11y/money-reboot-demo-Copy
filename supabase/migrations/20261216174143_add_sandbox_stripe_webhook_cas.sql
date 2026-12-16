@@ -1,4 +1,4 @@
--- STAGING ONLY; run on a disposable PostgreSQL database before promotion.
+-- Verified sandbox-only CAS reconciliation RPC; no membership data changes.
 -- All writes remain service-role only, and no live membership may be changed.
 -- This new RPC must be installed before deploying the matching webhook source.
 create function public.money_reboot_apply_stripe_event_cas(

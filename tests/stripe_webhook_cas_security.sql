@@ -4,6 +4,8 @@ do $$ begin
  if has_function_privilege('authenticated','public.money_reboot_apply_stripe_event_cas(text,bigint,uuid,text,text,text,text,timestamptz,timestamptz)','execute')
  or has_function_privilege('anon','public.money_reboot_apply_stripe_event_cas(text,bigint,uuid,text,text,text,text,timestamptz,timestamptz)','execute')
  then raise exception 'Webhook write RPC exposed to browser'; end if;
+ if has_function_privilege('service_role','public.money_reboot_apply_stripe_event(text,bigint,uuid,text,text,text,text,timestamptz)','execute')
+ then raise exception 'Legacy unbound write remains available'; end if;
 end $$;
 insert into public.money_reboot_memberships(user_id,plan,status,billing_mode,current_period_end,verified_at,stripe_customer_id,stripe_subscription_id)
 values('00000000-0000-4000-8000-000000000002','plus','active','live',now()+interval '1 day',now(),'cus_liveFixture','sub_liveFixture');
