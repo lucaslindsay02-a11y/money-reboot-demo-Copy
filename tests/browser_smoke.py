@@ -1472,5 +1472,68 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+    def test_43_mobile_transaction_cloud_save_and_reload(self):
+        self.context.close()
+        self.context = self.browser.new_context(
+            viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True)
+        self.page = self.context.new_page()
+        page = self.page
+        page.set_default_timeout(6000)
+        page.on("pageerror", lambda error: self.javascript_errors.append(str(error)))
+        page.goto(BASE_URL)
+        page.wait_for_function("!!window.moneyRebootCloud")
+        # Mock only the client boundary. Use the release editor, workspace and store.
+        page.evaluate("""() => {
+          const user = {id:'fixture-owner'};
+          const date = document.querySelector('#month').value + '-09';
+          const tx = [{name:'Mobile QA', amount:12, date, type:'Expense', category:'Food'}];
+          window.fixtureRow = {user_id:user.id, created_at:'2026-12-01T00:00:00Z',
+            revision:1, payload:window.moneyRebootValidateBackup({...window.moneyRebootApp.snapshot(), tx})};
+          window.moneyRebootAuthClient = {
+            auth:{getSession:async()=>({data:{session:{user,access_token:'fixture'}}}),
+                  getUser:async()=>({data:{user}})},
+            from:()=>({
+              select(){return this}, setHeader(){return this},
+              eq(key,value){if(fixtureRow[key]!==value) throw Error(key); return this},
+              update({payload}){this.payload=payload;return this},
+              async maybeSingle(){
+                if(this.payload){fixtureRow.payload=this.payload;fixtureRow.revision++}
+                return {data:structuredClone(fixtureRow)};
+              }
+            })
+          };
+          window.dispatchEvent(new CustomEvent('moneyreboot:auth',{detail:{userId:user.id}}));
+        }""")
+        page.wait_for_function("window.moneyRebootCloud.isActive()")
+        local = page.evaluate("localStorage.getItem('moneyreset-v1')")
+        page.locator("#mr-mobile-nav-toggle").tap()
+        self.open_group("tracking")
+        page.locator('#nav button[onclick*="transactions"]').tap()
+        edit = page.get_by_role("button", name="Edit Mobile QA", exact=True)
+        edit.tap()
+        self.assertTrue(page.locator("#mr-editor").evaluate(
+            "el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth"))
+        page.locator("#mr-edit-amount").fill("18.25")
+        page.get_by_role("button", name="Save changes", exact=True).tap()
+        page.locator("#mr-toast button").tap()
+        self.assertEqual(page.evaluate("window.moneyRebootApp.snapshot().tx[0].amount"), 12)
+        edit.tap()
+        page.locator("#mr-edit-amount").fill("21.99")
+        page.get_by_role("button", name="Save changes", exact=True).tap()
+        self.assertEqual(page.evaluate("fixtureRow.revision"), 1)
+        page.locator("#mr-cloud-manage").tap()
+        page.locator("#mr-cloud-save").tap()
+        page.wait_for_function("fixtureRow.revision === 2")
+        saved = page.evaluate("fixtureRow.payload.tx[0]")
+        self.assertEqual(saved["amount"], 21.99)
+        self.assertIn("manualId", saved)
+        page.evaluate("() => { data.tx[0].amount = 0 }")
+        page.locator("#mr-cloud-reload").tap()
+        page.wait_for_function("window.moneyRebootApp.snapshot().tx[0].amount === 21.99")
+        self.assertEqual(page.evaluate("window.moneyRebootApp.snapshot().tx[0]"), saved)
+        self.assertEqual(page.evaluate("localStorage.getItem('moneyreset-v1')"), local)
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
