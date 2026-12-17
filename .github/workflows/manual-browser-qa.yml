@@ -45,6 +45,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Run local-only signed QA harness tests
+        run: python -m unittest -v tests.test_signed_beta_api
       - name: Check release asset references
         run: python tests/check_public_asset_links.py
       - name: Install Chromium test dependency
@@ -60,4 +62,5 @@ jobs:
           trap 'kill "$WEB_PID" 2>/dev/null || true' EXIT
           sleep 2
           python -m unittest -v tests.browser_smoke
+
 
