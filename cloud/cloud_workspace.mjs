@@ -96,6 +96,14 @@ function normalized(value) {
   }
   return result;
 }
+// The database constrains the top-level shape; the UI must also reject
+// malformed nested records before putting them into a renderer. Reuse the
+// same canonical validation that protects explicit backup restoration.
+function validatedPlan(value) {
+  const complete=normalized(value);
+  if(typeof window.moneyRebootValidateBackup!=="function")throw Error("Plan validation unavailable");
+  return normalized(window.moneyRebootValidateBackup(complete));
+}
 function status(message) {
   currentMessage = message;
   renderState();
@@ -158,13 +166,17 @@ function restoreLocal() {
 }
 function enterCloud(documentData) {
   contextVersion++;restoreIntent=null;
-  const clean = normalized(documentData);
-  if (!active) localSnapshot = app.snapshot();
+  const clean = validatedPlan(documentData);
+  const prior = app.snapshot(), wasActive = active;
+  // replaceDocument mutates the app before rendering. Restore the previous
+  // snapshot if a renderer rejects even a validated document.
   active = true;
+  try { app.replaceDocument(clean); }
+  catch (error) { active=wasActive;app.replaceDocument(prior);throw error; }
+  if (!wasActive) localSnapshot = prior;
   exists = true;
   dirty = false;
   version = 0;
-  app.replaceDocument(clean);
   updateDemoNotices();
   status("Future Planner opened. Edits need a manual Save to Cloud.");
 }
@@ -212,7 +224,9 @@ async function createWorkspace(copyDemo) {
   if (!ready || !store || exists || active || busy) return;
   if (copyDemo && !consent.checked) return;
   if (copyDemo && !window.confirm("Upload a copy of your fictional browser demo records to Future Planner? Real financial information is not permitted in this beta.")) return;
-  const candidate = copyDemo ? normalized(app.snapshot()) : emptyCloudDocument();
+  let candidate;
+  try { candidate = copyDemo ? validatedPlan(app.snapshot()) : emptyCloudDocument(); }
+  catch (_) {status("The browser demo contains invalid entries. Export a backup or correct them before copying.");return;}
   const attempt=epoch;
   busy=true;status("Creating your saved plan…");
   try {
@@ -228,7 +242,7 @@ async function saveCloud() {
   if (!active || !store || busy || !dirty) return;
   const attempt=epoch, editedVersion=version;
   let payload;
-  try {payload=normalized(app.snapshot());}
+  try {payload=validatedPlan(app.snapshot());}
   catch (_) {status("Current data is invalid. Export a backup and correct it before saving.");return;}
   busy=true;status("Saving your private draft to Supabase…");
   try {
@@ -244,17 +258,27 @@ async function saveCloud() {
 async function reloadCloud() {
   if (!active || !store || busy) return;
   if (dirty && !window.confirm("Discard the current unsaved draft and reload the last cloud copy?")) return;
-  const attempt=epoch;
+  const attempt=epoch, editedVersion=version, owner=accountId, priorStore=store;
+  let reader=null;
   busy=true;status("Reloading account-owned cloud data…");
   try {
-    const result=await store.load();
-    if (attempt!==epoch) return;
+    // Do not update the active store's optimistic revision until the new
+    // document is validated and applied. A failed reload must not allow
+    // an old draft to overwrite a newer remote revision.
+    reader=createCloudDocumentStore(window.moneyRebootAuthClient,owner);
+    const result=await reader.load();
+    if (attempt!==epoch||owner!==accountId||priorStore!==store) return;
+    if (editedVersion!==version) {
+      status("You edited the draft while loading. Your changes are still here; reload again when ready.");
+      return;
+    }
     if (!result.document) throw new Error("Cloud document missing");
     enterCloud(result.document);
+    store=reader;reader=null;priorStore.dispose();
     status("Reloaded your last saved plan.");
   } catch (_) {
     if (attempt===epoch) status("Cloud reload failed. Your current draft is unchanged.");
-  } finally {if(attempt===epoch){busy=false;renderState();}}
+  } finally {reader?.dispose();if(attempt===epoch){busy=false;renderState();}}
 }
 async function openCloud() {
   if (!ready || !store || !exists || active || busy) return;

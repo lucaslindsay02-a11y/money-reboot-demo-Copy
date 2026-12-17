@@ -6,9 +6,9 @@ import {strict as assert} from "node:assert";
 
 const clone = value => JSON.parse(JSON.stringify(value));
 function empty() {return {tx:[],budget:{},goal:[],debt:[],sub:[],assets:[],bills:[],billPaid:{},review:{},paycheckPlans:[]};}
-function harness() {
-  const files = new Map(), nodes = new Map(), events = {}, downloads=[], blobs=new Map();
-  let userId = "accountA", consent = true, fail = false, pendingSave=null, pendingSession=null, pendingLoad=null, appData = {...empty(),tx:[{name:"Fictional Local",amount:10,date:"2026-12-13",type:"Expense",category:"Food"}]};
+function harness(initialFiles=[]) {
+  const files = new Map(initialFiles), nodes = new Map(), events = {}, downloads=[], blobs=new Map();
+  let failRender=false, userId = "accountA", consent = true, fail = false, pendingSave=null, pendingSession=null, pendingLoad=null, appData = {...empty(),tx:[{name:"Fictional Local",amount:10,date:"2026-12-13",type:"Expense",category:"Food"}]};
   function element(tag="div"){
     const handlers = {}; let id="",html="";
     const e = {
@@ -30,7 +30,7 @@ function harness() {
   for(const id of ["mr-account-menu","mr-demo-banner","mr-data-warning"])element().id=id;
   nodes.set(".mr-demo-banner",nodes.get("#mr-demo-banner"));
   const document = {querySelector:selector=>nodes.get(selector)||null,createElement:element,body:{append(){}}};
-  const app = {snapshot:()=>clone(appData),replaceDocument:payload=>{appData=clone(payload)}};
+  const app = {snapshot:()=>clone(appData),replaceDocument:payload=>{appData=clone(payload);if(failRender){failRender=false;throw Error("Synthetic renderer failure");}}};
   const client = {auth:{async getSession(){const snapshot={data:{session:userId?{user:{id:userId},access_token:"token:"+userId}:null},error:null};if(pendingSession){const wait=pendingSession;pendingSession=null;await wait;}return snapshot;}}};
   const validatorSource=readFileSync(new URL("../enhancements.js",import.meta.url),"utf8").split("  function validateBackup(raw) {")[1].split("  window.moneyRebootValidateBackup=validateBackup;")[0];
   const validator=runInNewContext("(function validateBackup(raw) {"+validatorSource.trim()+")");
@@ -90,6 +90,7 @@ function harness() {
       $("mr-cloud-restore-file").files=[{size,text:read|| (async()=>JSON.stringify(payload))}];
       await $("mr-cloud-restore-file").change();await tick();
     },
+    failNextRender(){failRender=true},
     set consent(value){consent=value},
     set fail(value){fail=value},
     edit(value){
@@ -292,4 +293,53 @@ test("late backup read cannot replace an edit made while reading",async()=>{
   await h.restore(empty(),{read:()=>wait});h.edit("New draft edit");
   release(JSON.stringify(empty()));await h.tick();
   assert.equal(h.data.tx[0].name,"New draft edit");assert.equal(h.$("mr-cloud-manage").disabled,false);
+});
+
+test("malformed nested cloud data does not replace the local demo on login",async()=>{
+  const invalid={...empty(),tx:[null]};
+  const h=harness([["accountA",{revision:3,payload:invalid}]]);
+  await h.tick();
+  assert.equal(h.window.moneyRebootCloud.isActive(),false);
+  assert.equal(h.data.tx[0].name,"Fictional Local");
+  assert.match(h.$("mr-cloud-state").textContent,/Unable to check/);
+  assert.deepEqual(h.files.get("accountA").payload,invalid);
+  h.user=null;assert.equal(h.data.tx[0].name,"Fictional Local");
+});
+test("failed reload of corrupt remote revision does not unguard an old draft",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+  h.edit("Unsaved draft");
+  const row=h.files.get("accountA");row.revision++;row.payload.tx=[null];
+  await h.$("mr-cloud-reload").click();await h.tick();
+  assert.match(h.$("mr-cloud-state").textContent,/reload failed/);
+  assert.equal(h.data.tx[0].name,"Unsaved draft");
+  await h.$("mr-cloud-save").click();await h.tick();
+  assert.match(h.$("mr-cloud-state").textContent,/conflicted/);
+  assert.equal(row.revision,2);assert.deepEqual(row.payload.tx,[null]);
+});
+test("edits during async reload survive and remain revision guarded",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+  const row=h.files.get("accountA");row.revision++;row.payload.tx=[{name:"Remote",amount:20,date:"2026-12-13",type:"Expense",category:"Food"}];
+  const release=h.delayLoad();await h.$("mr-cloud-reload").click();await h.tick();
+  h.edit("New draft");release();await h.tick();
+  assert.match(h.$("mr-cloud-state").textContent,/edited the draft while loading/);
+  assert.equal(h.data.tx[0].name,"New draft");assert.match(h.$("mr-cloud-pill").textContent,/Not saved/);
+  await h.$("mr-cloud-save").click();await h.tick();assert.match(h.$("mr-cloud-state").textContent,/conflicted/);
+  await h.$("mr-cloud-reload").click();await h.tick();assert.equal(h.data.tx[0].name,"Remote");
+  h.edit("After reload");await h.$("mr-cloud-save").click();await h.tick();
+  assert.equal(h.files.get("accountA").revision,3);assert.equal(h.files.get("accountA").payload.tx[1].name,"After reload");
+});
+test("invalid nested demo records are refused before creating a cloud copy",async()=>{
+  const h=harness();await h.tick();h.app.replaceDocument({...empty(),tx:[null]});
+  h.$("mr-cloud-consent").checked=true;await h.$("mr-cloud-copy").click();await h.tick();
+  assert.equal(h.files.size,0);assert.match(h.$("mr-cloud-state").textContent,/invalid entries/);
+});
+
+test("render failure during reload restores the existing draft and revision guard",async()=>{
+  const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();h.edit("Keep draft");
+  const row=h.files.get("accountA");row.revision++;row.payload.tx=[{name:"Remote",amount:20,date:"2026-12-13",type:"Expense",category:"Food"}];
+  h.failNextRender();await h.$("mr-cloud-reload").click();await h.tick();
+  assert.equal(h.data.tx[0].name,"Keep draft");assert.equal(h.window.moneyRebootCloud.isActive(),true);
+  assert.match(h.$("mr-cloud-pill").textContent,/Not saved/);
+  await h.$("mr-cloud-save").click();await h.tick();assert.match(h.$("mr-cloud-state").textContent,/conflicted/);
+  assert.equal(h.files.get("accountA").payload.tx[0].name,"Remote");
 });
