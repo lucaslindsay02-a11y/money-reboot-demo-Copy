@@ -23,7 +23,7 @@
   };
   let activePage = 'all';
   let toastTimer = null;
-  let editingIndex = null;
+  let editing = null;
 
   const banner = document.createElement('div');
   banner.className = 'mr-demo-banner';
@@ -111,9 +111,9 @@
   const editor = document.createElement('dialog');
   editor.id = 'mr-editor';
   editor.innerHTML = `<form id="mr-edit-form" method="dialog"><h2>Edit transaction</h2>
-    <label for="mr-edit-date">Date</label><input id="mr-edit-date" type="date" required>
-    <label for="mr-edit-name">Description</label><input id="mr-edit-name" type="text" maxlength="160" required>
-    <label for="mr-edit-amount">Amount ($)</label><input id="mr-edit-amount" type="number" min="0.01" step="0.01" required>
+    <label for="mr-edit-date">Date</label><input id="mr-edit-date" type="date" min="1900-01-01" max="2200-12-31" required>
+    <label for="mr-edit-name">Description</label><input id="mr-edit-name" type="text" pattern=".*\\S.*" title="Enter a description." maxlength="160" required>
+    <label for="mr-edit-amount">Amount ($)</label><input id="mr-edit-amount" type="number" max="1000000000000" min="0.01" step="0.01" required>
     <label for="mr-edit-type">Type</label><select id="mr-edit-type"><option>Expense</option><option>Income</option></select>
     <label for="mr-edit-category">Category</label><select id="mr-edit-category"><option>Housing</option><option>Food</option><option>Transport</option><option>Shopping</option><option>Entertainment</option><option>Utilities</option><option>Other</option></select>
     <div class="mr-dialog-actions"><button type="button" id="mr-cancel-edit">Cancel</button><button type="submit">Save changes</button></div></form>`;
@@ -121,16 +121,36 @@
   $q('#mr-cancel-edit').addEventListener('click', () => editor.close());
   $q('#mr-edit-form').addEventListener('submit', e => {
     e.preventDefault();
-    if (editingIndex === null || !data.tx[editingIndex]) return;
-    data.tx[editingIndex] = { ...data.tx[editingIndex], date: $q('#mr-edit-date').value, name: $q('#mr-edit-name').value.trim(), amount: Number($q('#mr-edit-amount').value), type: $q('#mr-edit-type').value, category: $q('#mr-edit-category').value };
+    if (!editor.open || !editing) return;
+    // Keep the exact row even for legacy transactions without IDs. A replaced
+    // document may belong to a different account, so never match across loads.
+    const index = data.tx.indexOf(editing.row);
+    if (index === -1 || JSON.stringify(editing.row) !== editing.original) {
+      editor.close();
+      toast('Edit canceled. The transaction or plan changed. Review the list and try again.');
+      return;
+    }
+    const date = $q('#mr-edit-date').value;
+    data.tx[index] = {
+      ...editing.row, date,
+      name: $q('#mr-edit-name').value.trim(),
+      amount: Number($q('#mr-edit-amount').value),
+      type: $q('#mr-edit-type').value,
+      category: $q('#mr-edit-category').value
+    };
     editor.close();
-    if (data.tx[editingIndex].date.slice(0,7) !== monthEl.value) monthEl.value = data.tx[editingIndex].date.slice(0,7);
-    save();
-    toast('Transaction updated');
+    if (date.slice(0,7) !== monthEl.value) monthEl.value = date.slice(0,7);
+    if (save()) toast('Transaction updated');
   });
-  function editTransaction(index) {
-    const t = data.tx[index]; if (!t) return;
-    editingIndex = index;
+  editor.addEventListener('close', () => {
+    if (!editor.open) {
+      editing = null;
+      $q('#mr-edit-form').reset();
+    }
+  });
+  function editTransaction(t) {
+    if (!data.tx.includes(t)) return;
+    editing = {row: t, original: JSON.stringify(t)};
     $q('#mr-edit-date').value = t.date;
     $q('#mr-edit-name').value = t.name;
     $q('#mr-edit-amount').value = t.amount;
@@ -143,16 +163,16 @@
     const month = monthEl.value;
     const query = ($q('#mr-tx-search')?.value || '').trim().toLowerCase();
     const type = $q('#mr-tx-filter')?.value || 'all';
-    const matchingMonth = data.tx.map((t,i)=>({t,i})).filter(x=>String(x.t.date).startsWith(month));
+    const matchingMonth = data.tx.filter(t=>String(t.date).startsWith(month));
     const rows = $all('#transactions tr');
     let count = 0;
     rows.forEach((row,i) => {
       const record = matchingMonth[i]; if (!record) return;
-      const match = (type === 'all' || record.t.type === type) && [record.t.name,record.t.category,record.t.date].some(s=>String(s).toLowerCase().includes(query));
+      const match = (type === 'all' || record.type === type) && [record.name,record.category,record.date].some(s=>String(s).toLowerCase().includes(query));
       row.hidden = !match; if (match) count++;
       if (!$q('.mr-edit-tx',row)) {
-        const btn = document.createElement('button'); btn.type = 'button'; btn.className='mr-edit-tx'; btn.textContent = 'Edit'; btn.setAttribute('aria-label',`Edit ${record.t.name}`);
-        btn.addEventListener('click',()=>editTransaction(record.i));
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className='mr-edit-tx'; btn.textContent = 'Edit'; btn.setAttribute('aria-label',`Edit ${record.name}`);
+        btn.addEventListener('click',()=>editTransaction(record));
         row.lastElementChild?.prepend(btn);
       }
     });

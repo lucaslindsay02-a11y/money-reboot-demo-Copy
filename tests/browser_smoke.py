@@ -1382,5 +1382,46 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+    def test_41_transaction_edit_survives_reorder_and_rejects_stale_data(self):
+        self.page.evaluate("""() => {
+          const doc = window.moneyRebootApp.snapshot();
+          const date = document.querySelector('#month').value + '-13';
+          doc.tx = ['Lunch', 'Dinner'].map(name => ({
+            date, name, type: 'Expense', category: 'Food', amount: 10
+          }));
+          window.moneyRebootApp.replaceDocument(doc);
+        }""")
+        self.open_group("tracking")
+        self.page.locator('#nav button[onclick*="transactions"]').click()
+        edit = self.page.get_by_role("button", name="Edit Dinner", exact=True)
+        save = self.page.get_by_role("button", name="Save changes", exact=True)
+        amount = self.page.locator("#mr-edit-amount")
+        edit.click()
+        amount.fill("22.50")
+        self.page.evaluate("() => { data.tx.reverse(); window.moneyRebootApp.renderCurrent() }")
+        save.click()
+        rows = self.page.evaluate("window.moneyRebootApp.snapshot().tx")
+        self.assertEqual([(r["name"], r["amount"]) for r in rows], [("Dinner", 22.5), ("Lunch", 10)])
+
+        edit.click()
+        amount.fill("30")
+        self.page.evaluate("""() => {
+          const doc = window.moneyRebootApp.snapshot();
+          doc.tx[0].amount = 40;
+          window.moneyRebootApp.replaceDocument(doc);
+        }""")
+        save.click()
+        expect(self.page.locator("#mr-toast")).to_contain_text("Edit canceled")
+        self.assertEqual(self.page.evaluate("window.moneyRebootApp.snapshot().tx[0].amount"), 40)
+
+        edit.click()
+        self.page.locator("#mr-edit-name").fill("   ")
+        save.click()
+        expect(self.page.locator("#mr-editor")).to_be_visible()
+        self.page.locator("#mr-cancel-edit").click()
+        self.assertEqual(self.page.evaluate("window.moneyRebootApp.snapshot().tx[0].name"), "Dinner")
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
