@@ -47,7 +47,7 @@ export function connectBilling(client,gate,panel){
         const reply=await call(body);
         const url=new URL(reply.url);
         const safe=body.action==='portal'?url.origin==='https://billing.stripe.com'&&url.pathname.startsWith('/p/session/'):
-          url.origin==='https://checkout.stripe.com'&&/^\/c\/pay\/cs_live_[a-zA-Z0-9]+$/.test(url.pathname);
+          url.origin==='https://checkout.stripe.com'&&/^\/[cg]\/pay\/cs_live_[a-zA-Z0-9]+$/.test(url.pathname);
         if(!safe||url.username||url.password)throw Error('Destination unavailable');
         await check();
         location.assign(url.href);

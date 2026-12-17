@@ -121,6 +121,7 @@ class PublicTour(unittest.TestCase):
         self.fixture()
         calls=[]
         state={"state":"new","manage":False}
+        dest="https://checkout.stripe.com.attacker.invalid/c/pay/cs_live_bad"
         def route(req):
             url=urlsplit(req.request.url)
             if url.path=="/functions/v1/money-reboot-live-billing":
@@ -130,7 +131,9 @@ class PublicTour(unittest.TestCase):
                     return
                 payload=req.request.post_data_json
                 calls.append(payload)
-                req.fulfill(json=state if payload["action"]=="status" else {"url":"https://checkout.stripe.com.attacker.invalid/c/pay/cs_live_bad"},headers=headers)
+                req.fulfill(json=state if payload["action"]=="status" else {"url":dest},headers=headers)
+            elif url.hostname=="checkout.stripe.com":
+                req.fulfill(status=200,content_type="text/plain",body="Fictional Checkout")
             elif url.path.endswith('supabase-2.117.1.js'):
                 req.fallback()
             elif url.hostname=="mymoneyreboot.com":
@@ -151,6 +154,19 @@ class PublicTour(unittest.TestCase):
         expect(p.locator('#beta-access p')).to_contain_text('couldn’t open Stripe')
         self.assertEqual(calls[-1],{"action":"checkout","plan":"basic","cents":699,"interval":"month","currency":"usd"})
         self.assertTrue(p.url.startswith('https://mymoneyreboot.com/app.html'))
+        for path in ("g/pay/cs_test_fake","other/pay/cs_live_fake"):
+            dest="https://checkout.stripe.com/"+path
+            p.locator('#member-billing button').last.click()
+            expect(p.locator('#member-billing button').last).to_be_enabled()
+            self.assertTrue(p.url.startswith("https://mymoneyreboot.com/app.html"))
+        for path in ("c/pay/cs_live_fake","g/pay/cs_live_fake"):
+            dest="https://checkout.stripe.com/"+path
+            p.locator('#member-billing button').last.click()
+            expect(p).to_have_url(dest)
+            self.assertEqual(calls[-1]["cents"],1199)
+            p.goto("https://mymoneyreboot.com/app.html")
+            p.evaluate("verifyFixture(null)")
+            expect(p.locator('#member-billing button').first).to_be_visible()
         state.update(state="manage",manage=True)
         p.evaluate("verifyFixture(null)")
         expect(p.locator('#member-manage')).to_be_visible()

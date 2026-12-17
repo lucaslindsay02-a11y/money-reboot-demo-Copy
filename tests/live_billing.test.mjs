@@ -99,8 +99,14 @@ test('first checkout ties a single reusable session to authenticated owner and a
  f.row=hold;
  assert.equal((await checkout(f)).url,f.session.url);
  assert.equal(created,1);
- f.session.url='https://attacker.invalid/c/pay/cs_live_demo';
- await assert.rejects(checkout(f));
+ f.session.url='https://checkout.stripe.com/g/pay/cs_live_demo#safe';
+ assert.equal((await checkout(f)).url,f.session.url);
+ for(const dest of ['attacker.invalid/c/pay/cs_live_demo','checkout.stripe.com/g/pay/cs_live_other',
+   'checkout.stripe.com/x/pay/cs_live_demo','checkout.stripe.com/g/pay/cs_test_demo',
+   'user@checkout.stripe.com/g/pay/cs_live_demo','checkout.stripe.com/g/pay/cs_live_demo/extra']){
+   f.session.url='https://'+dest;
+   await assert.rejects(checkout(f));
+ }
  f.row.session_id=null;f.row.started_at=new Date(Date.now()-24*3600000).toISOString();
  await assert.rejects(checkout(f));assert.equal(created,1);
 });

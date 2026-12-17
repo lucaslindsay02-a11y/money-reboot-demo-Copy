@@ -220,7 +220,8 @@ async function familyMembership(id,permitted){
 const held=(options,state)=>({...options,canStartCheckout:false,billingState:state});
 const reservationMatches=(a,b)=>!!a&&!!b&&["plan","session_id","created_at","expires_at"].every(k=>a[k]===b[k]);
 function safeCheckoutDestination(value,sessionId){
- try{const u=new globalThis.URL(value);return u.origin==="https://checkout.stripe.com"&&!u.username&&!u.password&&stripeId(sessionId,"cs_test_")&&u.pathname==="/c/pay/"+sessionId;}catch{return false;}
+ try{const u=new globalThis.URL(value);return u.origin==="https://checkout.stripe.com"&&!u.username&&!u.password&&stripeId(sessionId,"cs_test_")&&
+  (u.pathname==="/c/pay/"+sessionId||u.pathname==="/g/pay/"+sessionId);}catch{return false;}
 }
 function safePortalDestination(value){
  try{const u=new globalThis.URL(value);return u.origin==="https://billing.stripe.com"&&!u.username&&!u.password&&(u.pathname==="/p/session"||u.pathname.startsWith("/p/session/"));}catch{return false;}

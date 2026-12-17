@@ -91,7 +91,8 @@ export async function sessionFor(stripe,row,c){
 function destination(s){
   const url=new URL(s.url);
   ensure(s.status==='open'&&s.payment_status==='unpaid'&&!s.subscription&&s.expires_at>Date.now()/1000&&
-    url.origin==='https://checkout.stripe.com'&&!url.username&&!url.password&&url.pathname==='/c/pay/'+s.id);
+    url.origin==='https://checkout.stripe.com'&&!url.username&&!url.password&&
+    (url.pathname==='/c/pay/'+s.id||url.pathname==='/g/pay/'+s.id));
   return {url:s.url};
 }
 export async function inspect(stripe,row,c){

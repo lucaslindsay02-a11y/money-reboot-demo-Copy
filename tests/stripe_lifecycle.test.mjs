@@ -673,6 +673,17 @@ test("new checkout rechecks signed session, membership and reservation after pri
  }
 });
 
+test("sandbox accepts both Stripe checkout paths only for the bound test session",async()=>{
+ for(const [path,status] of [['c/pay/cs_test_synthetic',200],['g/pay/cs_test_synthetic',200],
+   ['g/pay/cs_test_other',409],['g/pay/cs_live_synthetic',409],['unknown/pay/cs_test_synthetic',409]]){
+  const url='https://checkout.stripe.com/'+path+'#fragment';
+  const f=billingFixture({local:null,checkoutResponsePatch:{url}});
+  const res=await f.request(order);
+  assert.equal(res.status,status);
+  assert.equal((await res.json()).url,status===200?url:undefined);
+ }
+});
+
 test("late revocation, closure, membership change and unsafe redirect withhold checkout URL but retain exact known provider session",async()=>{
  for(const cfg of [{sessionAfterCreate:false},{closureAfterCreate:true},{memberAfterCreate:member("active")},
   {checkoutResponsePatch:{url:"https://checkout.stripe.com/c/pay/cs_test_other"}},
