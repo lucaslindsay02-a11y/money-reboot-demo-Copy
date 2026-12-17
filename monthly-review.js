@@ -12,9 +12,6 @@ const localDate=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getM
 const mPrev=m=>{const [year,month]=m.split("-").map(Number);const d=new Date(year,month-2,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
 const monthLabel=m=>{const [year,month]=m.split("-").map(Number);return new Date(year,month-1,1).toLocaleString("en-US",{month:"long",year:"numeric"})};
 const txFor=m=>(Array.isArray(data.tx)?data.tx:[]).filter(t=>String(t.date||"").startsWith(m));
-const spending=t=>t.filter(x=>x.type==="Expense").reduce((s,x)=>s+num(x.amount),0);
-const income=t=>t.filter(x=>x.type==="Income").reduce((s,x)=>s+num(x.amount),0);
-const categories=t=>{const map={};for(const x of t){if(x.type!=="Expense")continue;const name=String(x.category||"Other");map[name]=(map[name]||0)+num(x.amount)}return map};
 const ensure=()=>{if(!data.review||typeof data.review!=="object"||Array.isArray(data.review))data.review={}};
 ensure();
 
@@ -178,8 +175,8 @@ $("#mr5-alerts").addEventListener("click",event=>{
  const btn=event.target.closest("button[data-page]");
  if(btn)go(btn.dataset.page);
 });
-function alertItems(t,m){
- const exp=categories(t),budget=data.budget?.[m]||{};
+function alertItems({categories:exp, spending:sum, income},m){
+ const budget=data.budget?.[m]||{};
  const alerts=[];
  for(const [cat,value] of Object.entries(budget)){
   const limit=num(value),spent=exp[cat]||0;
@@ -190,11 +187,11 @@ function alertItems(t,m){
     alerts.push({kind:"near",title:`${cat}: ${Math.round(spent/limit*100)}% of your budget used`,detail:`You have ${usd(limit-spent)} left within the ${usd(limit)} limit you set.`,page:"budgets",action:"View category"});
   }
  }
- const sum=spending(t),other=exp.Other||0;
+ const other=exp.Other||0;
  if(sum>0&&other>=75&&other/sum>=.3){
   alerts.push({kind:"note",title:"A large share is categorized as Other",detail:`${usd(other)} of ${usd(sum)} is in Other. Giving these expenses better categories could improve your reports.`,page:"transactions",action:"Review entries"});
  }
- if(income(t)===0&&sum>0){
+ if(income===0&&sum>0){
   alerts.unshift({kind:"high",title:"Income is missing for this month",detail:"Expenses are recorded, but no income is entered. Add a fictional paycheck for a useful comparison.",page:"transactions",action:"Add income"});
  }
  alerts.sort((a,b)=>({high:0,near:1,note:2}[a.kind])-({high:0,near:1,note:2}[b.kind]));
@@ -202,7 +199,8 @@ function alertItems(t,m){
 }
 function renderReview(){
  ensure();
- const m=currentMonth(),t=txFor(m),inc=income(t),out=spending(t),difference=inc-out,alerts=alertItems(t,m);
+ const m=currentMonth(),t=txFor(m),totals=window.moneyRebootBudget(t,m);
+ const {income:inc, spending:out, remaining:difference}=totals, alerts=alertItems(totals,m);
  $("#mr5-review-title").textContent=monthLabel(m)+" money check-in";
  $("#mr5-review-summary").textContent="See what your demo entries tell you, then focus on one useful change.";
  $("#mr5-income").textContent=usd(inc);$("#mr5-expenses").textContent=usd(out);$("#mr5-difference").textContent=usd(difference);
@@ -224,7 +222,7 @@ function renderReview(){
  const count=steps.filter(s=>checks[s.key]===true).length;
  $("#mr5-checked").textContent=count+" / 3 complete";
  $("#mr5-checklist").innerHTML=steps.map(s=>`<div class="mr5-check-row"><label><input type="checkbox" data-check="${s.key}" ${checks[s.key]===true?"checked":""}><span><strong>${esc(s.title)}</strong><small>${esc(s.detail)}</small></span></label><button type="button" data-page="${s.page}">${esc(s.cta)}</button></div>`).join("");
- if(!t.length){
+ if(!t.length&&!inc&&!out){
   $("#mr5-month-story").textContent="There are no transactions for this month yet. Add sample income and expenses to see a useful monthly review.";
   $("#mr5-next-summary").textContent="Start by recording one sample expense. You'll immediately see how the dashboard changes.";
   nextPage="transactions";$("#mr5-next-btn").textContent="Go to Transactions";
@@ -251,8 +249,9 @@ function renderReview(){
   }
  }
  const prev=mPrev(m),previous=txFor(prev),todayMonth=localDate().slice(0,7);
- if(previous.length){
-  const prevSpent=spending(previous),priorLabel=monthLabel(prev);
+ const prior=window.moneyRebootBudget(previous,prev);
+ if(previous.length||prior.bankIncome||prior.bankSpending){
+  const prevSpent=prior.spending,priorLabel=monthLabel(prev);
   $("#mr5-previous").textContent=m===todayMonth?
     `For context: ${priorLabel} had ${usd(prevSpent)} in recorded expenses. The current month is not finished, so a direct comparison could be misleading.`:
     `Previous month (${priorLabel}): ${usd(prevSpent)} in recorded expenses. The figures reflect only the transactions entered for each month.`;

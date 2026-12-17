@@ -192,7 +192,6 @@
     if ($q('#mr-tx-count')) $q('#mr-tx-count').textContent = `${count} of ${matchingMonth.length} shown`;
   }
 
-  const monthTotal = (key, type) => data.tx.filter(t=>String(t.date).startsWith(key)&&t.type===type).reduce((n,t)=>n+Number(t.amount||0),0);
   function monthOffset(key, offset) {
     const [year, month] = key.split('-').map(Number);
     const d = new Date(year, month - 1 + offset, 1);
@@ -200,10 +199,7 @@
   }
   function updateDashboard() {
     const m = monthEl.value;
-    const income = monthTotal(m,'Income'), spend=monthTotal(m,'Expense');
-    const expenseTx = data.tx.filter(t=>String(t.date).startsWith(m)&&t.type==='Expense');
-    const spentByCat = {};
-    expenseTx.forEach(t=>spentByCat[t.category]=(spentByCat[t.category]||0)+Number(t.amount));
+    const {income, spending:spend, categories:spentByCat} = window.moneyRebootBudget(data.tx,m);
     const limits = data.budget[m]||{};
     const over = Object.entries(limits).filter(([cat,limit])=>(spentByCat[cat]||0)>Number(limit));
     const alerts = [];
@@ -219,7 +215,10 @@
     if(data.sub.length) alerts.push({kind:'',title:`${money(sum(data.sub,'amount')*12)} per year in subscriptions`,desc:'This is the annualized cost of your tracked monthly subscriptions.'});
     $q('#mr-health').innerHTML=alerts.slice(0,4).map(a=>`<div class="mr-alert ${a.kind}"><b>${esc(a.title)}</b>${esc(a.desc)}</div>`).join('');
     const months = Array.from({length:6},(_,i)=>monthOffset(m,i-5));
-    const values = months.map(key=>({key,inc:monthTotal(key,'Income'),exp:monthTotal(key,'Expense')}));
+    const values = months.map(key=>{
+      const {income:inc, spending:exp} = window.moneyRebootBudget(data.tx,key);
+      return {key,inc,exp};
+    });
     const max = Math.max(1,...values.flatMap(v=>[v.inc,v.exp]));
     const labels = months.map(key=>new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,1).toLocaleString('en-US',{month:'short'}));
     $q('#mr-history').setAttribute('aria-label',`Income and spending from ${months[0]} to ${months[5]}`);
@@ -392,7 +391,20 @@
         return {id:from+'@'+to,from,to,pay,spend,savings,debt:debtAmount};
       });
     })();
-    return {tx,goal,debt,sub,assets,budget,bills,billPaid,review,paycheckPlans};
+    const plan={tx,goal,debt,sub,assets,budget,bills,billPaid,review,paycheckPlans};
+    // Synthetic checking decisions only. Never accept provider IDs or amounts.
+    if(raw.sampleChecking!==undefined){
+      const bank=raw.sampleChecking;
+      if(!bank||typeof bank!=="object"||Array.isArray(bank)||!Array.isArray(bank.choices)||bank.choices.length!==3)
+        throw Error("Invalid sample checking");
+      const month=date(bank.month+"-01").slice(0,7);
+      const choices=bank.choices.map(c=>{
+        if(["skip","separate","match",null].includes(c))return c;
+        throw Error("Invalid sample choice");
+      });
+      plan.sampleChecking={month,choices};
+    }
+    return plan;
 
 
   }

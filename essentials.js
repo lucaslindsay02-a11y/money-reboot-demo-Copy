@@ -211,17 +211,13 @@
   function renderSavings(){
     const m=selectedMonth();
     const tx=(Array.isArray(data.tx)?data.tx:[]).filter(x=>String(x.date||"").startsWith(m));
-    const income=tx.filter(x=>x.type==="Income").reduce((s,x)=>s+n(x.amount),0);
-    const spend=tx.filter(x=>x.type==="Expense").reduce((s,x)=>s+n(x.amount),0);
-    const diff=income-spend;
+    const {income,spending:spend,remaining:diff,categories:cat}=window.moneyRebootBudget(tx,m);
     $("#ess-save-income").textContent=fmt(income);$("#ess-save-spent").textContent=fmt(spend);
     $("#ess-save-buffer").textContent=fmt(diff);
     $("#ess-save-buffer").classList.toggle("ess-danger",diff<0);
-    const expenses=tx.filter(x=>x.type==="Expense");
-    const cat={};for(const item of expenses)cat[item.category||"Other"]=(cat[item.category||"Other"]||0)+n(item.amount);
     const categories=Object.entries(cat).sort((a,b)=>b[1]-a[1]);
     const suggestions=[];
-    if(!tx.length){
+    if(!tx.length&&!income&&!spend){
       suggestions.push({title:"Record a sample paycheck and a few expenses",amount:"Start here",detail:"Once you enter fictional transactions, we'll calculate specific actions from them.",go:"transactions",cta:"Add transactions"});
     } else {
       if(income<=0)suggestions.push({title:"Add a sample income transaction",amount:"Needs income",detail:"Without income, we can't calculate your leftover monthly money.",go:"transactions",cta:"Record income"});

@@ -44,12 +44,11 @@ function getBills(m){
    return {...b,due,isPaid:!!paid[String(b.id)+"@"+m]};
  }).filter(b=>b.due).sort((a,b)=>a.due.localeCompare(b.due));
 }
-function chooseNext(tx,income,spending,bills,m){
+function chooseNext(tx,income,spending,bills,m,totals){
  const all=Array.isArray(data.tx)?data.tx:[];
- if(!all.length)return ["Create your sample budget","Use a simple three-step guide to explore the app with fictional numbers.","Start guided setup","setup"];
- if(!tx.length)return ["Record something this month","There are no transactions for the selected month yet. Add an example or select another month.","Add transaction","transactions"];
+ if(!all.length&&!income&&!spending)return ["Create your sample budget","Use a simple three-step guide to explore the app with fictional numbers.","Start guided setup","setup"];
+ if(!tx.length&&!income&&!spending)return ["Record something this month","There are no transactions for the selected month yet. Add an example or select another month.","Add transaction","transactions"];
  if(income===0)return ["Add a fictional paycheck","The app needs an income entry to explain how much of your recorded income is left.","Record income","transactions"];
- const totals={};for(const t of tx){if(t.type==="Expense")totals[t.category||"Other"]=(totals[t.category||"Other"]||0)+amount(t.amount);}
  const budgets=data.budget?.[m]||{};
  const over=Object.entries(budgets).filter(([name,limit])=>(totals[name]||0)>amount(limit)+.005);
  if(over.length)return ["Check an over-budget category",`${over.length} category limit${over.length===1?" has":"s have"} been exceeded according to your entries.`, "Review budgets","budgets"];
@@ -73,15 +72,14 @@ function showBills(bills,m){
 }
 function updateClarity(){
  const m=month(),all=Array.isArray(data.tx)?data.tx:[],tx=all.filter(t=>String(t.date||"").startsWith(m));
- const income=tx.filter(t=>t.type==="Income").reduce((a,t)=>a+amount(t.amount),0);
- const spending=tx.filter(t=>t.type==="Expense").reduce((a,t)=>a+amount(t.amount),0);
- const difference=income-spending,bills=getBills(m),action=chooseNext(tx,income,spending,bills,m);
+ const {income,spending,remaining:difference,categories,bankIncome,bankSpending}=window.moneyRebootBudget(tx,m);
+ const bills=getBills(m),action=chooseNext(tx,income,spending,bills,m,categories);
  $("#clarity-action-title").textContent=action[0];
  $("#clarity-action-detail").textContent=action[1];
  $("#clarity-action-button").textContent=action[2];
  nextDestination=action[3];
- $("#clarity-month-result").textContent=!tx.length?"No entries for this month yet. Add fictional income and expenses to see your monthly picture.":income===0?`You recorded ${currency(spending)} in expenses but no income yet.`:difference>=0?`You recorded ${currency(income)} in income and ${currency(spending)} in spending. That's ${currency(difference)} more income than expenses.`:`You recorded ${currency(income)} in income and ${currency(spending)} in spending. Expenses are ${currency(-difference)} higher than income.`;
- $("#clarity-transaction-count").textContent=`Based on ${tx.length} manually entered ${tx.length===1?"transaction":"transactions"} · Not your bank balance`;
+ $("#clarity-month-result").textContent=!tx.length&&!income&&!spending?"No entries for this month yet. Add fictional income and expenses to see your monthly picture.":income===0?`You recorded ${currency(spending)} in expenses but no income yet.`:difference>=0?`You recorded ${currency(income)} in income and ${currency(spending)} in spending. That's ${currency(difference)} more income than expenses.`:`You recorded ${currency(income)} in income and ${currency(spending)} in spending. Expenses are ${currency(-difference)} higher than income.`;
+ $("#clarity-transaction-count").textContent=bankIncome||bankSpending?"Includes saved Sandbox entries · Not your bank balance":`Based on ${tx.length} manually entered ${tx.length===1?"transaction":"transactions"} · Not your bank balance`;
  showBills(bills,m);
  const naming={"Cash remaining":["Income minus expenses","From entered transactions, not bank balance"],"Total savings":["Saved toward goals","Based on manually updated goals"],"Monthly subscriptions":["Subscriptions tracked","Monthly list total, not deducted automatically"]};
  for(const card of $$("#metrics .card")){

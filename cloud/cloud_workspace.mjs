@@ -109,7 +109,14 @@ function status(message) {
   currentMessage = message;
   renderState();
 }
+const planListeners=new Set();
+function savedPlan(){
+  if(!accountId||!active||!ready||!exists||busy||dirty||needsIdentityUpgrade||
+     window.moneyRebootRecoveryPending?.())return null;
+  return {owner:accountId,revision:store.getRevision(),createdAt:store.getCreatedAt(),contextVersion};
+}
 function renderState() {
+  for(const listener of planListeners)listener(savedPlan());
   toolbar.hidden = !accountId;
   $("#mr-cloud-manage").disabled = busy;
   if (!accountId) return;
@@ -224,20 +231,27 @@ async function loadForAccount(id,attempt) {
     }
   }
 }
-async function createWorkspace(copyDemo) {
+async function createWorkspace(copyDemo, sample=false) {
   if (!ready || !store || exists || active || busy) return;
   if (copyDemo && !consent.checked) return;
   if (copyDemo && !window.confirm("Upload a copy of your fictional browser demo records to Future Planner? Real financial information is not permitted in this beta.")) return;
   let candidate;
   try { candidate = copyDemo ? prepareManualTransactionIds(validatedPlan(app.snapshot()),{rekey:true}).document : emptyCloudDocument(); }
   catch (_) {status("The browser demo contains invalid entries. Export a backup or correct them before copying.");return;}
+  if(sample){
+    const month=new Date().toISOString().slice(0,7);
+    candidate.tx=[{manualId:crypto.randomUUID(),name:"Paycheck",date:month+"-01",amount:3200,type:"Income",category:"Other"},
+      {manualId:crypto.randomUUID(),name:"Groceries",date:month+"-01",amount:420,type:"Expense",category:"Food"}];
+    candidate.budget[month]={Food:600,Transport:150};
+    candidate.sampleChecking={month,choices:[null,null,null]};
+  }
   const attempt=epoch;
   busy=true;status("Creating your saved plan…");
   try {
     await store.save(candidate);
     if (attempt!==epoch) return;
     enterCloud(candidate);
-    status(copyDemo ? "Fictional demo copied to Future Planner.":"Blank saved plan created. Your local demo is preserved.");
+    status(sample?"Fictional starter plan saved.":copyDemo ? "Fictional demo copied to Future Planner.":"Blank saved plan created. Your local demo is preserved.");
   } catch(_) {
     if (attempt===epoch) status("Could not confirm workspace creation. Reload to check whether it was saved before trying again.");
   } finally {if (attempt===epoch){busy=false;renderState();}}
@@ -415,6 +429,16 @@ $("#mr-cloud-restore-file").addEventListener("change",event=>{void restoreBackup
 $("#mr-cloud-export").addEventListener("click",()=>{void exportCloud();});
 
 window.moneyRebootCloud = {
+  savedPlan,
+  betaState:()=>({ready,active,exists,busy,dirty,needsIdentityUpgrade,signedIn:!!accountId}),
+  startSample:()=>createWorkspace(false,true),
+  saveDraft:saveCloud,
+  openSaved:openCloud,
+  observePlan(listener){
+    planListeners.add(listener);
+    listener(savedPlan());
+    return ()=>planListeners.delete(listener);
+  },
   isActive: () => active,
   contextVersion: () => contextVersion,
   openPrivacyTools(expectedOwner) {

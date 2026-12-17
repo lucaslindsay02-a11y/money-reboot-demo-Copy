@@ -200,7 +200,7 @@ if((mode==="signup"||mode==="recovery")&&([...secret].length<NEW_PASSWORD_MIN||s
 if((mode==="signup"||mode==="recovery")&&secret!==confirmation.value){showMessage("Passwords don't match.",true);confirmation.focus();return;}
 setBusy(true);
 try{
-let result;const redirect=window.location.origin+window.location.pathname;
+let result;const redirect=window.location.origin+(document.documentElement?.hasAttribute("data-customer-beta")?"/":window.location.pathname);
 if(mode==="login")result=await client.auth.signInWithPassword({email:address,password:secret});
 else if(mode==="signup")result=await client.auth.signUp({email:address,password:secret,options:{emailRedirectTo:redirect}});
 else if(mode==="forgot")result=await client.auth.resetPasswordForEmail(address,{redirectTo:redirect});

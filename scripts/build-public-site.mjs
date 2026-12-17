@@ -1,11 +1,12 @@
 // The static host must serve only this explicit list. Keep test pages, server
 // functions, migrations, docs, private data and repository metadata out of dist.
-import { copyFile, lstat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
+import { readFile, writeFile, copyFile, lstat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PUBLIC_FILES = Object.freeze([
-  "index.html", "welcome.html", "payday-checklist.html", "preview-privacy.html",
+  "beta.html", "beta-assets/customer.mjs", "beta-assets/checking.mjs", "beta-assets/customer.css", "beta-assets/supabase-2.117.1.js", "beta-assets/LICENSE.txt", "activate.html", "beta-assets/activate.mjs",
+  "index.html", "budget-totals.js", "welcome.html", "payday-checklist.html", "preview-privacy.html",
   "auth-confirm.html", "auth-confirm.css", "auth-confirm.mjs",
   "family-learning.html", "academy-first-year.html", "academy-independence.html",
   "robots.txt", "sitemap.xml",
@@ -47,6 +48,18 @@ export async function buildPublicSite(root = projectRoot) {
       const destination = join(temporary, relative);
       await mkdir(dirname(destination), { recursive: true });
       await copyFile(join(base, relative), destination);
+    }
+    // Build from the same dashboard so both entry points receive editor fixes.
+    const entry=join(temporary,"beta.html");
+    if((await readFile(entry,"utf8")).includes("<!-- CUSTOMER_BETA_SHELL -->")){
+      const html=(await readFile(join(temporary,"index.html"),"utf8"))
+        .replace('<html lang="en">','<html lang="en" data-customer-beta><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">')
+        .replaceAll("moneyreset-v1","mr-customer-demo-v1")
+        .replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js","beta-assets/supabase-2.117.1.js")
+        .replace(/<script type="module" src="billing\/stripe_beta_ui[^"]*"><\/script>/,"")
+        .replace("</html>",'<link rel="stylesheet" href="beta-assets/customer.css"><script type="module" src="beta-assets/customer.mjs"></script></html>');
+      if(!html.includes("data-customer-beta")||html.includes("stripe_beta_ui.js")||!html.includes("beta-assets/supabase-"))throw Error("Unexpected beta dashboard");
+      await writeFile(entry,html);
     }
     // A fresh build cannot accidentally retain a stale/deleted public file.
     await rm(target, { recursive: true, force: true });

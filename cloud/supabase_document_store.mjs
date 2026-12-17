@@ -146,7 +146,7 @@ export function createCloudDocumentStore(supabase, expectedOwner) {
     return {removed:true};
   });}
   function dispose(){disposed=true;revision=null;createdAt=null;initialized=false;}
-  return Object.freeze({load,save,removeDocument,dispose,getRevision:()=>revision});
+  return Object.freeze({load,save,removeDocument,dispose,getRevision:()=>revision,getCreatedAt:()=>createdAt});
 }
 export function emptyCloudDocument(){
   return {tx:[],budget:{},goal:[],debt:[],sub:[],assets:[],bills:[],billPaid:{},review:{},paycheckPlans:[]};
