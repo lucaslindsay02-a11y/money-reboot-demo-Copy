@@ -33,6 +33,19 @@ def check(condition, message):
         raise RuntimeError(message)
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never forward QA passwords, bearer tokens or API keys to a redirect."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect())
+
+
+def fictional_email(email):
+    return bool(re.fullmatch(r"[A-Za-z0-9._+-]+@moneyreboot\.example\.invalid", email, re.IGNORECASE))
+
+
 def request(method, path, token=None, body=None, returning=False):
     headers = {"apikey": KEY, "Content-Type": "application/json", "Origin": ORIGIN}
     if token:
@@ -42,7 +55,7 @@ def request(method, path, token=None, body=None, returning=False):
     req = urllib.request.Request(URL + path, method=method, headers=headers,
                                  data=json.dumps(body).encode() if body is not None else None)
     try:
-        with urllib.request.urlopen(req, timeout=20) as res:
+        with OPENER.open(req, timeout=20) as res:
             return res.status, json.loads(res.read() or "null")
     except urllib.error.HTTPError as exc:
         # Never print response bodies, tokens, passwords, emails or documents.
@@ -50,6 +63,7 @@ def request(method, path, token=None, body=None, returning=False):
 
 
 def sign_in(email, password):
+    check(fictional_email(email), "Only dedicated fictional Money Reboot QA identities are permitted")
     status, data = request("POST", "/auth/v1/token?grant_type=password",
                            body={"email": email, "password": password})
     check(status == 200 and data and data.get("access_token"), "Dedicated test login failed")
@@ -176,6 +190,9 @@ def revoke_local_session(identity):
     status, rows = request("GET", query(owner), token)
     check(status in (401, 403) or (status == 200 and rows == []),
           "Revoked session retained document access")
+    status, rows = request("GET", membership_query(owner), token)
+    check(status in (401, 403) or (status == 200 and rows == []),
+          "Revoked session retained membership access")
     status, _ = request("POST", BILLING, token, {"action": "status"})
     check(status in (401, 403), "Revoked session retained billing access")
 
@@ -196,9 +213,8 @@ def main():
     try:
         for label in ("A", "B"):
             email = input(f"Dedicated beta account {label} email: ").strip()
-            if args.read_only_paid:
-                check(email.casefold().endswith("@moneyreboot.example.invalid"),
-                      "Read-only paid mode accepts only fictional Money Reboot QA identities")
+            check(fictional_email(email),
+                  "Both QA modes accept only fictional Money Reboot QA identities")
             password = getpass.getpass("Password (not echoed): ")
             identities.append(sign_in(email, password))
             del password
@@ -210,10 +226,7 @@ def main():
         cleanup_errors = []
         for identity in identities:
             try:
-                if args.read_only_paid:
-                    revoke_local_session(identity)
-                else:
-                    request("POST", "/auth/v1/logout?scope=local", identity[0])
+                revoke_local_session(identity)
             except Exception:
                 cleanup_errors.append("Local session revocation not confirmed")
         check(not cleanup_errors, "One or more QA sessions need manual revocation")

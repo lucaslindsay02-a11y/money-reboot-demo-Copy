@@ -2,6 +2,8 @@
 import contextlib
 import io
 import unittest
+import urllib.error
+import urllib.request
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from . import signed_beta_api as qa
@@ -96,6 +98,7 @@ class SignedPaidQA(unittest.TestCase):
         self.assertEqual({self.A[0]}, self.revoked)
         self.assertIn(("POST", qa.BILLING, self.A[0], {"action": "status"}), self.calls)
         self.assertIn(("POST", qa.SESSION_GATE, self.A[0], {}), self.calls)
+        self.assertIn(("GET", qa.membership_query(self.A[1]), self.A[0], None), self.calls)
 
     def test_failed_logout_cannot_report_success(self):
         self.signout_failure = True
@@ -109,6 +112,38 @@ class SignedPaidQA(unittest.TestCase):
             return self.api(method, path, token, body, returning)
         with patch.object(qa, "request", side_effect=broken), self.assertRaisesRegex(RuntimeError, "remains current"):
             qa.revoke_local_session(self.A)
+
+
+    def test_nonfictional_identity_denied_before_network(self):
+        for email in ("person@example.com", "test@moneyreboot.example.invalid.evil",
+                      "test@moneyreboot.example.invalid\n", "@moneyreboot.example.invalid"):
+            with patch.object(qa, "request") as request:
+                with self.assertRaisesRegex(RuntimeError, "fictional"):
+                    qa.sign_in(email, "synthetic-password")
+                request.assert_not_called()
+        self.assertTrue(qa.fictional_email("QA+test@moneyreboot.example.invalid"))
+
+    def test_transport_refuses_redirects_without_forwarding_credentials(self):
+        handler = qa.NoRedirect()
+        original = urllib.request.Request(qa.URL + "/auth/v1/user",
+                                          headers={"Authorization": "Bearer synthetic"})
+        for code in (301, 302, 303, 307, 308):
+            self.assertIsNone(handler.redirect_request(
+                original, None, code, "redirect", {}, "https://other.example/"))
+        self.assertTrue(any(isinstance(h, qa.NoRedirect) for h in qa.OPENER.handlers))
+        with patch.object(qa.OPENER, "open", side_effect=urllib.error.HTTPError(
+                original.full_url, 302, "redirect", {}, None)) as open_request:
+            self.assertEqual((302, None), qa.request("GET", "/auth/v1/user", "synthetic"))
+            self.assertEqual(1, open_request.call_count)
+
+    def test_revoked_membership_leak_is_rejected(self):
+        def broken(method, path, token=None, body=None, returning=False):
+            if path == qa.membership_query(self.A[1]) and token in self.revoked:
+                return 200, [{"user_id": self.A[1]}]
+            return self.api(method, path, token, body, returning)
+        with patch.object(qa, "request", side_effect=broken):
+            with self.assertRaisesRegex(RuntimeError, "retained membership"):
+                qa.revoke_local_session(self.A)
 
 
 if __name__ == "__main__":
