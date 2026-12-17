@@ -40,9 +40,10 @@ func TestBrandedAuthTemplates(t *testing.T) {
 			if err != nil {
 				t.Fatal("invalid confirmation URL")
 			}
-			if tc.kind == "invite" {
-				if outer.String() != app+"/activate.html#invite="+hash || strings.Count(rendered.String(), hash) != 1 {
-					t.Fatal("expected one private invitation fragment on the activation page")
+			if tc.kind == "invite" || tc.kind == "recovery" {
+				path := map[string]string{"invite": "/activate.html#invite=", "recovery": "/auth-confirm.html#recovery="}[tc.kind]
+				if outer.String() != app+path+hash || strings.Count(rendered.String(), hash) != 1 || strings.Contains(rendered.String(), "supabase.co") {
+					t.Fatal("expected one first-party fragment and no provider URL")
 				}
 				return
 			}

@@ -101,10 +101,14 @@ test("a second email opened in the same tab replaces the old pending link", () =
 });
 
 test("emails contain only a first-party confirmation page link and never an external tracking asset", async () => {
-  for (const file of ["confirmation","recovery"]) {
+  for (const [file,path] of Object.entries({
+    confirmation: "/auth-confirm.html#confirmation_url={{ .ConfirmationURL | urlquery }}",
+    recovery: "/auth-confirm.html#recovery={{ .TokenHash }}",
+    invite: "/activate.html#invite={{ .TokenHash }}"
+  })) {
     const html=await readFile(new URL("../supabase/templates/"+file+".html",import.meta.url),"utf8");
     assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]),[
-      "{{ .SiteURL }}/auth-confirm.html#confirmation_url={{ .ConfirmationURL | urlquery }}"
+      "{{ .SiteURL }}" + path
     ]);
     assert.doesNotMatch(html,/<(?:img|script|iframe|form|link)\b/i);
     assert.match(html,/can only be used once/);
@@ -113,4 +117,18 @@ test("emails contain only a first-party confirmation page link and never an exte
   assert.match(page,/name="referrer" content="no-referrer"/);
   assert.match(page,/connect-src 'none'/);
   assert.doesNotMatch(page,/(?:href|src)="https?:/);
+});
+
+test("reset hashes are restricted to one first-party destination and require a click", () => {
+  const reset = "#recovery=" + token;
+  for (const bad of [reset+"&next=https://evil.example", reset+"\n", reset+"0",
+    reset.slice(0,-1), reset+"&recovery="+token, reset.replace("a","z")]) {
+    assert.equal(parseConfirmation(bad,app),null);
+  }
+  assert.equal(parseConfirmation(reset,"https://evil.example"),null);
+  const f = fakeWindow(reset);
+  mountConfirmation(f.win,f.doc);
+  assert.deepEqual(f.calls,[["scrub","/auth-confirm.html"]]);
+  f.nodes["action-continue"].handlers.click();
+  assert.deepEqual(f.calls.at(-1),["navigate",link("recovery")]);
 });

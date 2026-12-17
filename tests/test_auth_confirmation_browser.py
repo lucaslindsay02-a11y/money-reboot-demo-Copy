@@ -85,3 +85,16 @@ class ConfirmationBrowserTest(unittest.TestCase):
         self.assertEqual(self.page.url, PAGE)
         self.assertTrue(all(u.startswith(APP) for u in self.requests))
         self.assertEqual(self.errors, [])
+
+    def test_reset_preview_does_not_redeem_hash(self):
+        token = "a" * 56
+        self.page.goto(PAGE + "#recovery=" + token)
+        button = self.page.get_by_role("button", name="Continue to password reset")
+        expect(button).to_be_enabled()
+        self.assertEqual(self.page.url, PAGE)
+        self.assertFalse(any(AUTH in u or token in u for u in self.requests))
+        self.assertNotIn(token, self.page.content())
+        button.click()
+        href = AUTH + "/auth/v1/verify?" + urlencode({"token":token,"type":"recovery","redirect_to":APP + "/"})
+        self.page.wait_for_url(href)
+        self.assertEqual([u for u in self.requests if u.startswith(AUTH)], [href])

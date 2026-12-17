@@ -9,6 +9,16 @@ export function parseConfirmation(fragment, origin) {
   if (origin !== BETA_ORIGIN || typeof fragment !== "string" ||
       !fragment.startsWith("#") || fragment.length > 4096) return null;
   try {
+    // The reset email carries no provider URL for mail scanners to follow.
+    // Accept only an implicit-flow hash and construct both destinations locally.
+    if (/^#recovery=[a-f0-9]{56}$/.test(fragment) && fragment.length === 66) {
+      const target = new URL("/auth/v1/verify", AUTH_ORIGIN);
+      target.search = new URLSearchParams({
+        token: fragment.slice(10), type: "recovery", redirect_to: BETA_ORIGIN + "/"
+      });
+      return { href: target.href, recovery: true };
+    }
+    // Previously issued confirmation links still use the nested URL format.
     const params = new URLSearchParams(fragment.slice(1));
     if ([...params].length !== 1 || !params.has("confirmation_url")) return null;
     const raw = params.get("confirmation_url");

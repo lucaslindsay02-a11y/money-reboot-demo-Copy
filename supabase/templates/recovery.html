@@ -3,7 +3,7 @@
     <p style="font-size:20px;font-weight:bold;margin:0 0 28px;color:#edf5f0">Money <span style="color:#57e2aa">Reboot</span></p>
     <h1 style="font-size:26px;color:#edf5f0">Reset your password</h1>
     <p style="font-size:16px;line-height:1.6;color:#cbd9d0">Someone requested a password reset for your Money Reboot account. If that was you, continue to choose a new password.</p>
-    <p style="margin:28px 0"><a href="{{ .SiteURL }}/auth-confirm.html#confirmation_url={{ .ConfirmationURL | urlquery }}" style="display:inline-block;padding:14px 22px;background:#57e2aa;color:#10251a;text-decoration:none;font-weight:bold;border-radius:8px">Reset password</a></p>
+    <p style="margin:28px 0"><a href="{{ .SiteURL }}/auth-confirm.html#recovery={{ .TokenHash }}" style="display:inline-block;padding:14px 22px;background:#57e2aa;color:#10251a;text-decoration:none;font-weight:bold;border-radius:8px">Reset password</a></p>
     <p style="font-size:14px;line-height:1.6;color:#cbd9d0">This link is private, expires, and can only be used once. If you didn't request a reset, ignore this email; your password won't change unless you complete the reset.</p>
     <p style="font-size:13px;line-height:1.6;color:#aebfb4">Money Reboot will never ask for your password, banking details or payment information by email.</p>
   </div>
