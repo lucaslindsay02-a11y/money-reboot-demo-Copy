@@ -131,16 +131,29 @@
       return;
     }
     const date = $q('#mr-edit-date').value;
-    data.tx[index] = {
-      ...editing.row, date,
+    const previous = {...editing.row};
+    const updated = {
+      ...previous, date,
       name: $q('#mr-edit-name').value.trim(),
       amount: Number($q('#mr-edit-amount').value),
       type: $q('#mr-edit-type').value,
       category: $q('#mr-edit-category').value
     };
+    data.tx[index] = updated;
     editor.close();
-    if (date.slice(0,7) !== monthEl.value) monthEl.value = date.slice(0,7);
-    if (save()) toast('Transaction updated');
+    const editedMonth = date.slice(0,7);
+    if (editedMonth !== monthEl.value) monthEl.value = editedMonth;
+    const savedRow = JSON.stringify(updated);
+    if (save()) toast('Transaction updated', () => {
+      const current = data.tx.indexOf(updated);
+      if (current === -1 || JSON.stringify(updated) !== savedRow) {
+        toast('Cannot undo. The transaction has changed or was removed.');
+        return;
+      }
+      data.tx[current] = previous;
+      if (monthEl.value === editedMonth) monthEl.value = previous.date.slice(0,7);
+      if (save()) toast('Transaction edit undone');
+    });
   });
   editor.addEventListener('close', () => {
     if (!editor.open) {
@@ -245,9 +258,22 @@
     if(toastTimer) clearTimeout(toastTimer);
     toastBox.replaceChildren();
     const textNode=document.createElement('span');textNode.textContent=message;toastBox.append(textNode);
-    if(undo){const btn=document.createElement('button');btn.type='button';btn.textContent='Undo';btn.addEventListener('click',()=>undo());toastBox.append(btn);}
+    if (undo) {
+      const plan = data;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Undo';
+      btn.addEventListener('click', () => {
+        if (plan !== data) return toast('Cannot undo. The plan has changed.');
+        undo();
+      }, {once: true});
+      toastBox.append(btn);
+    }
     toastBox.classList.add('visible');
-    toastTimer=setTimeout(()=>toastBox.classList.remove('visible'),8500);
+    toastTimer=setTimeout(() => {
+      toastBox.classList.remove('visible');
+      toastBox.replaceChildren();
+    }, 8500);
   }
 
   const bottomTools = document.createElement('div');

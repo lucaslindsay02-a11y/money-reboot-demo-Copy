@@ -1423,5 +1423,54 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+    def test_42_undo_edit_across_months_and_guard_newer_changes(self):
+        original = self.page.evaluate("""() => {
+          const doc = window.moneyRebootApp.snapshot();
+          const date = document.querySelector('#month').value + '-13';
+          doc.tx = [1, 2].map(n => ({
+            date, name: 'Lunch', type: 'Expense', category: 'Food', amount: 10,
+            manualId: '00000000-0000-4000-8000-00000000000' + n
+          }));
+          window.moneyRebootApp.replaceDocument(doc);
+          return doc.tx;
+        }""")
+        self.open_group("tracking")
+        self.page.locator('#nav button[onclick*="transactions"]').click()
+        edit = self.page.get_by_role("button", name="Edit Lunch", exact=True).last
+        save = self.page.get_by_role("button", name="Save changes", exact=True)
+        undo = self.page.locator("#mr-toast button")
+        month = self.page.locator("#month")
+        start = month.input_value()
+        target = "2031-03" if start != "2031-03" else "2031-04"
+        edit.click()
+        self.page.locator("#mr-edit-date").fill(target + "-05")
+        self.page.locator("#mr-edit-name").fill("Refund")
+        self.page.locator("#mr-edit-type").select_option("Income")
+        self.page.locator("#mr-edit-category").select_option("Other")
+        self.page.locator("#mr-edit-amount").fill("27.99")
+        save.click()
+        expect(month).to_have_value(target)
+        self.page.evaluate("() => { data.tx.reverse(); window.moneyRebootApp.renderCurrent() }")
+        undo.click()
+        expect(month).to_have_value(start)
+        self.assertEqual(self.page.evaluate("window.moneyRebootApp.snapshot().tx"), original[::-1])
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('moneyreset-v1')).tx"), original[::-1])
+
+        edit.click()
+        self.page.locator("#mr-edit-amount").fill("20")
+        save.click()
+        self.page.evaluate("() => { data.tx[1].amount = 30 }")
+        undo.click()
+        expect(self.page.locator("#mr-toast")).to_contain_text("Cannot undo")
+        self.assertEqual(self.page.evaluate("window.moneyRebootApp.snapshot().tx[1].amount"), 30)
+
+        self.page.evaluate("() => window.remove('tx', 0)")
+        self.page.evaluate("() => window.moneyRebootApp.replaceDocument(window.moneyRebootApp.snapshot())")
+        undo.click()
+        expect(self.page.locator("#mr-toast")).to_contain_text("plan has changed")
+        self.assertEqual(self.page.evaluate("window.moneyRebootApp.snapshot().tx.length"), 1)
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
