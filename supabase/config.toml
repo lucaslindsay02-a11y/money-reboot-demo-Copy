@@ -7,3 +7,7 @@ verify_jwt = false
 
 [functions.money-reboot-stripe-webhook]
 verify_jwt = false
+
+# Public requests are throttled. Confirmation and deletion require email capabilities.
+[functions.money-reboot-waitlist]
+verify_jwt = false
