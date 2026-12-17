@@ -57,7 +57,11 @@
     action.hidden=false;
     action.onclick=()=>submit({action:op,token});
   }else{
-    const src=(new URLSearchParams(location.search).get('utm_source')||'direct').toLowerCase();
+    // Preserve the script-free printable guide. Only accept its same-site channel tag.
+    const previous=document.referrer?new URL(document.referrer):null;
+    const guide=previous?.origin===location.origin && previous.pathname==='/payday-checklist.html';
+    const src=(new URLSearchParams(location.search).get('utm_source')||
+      (guide && previous.searchParams.get('utm_source'))||'direct').toLowerCase();
     const source=['instagram','ig','facebook','fb','direct'].includes(src)?src:'other';
     form.onsubmit=e=>{
       e.preventDefault();
