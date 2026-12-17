@@ -5,6 +5,7 @@ import {matchesFamilyPackPrice} from "./family_pack_contract.mjs";
 import {matchesSandboxBasePrice} from "./stripe_sandbox_catalog.mjs";
 import {proposeSubscriptionChange} from "./subscription_change.mjs";
 import {compileRenewalSchedule,paidSubscriptionSnapshot,verifyScheduledRenewal} from "./subscription_renewal_scheduler.mjs";
+import {verifyCompletedRenewal} from "./subscription_renewal_completion.mjs";
 const review=()=>({renewalReady:false,renewalState:"review_required"});
 const denied=()=>({renewalReady:false});
 const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==="object"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;
@@ -24,10 +25,11 @@ export async function readRenewalStatus({auth,reauthenticate,provider,membership
   if(receipt?.eligible!==true)return denied();
   const claim=receipt.claim;
   let context,result;
-  if(claim===null){
+  if(claim===null||claim?.effectiveAt<end){
    context=await loadVerifiedRenewalContext({auth,target:{plan:row.plan==="plus"?"basic":"plus",family:false},provider,membershipStore,clock});
    const proposal=proposeSubscriptionChange(context);
    paidSubscriptionSnapshot(context.subscription,proposal);
+   if(claim!==null)await verifyCompletedRenewal({claim,context,provider});
    result={renewalReady:true,renewalState:"available"};
   }else{
    if(claim?.status!=="scheduled"||!id(claim.scheduleId,"sub_sched_")||claim.effectiveAt!==end)return review();

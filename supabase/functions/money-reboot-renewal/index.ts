@@ -3,6 +3,7 @@
 import postgres from "npm:postgres@3.4.7";
 import {createRenewalRuntime} from "../../../billing/subscription_renewal_runtime.mjs";
 const permittedSql=new Set([
+ "select money_reboot_private.complete_renewal_claim($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::text,$7::timestamptz,$8::timestamptz,$9::timestamptz) as value",
  "select money_reboot_private.read_renewal_claim_receipt($1::uuid,$2::uuid,$3::text,$4::timestamptz) as value",
  "select money_reboot_private.store_renewal_quote($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::timestamptz,$7::timestamptz,$8::jsonb) as value",
  "select money_reboot_private.load_renewal_quote($1::uuid,$2::uuid,$3::uuid) as value",
@@ -22,7 +23,7 @@ const handler=createRenewalRuntime({
   // does not support prepared statements. SSL must verify the certificate.
   const sql=postgres(workerUrl,{max:1,prepare:false,ssl:{rejectUnauthorized:true},connect_timeout:5,idle_timeout:10,max_lifetime:60});
   return async (statement:string,params:unknown[])=>{
-   if(!permittedSql.has(statement)||!Array.isArray(params)||params.length>8)throw Error("renewal_query_denied");
+   if(!permittedSql.has(statement)||!Array.isArray(params)||params.length>9)throw Error("renewal_query_denied");
    return await sql.begin(async tx=>{
     // Verify the actual DB session identity, not just the URL's username.
     const role=await tx`select current_user as name`;

@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/family_pack_contract.test.mjs tests/family_pack_renewal.test.mjs tests/family_pack_payment_evidence.test.mjs tests/subscription_change.test.mjs tests/subscription_renewal_quote.test.mjs tests/subscription_renewal_scheduler.test.mjs tests/subscription_renewal_http.test.mjs tests/subscription_renewal_ui.test.mjs tests/subscription_renewal_runtime.test.mjs
+      - run: node --test tests/family_pack_contract.test.mjs tests/family_pack_renewal.test.mjs tests/family_pack_payment_evidence.test.mjs tests/subscription_change.test.mjs tests/subscription_renewal_quote.test.mjs tests/subscription_renewal_scheduler.test.mjs tests/subscription_renewal_http.test.mjs tests/subscription_renewal_ui.test.mjs tests/subscription_renewal_runtime.test.mjs tests/subscription_renewal_completion.test.mjs
 
   staged-webhook-database:
     runs-on: ubuntu-latest
@@ -53,3 +53,5 @@ jobs:
           run_sql < tests/subscription_renewal_claim_security.sql
           run_sql < supabase/migrations/20261216234816_stage_renewal_private_worker_and_qa_allowlist.sql
           run_sql < tests/subscription_renewal_worker_security.sql
+          run_sql < docs/staging/subscription-renewal-completion.sql
+          run_sql < tests/subscription_renewal_completion_security.sql

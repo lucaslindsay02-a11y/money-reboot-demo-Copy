@@ -1,3 +1,4 @@
+import {verifyCompletedRenewal} from "./subscription_renewal_completion.mjs";
 // Staged authenticated Sandbox HTTP handler; not hosted or enabled.
 // The only browser inputs are target plan/family or exact public consent.
 // Dependencies must be created server-side, including the QA-only allowlist,
@@ -48,6 +49,13 @@ export function createSandboxRenewalHandler({enabled=false,origin,qaUserId,authe
     // Detect unsupported subscription settings before storing a quote or
     // asking the fictional customer for confirmation.
     paidSubscriptionSnapshot(context.subscription,record.proposal);
+    const receipt=await store.readReceipt({userId:auth.userId,sessionId:auth.sessionId,subscriptionId:context.subscriptionId,effectiveAt:record.proposal.effectiveAt});
+    if(receipt?.eligible!==true)return reply(409,{error:"renewal_quote_unavailable"});
+    if(receipt.claim!==null){
+     const proof=await verifyCompletedRenewal({claim:receipt.claim,context,provider});
+     const fresh=await load({plan:input.targetPlan,family:input.targetFamily});
+     if(JSON.stringify(paidSubscriptionSnapshot(fresh.subscription,record.proposal))!==JSON.stringify(paidSubscriptionSnapshot(context.subscription,record.proposal))||fresh.verifiedMembership.periodEnd!==proof.periodEnd||await store.completePrior({userId:auth.userId,sessionId:auth.sessionId,subscriptionId:context.subscriptionId,proof})!==true)return reply(409,{error:"renewal_quote_unavailable"});
+    }
     if(await store.saveQuote(record)!==true)return reply(409,{error:"renewal_quote_unavailable"});
     return reply(200,{quote:publicRenewalQuote(record)});
    }

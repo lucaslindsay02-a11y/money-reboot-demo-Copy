@@ -30,6 +30,10 @@ export function createRenewalStore({query,enabled=false}={}){
    if(value?.eligible!==true||!Object.hasOwn(value,"claim")||value.claim!==null&&(typeof value.claim!=="object"||value.claim?.record?.ownerId!==userId||value.claim.record?.proposal?.subscriptionId!==subscriptionId))throw fail("renewal_store_unavailable");
    return value;
   },
+  async completePrior({userId,sessionId,subscriptionId,proof}){
+   if(!uuid(userId)||!uuid(sessionId)||!uuid(proof?.quoteId)||!/^sub_[A-Za-z0-9_]+$/.test(subscriptionId)||!/^sub_sched_[A-Za-z0-9_]+$/.test(proof?.scheduleId)||!/^in_[A-Za-z0-9_]+$/.test(proof?.invoiceId))throw fail("renewal_store_unavailable");
+   return await one("select money_reboot_private.complete_renewal_claim($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::text,$7::timestamptz,$8::timestamptz,$9::timestamptz) as value",[proof.quoteId,userId,sessionId,subscriptionId,proof.scheduleId,proof.invoiceId,stamp(proof.periodStart),stamp(proof.periodEnd),stamp(proof.terminalAt)])===true;
+  },
   async reserve({key,intent,expiresAt}){
    return await one("select money_reboot_private.reserve_renewal_claim($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::timestamptz,$7::timestamptz,$8::jsonb) as value",[...keys(key),intent.subscriptionId,intent.expectedInvoiceId,stamp(intent.effectiveAt),stamp(expiresAt),JSON.stringify(intent)])===true;
   },
