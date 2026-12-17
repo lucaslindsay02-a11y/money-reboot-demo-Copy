@@ -34,3 +34,8 @@ supabase/.branches/
 
 .DS_Store
 Thumbs.db
+
+
+# Local static deployment output
+dist/
+.dist-build-*/
