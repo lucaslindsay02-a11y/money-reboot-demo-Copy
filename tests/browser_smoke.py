@@ -1355,8 +1355,9 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         result=self.page.evaluate("""async () => {
           const {prepareManualTransactionIds,needsManualTransactionIds}=await import('/cloud/supabase_document_store.mjs?v=20261217-manual-ids1');
           const original=window.moneyRebootApp.snapshot();
-          const legacy={...original,tx:[{name:"Identity QA groceries",amount:12.34,date:"2026-12-13",type:"Expense",category:"Food"},
-            {name:"Identity QA groceries",amount:12.34,date:"2026-12-13",type:"Expense",category:"Food"}]};
+          const date=document.querySelector("#month").value+"-13";
+          const legacy=window.moneyRebootValidateBackup({...original,tx:[{name:"Identity QA groceries",amount:12.34,date,type:"Expense",category:"Food"},
+            {name:"Identity QA groceries",amount:12.34,date,type:"Expense",category:"Food"}]});
           const before=JSON.stringify(legacy);
           const next=prepareManualTransactionIds(legacy).document;
           const clean=window.moneyRebootValidateBackup(next);
@@ -1371,7 +1372,6 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assertRegex(result["ids"][0],r"^[0-9a-f-]{36}$")
         self.open_group("tracking")
         self.page.locator('#nav button[onclick*="transactions"]').click()
-        self.page.locator("#month").fill("2026-12")
         self.page.get_by_role("button",name="Edit Identity QA groceries").first.click()
         self.page.locator("#mr-edit-amount").fill("13.45")
         self.page.get_by_role("button",name="Save changes",exact=True).click()
