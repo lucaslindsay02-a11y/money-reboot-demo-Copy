@@ -66,6 +66,18 @@ class ConfirmationBrowserTest(unittest.TestCase):
                 self.assertEqual([u for u in self.requests if u.startswith(AUTH)],[href])
                 self.assertEqual(self.errors, [])
 
+    def test_new_email_in_same_tab_uses_new_link(self):
+        self.page.goto(PAGE)
+        expect(self.page.get_by_role("heading", name="This link is unavailable")).to_be_visible()
+        href = AUTH + "/auth/v1/verify?" + urlencode({"token":TOKEN,"type":"recovery","redirect_to":APP + "/"})
+        self.page.goto(PAGE+"#confirmation_url="+quote(href, safe=""))
+        expect(self.page.get_by_role("heading", name="Reset your password")).to_be_visible()
+        self.assertEqual(self.page.url, PAGE)
+        self.assertFalse(any(AUTH in url or TOKEN in url for url in self.requests))
+        self.page.get_by_role("button", name="Continue to password reset").click()
+        self.page.wait_for_url(href)
+        self.assertEqual([u for u in self.requests if u.startswith(AUTH)],[href])
+
     def test_unsafe_link_stays_local(self):
         self.page.goto(PAGE+"#confirmation_url="+quote("https://evil.example/verify",safe=""))
         expect(self.page.get_by_role("heading", name="This link is unavailable")).to_be_visible()

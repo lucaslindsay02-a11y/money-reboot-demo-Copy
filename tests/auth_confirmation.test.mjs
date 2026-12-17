@@ -86,6 +86,20 @@ test("invalid query links, history scrub failure, and pagehide fail closed", () 
   assert.equal(f.calls.filter(x=>x[0]==="navigate").length,0);
 });
 
+test("a second email opened in the same tab replaces the old pending link", () => {
+  const f=fakeWindow(fragment(link("email")));
+  mountConfirmation(f.win,f.doc);
+  const next=link("recovery").replace(token,"b".repeat(56));
+  f.win.location.hash=fragment(next);
+  f.events.hashchange();
+  assert.equal(f.nodes["action-title"].textContent,"Reset your password");
+  f.nodes["action-continue"].handlers.click();
+  assert.deepEqual(f.calls.filter(x=>x[0]==="navigate"),[["navigate",next]]);
+  f.win.location.hash="#invalid";
+  f.events.hashchange();
+  assert.equal(f.nodes["action-continue"].hidden,true);
+});
+
 test("emails contain only a first-party confirmation page link and never an external tracking asset", async () => {
   for (const file of ["confirmation","recovery"]) {
     const html=await readFile(new URL("../supabase/templates/"+file+".html",import.meta.url),"utf8");

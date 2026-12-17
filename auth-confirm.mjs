@@ -36,12 +36,6 @@ export function mountConfirmation(win, doc) {
   const detail = doc.getElementById("action-detail");
   const button = doc.getElementById("action-continue");
   let pending = null;
-  try {
-    if (!win.location.search) pending = parseConfirmation(win.location.hash, win.location.origin);
-    // Never retain a one-time value in history or storage. If scrubbing fails,
-    // fail closed; the original email can be opened again in a suitable browser.
-    win.history.replaceState(null, "", win.location.pathname);
-  } catch { pending = null; }
   function unavailable() {
     pending = null;
     button.hidden = true;
@@ -49,14 +43,25 @@ export function mountConfirmation(win, doc) {
     title.textContent = "This link is unavailable";
     detail.textContent = "Open the latest Money Reboot email, or return to the app and request a new confirmation or password reset.";
   }
-  if (!pending) { unavailable(); return; }
-  title.textContent = pending.recovery ? "Reset your password" : "Confirm your email";
-  detail.textContent = pending.recovery
-    ? "Continue only if you requested a password reset. You’ll return to Money Reboot to choose a new password."
-    : "Continue only if you created this account. You’ll return to Money Reboot after confirming your email.";
-  button.textContent = pending.recovery ? "Continue to password reset" : "Confirm email";
-  button.hidden = false;
-  button.disabled = false;
+  function readNewLink() {
+    // Reopening a newer email in the same tab may be a hash-only navigation.
+    // Always clear any previous pending token before handling a new fragment.
+    pending = null;
+    try {
+      if (!win.location.search) pending = parseConfirmation(win.location.hash, win.location.origin);
+      win.history.replaceState(null, "", win.location.pathname);
+    } catch { pending = null; }
+    if (!pending) { unavailable(); return; }
+    title.textContent = pending.recovery ? "Reset your password" : "Confirm your email";
+    detail.textContent = pending.recovery
+      ? "Continue only if you requested a password reset. You’ll return to Money Reboot to choose a new password."
+      : "Continue only if you created this account. You’ll return to Money Reboot after confirming your email.";
+    button.textContent = pending.recovery ? "Continue to password reset" : "Confirm email";
+    button.hidden = false;
+    button.disabled = false;
+  }
+  win.addEventListener("hashchange", readNewLink);
+  readNewLink();
   button.addEventListener("click", () => {
     if (!pending) return;
     const {href} = pending;
@@ -67,7 +72,7 @@ export function mountConfirmation(win, doc) {
     win.location.replace(href);
   });
   // A back-forward cached page must not keep a secret or a clickable old link.
-  win.addEventListener("pagehide", unavailable, {once: true});
+  win.addEventListener("pagehide", unavailable);
 }
 
 if (typeof window !== "undefined") mountConfirmation(window, document);
