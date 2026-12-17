@@ -57,7 +57,7 @@ jobs:
         run: go test tests/auth_email_templates_test.go
       - name: Test confirmation page in isolated Chromium
         run: python -m unittest discover -s tests -p test_auth_confirmation_browser.py -v
-      - name: Launch isolated static demo and run browser tests
+      - name: Test public tour and private sign-in on the shipped release
         env:
           MONEY_REBOOT_BASE_URL: http://127.0.0.1:8765
         run: |
@@ -65,7 +65,17 @@ jobs:
           WEB_PID=$!
           trap 'kill "$WEB_PID" 2>/dev/null || true' EXIT
           sleep 2
-          python -m unittest -v tests.browser_smoke tests.test_customer_beta tests.test_waitlist
+          python -m unittest -v tests.test_public_tour tests.test_waitlist
+      - name: Exercise all editing features in a separate local fixture
+        env:
+          MONEY_REBOOT_BASE_URL: http://127.0.0.1:8766
+        run: |
+          node tests/build_editor_fixture.mjs
+          python -m http.server 8766 --bind 127.0.0.1 --directory .editor-fixture &
+          WEB_PID=$!
+          trap 'kill "$WEB_PID" 2>/dev/null || true' EXIT
+          sleep 2
+          python -m unittest -v tests.browser_smoke tests.test_customer_beta
 
 
 

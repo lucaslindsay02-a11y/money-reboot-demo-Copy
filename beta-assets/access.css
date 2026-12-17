@@ -1,0 +1,7 @@
+#beta-access{display:none}
+html[data-locked] body{display:block!important;background:#07140f!important;padding:24px!important;margin:0!important}
+html[data-locked] #beta-access{display:grid;gap:18px;width:min(450px,100%);margin:8vh auto;background:#0f271e;border:1px solid #315748;padding:clamp(18px,5vw,36px);border-radius:22px;font:16px/1.55 system-ui;color:#ebfff3}
+#beta-access h1,#beta-access p{margin:0}
+#beta-access p{color:#bfd3ca}
+#beta-access a{color:#72f4ad;text-align:center}
+#beta-access button{padding:14px;border:0;border-radius:10px;background:#6df0a5;color:#07281a;cursor:pointer;font:700 16px system-ui}

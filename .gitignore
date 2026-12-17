@@ -39,3 +39,4 @@ Thumbs.db
 # Local static deployment output
 dist/
 .dist-build-*/
+.editor-fixture/

@@ -98,6 +98,7 @@ $("#mr-account-toggle").setAttribute("aria-pressed","false");
 }
 function setMode(next){
 if(busy)return;
+if(next==="signup"&&document.documentElement?.hasAttribute("data-customer-beta"))return;
 if(accountBlocked()&&next!=="recovery")return;
 if(next!==mode)clearSensitiveFields();
 mode=next;

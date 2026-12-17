@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PUBLIC_FILES = Object.freeze([
+  "tour.css", "tour.js", "beta-assets/access.css", "beta-assets/access.js",
   "beta.html", "beta-assets/customer.mjs", "beta-assets/start.mjs", "beta-assets/overview.mjs", "beta-assets/expense.mjs", "beta-assets/checking.mjs", "beta-assets/customer.css", "beta-assets/supabase-2.117.1.js", "beta-assets/LICENSE.txt", "activate.html", "beta-assets/activate.mjs",
   "waitlist.html", "waitlist.js", "waitlist-link.js", "index.html", "budget-totals.js", "welcome.html", "payday-checklist.html", "preview-privacy.html",
   "auth-confirm.html", "auth-confirm.css", "auth-confirm.mjs",
@@ -24,6 +25,15 @@ export const PUBLIC_FILES = Object.freeze([
   "billing/subscription_renewal_ui.mjs",
   "cloud/cloud_workspace.css", "cloud/cloud_workspace.mjs", "cloud/supabase_document_store.mjs",
 ]);
+
+function protect(html,academy=false){
+  const gate='<script defer src="beta-assets/access.js"></script>';
+  const sdk=academy?'<script defer src="beta-assets/supabase-2.117.1.js"></script>':'';
+  const locked=html.replace('<html lang="en"', '<html data-locked lang="en"')
+    .replace('</title>', '</title><style>html[data-locked] body>*:not(#beta-access):not(#mr-account-dialog){display:none!important}</style><link rel="stylesheet" href="beta-assets/access.css">'+sdk+gate);
+  if(!locked.includes('<html data-locked')||!locked.includes(gate))throw Error("Missing private route guard");
+  return locked;
+}
 
 const projectRoot = fileURLToPath(new URL("..", import.meta.url));
 export async function buildPublicSite(root = projectRoot) {
@@ -49,17 +59,24 @@ export async function buildPublicSite(root = projectRoot) {
       await mkdir(dirname(destination), { recursive: true });
       await copyFile(join(base, relative), destination);
     }
-    // Build from the same dashboard so both entry points receive editor fixes.
+    // The editable shell must never be copied to the public demo route.
     const entry=join(temporary,"beta.html");
     if((await readFile(entry,"utf8")).includes("<!-- CUSTOMER_BETA_SHELL -->")){
-      const html=(await readFile(join(temporary,"index.html"),"utf8"))
+      const shell=join(base,"scripts/workspace.template");
+      if(!(await lstat(shell)).isFile())throw Error("Invalid workspace template");
+      const html=(await readFile(shell,"utf8"))
         .replace('<html lang="en">','<html lang="en" data-customer-beta><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">')
         .replaceAll("moneyreset-v1","mr-customer-demo-v1")
         .replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js","beta-assets/supabase-2.117.1.js")
         .replace(/<script type="module" src="billing\/stripe_beta_ui[^"]*"><\/script>/,"")
         .replace("</html>",'<link rel="stylesheet" href="beta-assets/customer.css"><script type="module" src="beta-assets/customer.mjs"></script></html>');
       if(!html.includes("data-customer-beta")||html.includes("stripe_beta_ui.js")||!html.includes("beta-assets/supabase-"))throw Error("Unexpected beta dashboard");
-      await writeFile(entry,html);
+      await writeFile(entry,protect(html));
+      for(const file of ["family-learning.html","academy-first-year.html","academy-independence.html"]){
+        const path=join(temporary,file);
+        const contents=(await readFile(path,"utf8")).replace('href="index.html"','href="beta.html"');
+        await writeFile(path,protect(contents,true));
+      }
     }
     // A fresh build cannot accidentally retain a stale/deleted public file.
     await rm(target, { recursive: true, force: true });
