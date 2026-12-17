@@ -1,4 +1,5 @@
-import {amounts,checkout,config,ensure,inspect,origin,portal,preflight} from './checkout.mjs';
+import {verifyKey} from './verify.mjs';
+import {credentialStatus,amounts,checkout,config,ensure,inspect,origin,portal,preflight} from './checkout.mjs';
 import {reconcile} from './reconcile.mjs';
 
 const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,content-type,apikey',
@@ -21,7 +22,7 @@ async function bounded(req,max){
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
   return bytes;
 }
-export function handler({env,setup,catalog}){
+export function handler({env,setup,catalog,consume}){
   // No per-user state is cached. Bound unauthenticated probes to one catalog
   // read per worker per minute. The independent sales switch is never cached.
   let settings,refreshAfter=0;
@@ -33,7 +34,20 @@ export function handler({env,setup,catalog}){
     return settings;
   }
  return async req=>{
-  const webhook=new URL(req.url).pathname.endsWith('/webhook');
+  const path=new URL(req.url).pathname;
+  if(path.endsWith('/verify-key')){
+    const ticket=req.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/i)?.[1];
+    if(req.method!=='POST'||!ticket||req.headers.has('origin'))return reply(403,{});
+    try{
+      if(await consume(ticket)!==true)return reply(403,{});
+      const status=credentialStatus(env);
+      const c=config(env,await readSettings());
+      if(!c)return reply(200,{...status,configured:false});
+      const checks=await verifyKey(setup(c).stripe,c);
+      return reply(200,{...status,configured:true,checks});
+    }catch{return unavailable()}
+  }
+  const webhook=path.endsWith('/webhook');
   if(req.method==='OPTIONS'&&!webhook)return new Response(null,{status:204,headers:cors});
   if(req.method!=='POST'&&!(req.method==='GET'&&!webhook))return reply(405,{});
   if(webhook&&!req.headers.has('stripe-signature'))return reply(400,{});

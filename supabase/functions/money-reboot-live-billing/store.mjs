@@ -30,6 +30,7 @@ export function database(env,request=fetch){
     return rows[0]??null;
   }
   return {
+    consume:ticket=>call('/rest/v1/rpc/money_reboot_consume_key_check',{p_ticket:ticket}),
     async catalog(){
       const rows=await call('/rest/v1/money_reboot_live_catalog?limit=2');
       ensure(Array.isArray(rows)&&rows.length===1);

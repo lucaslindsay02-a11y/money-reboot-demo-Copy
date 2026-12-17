@@ -20,6 +20,10 @@ export function complete(list){
   ensure(list?.has_more===false&&Array.isArray(list.data));
   return list.data;
 }
+export function credentialStatus(env){
+  return {keyPresent:/^rk_live_[a-zA-Z0-9_]{20,}$/.test(env('MONEY_REBOOT_LIVE_STRIPE_KEY')),
+    signingSecretPresent:/^whsec_[a-zA-Z0-9_]{16,}$/.test(env('MONEY_REBOOT_LIVE_WEBHOOK_SECRET'))};
+}
 export function config(env,c){
   try{
     if(!c||!/^acct_[a-zA-Z0-9]+$/.test(c.account)||!/^bpc_[a-zA-Z0-9]+$/.test(c.portal))return null;
@@ -28,7 +32,8 @@ export function config(env,c){
     }
     if(c.basic.price===c.plus.price||c.basic.product===c.plus.product)return null;
     const key=env('MONEY_REBOOT_LIVE_STRIPE_KEY'),secret=env('MONEY_REBOOT_LIVE_WEBHOOK_SECRET');
-    if(!/^rk_live_[a-zA-Z0-9_]{20,}$/.test(key)||!/^whsec_[a-zA-Z0-9_]{16,}$/.test(secret))return null;
+    const status=credentialStatus(env);
+    if(!status.keyPresent||!status.signingSecretPresent)return null;
     return {...c,key,secret,sales:env('MONEY_REBOOT_LIVE_SALES')==='enabled'&&c.termsReviewed===true&&
       c.taxReviewed===true&&/^we_[a-zA-Z0-9]+$/.test(c.endpoint)&&/^txcd_[0-9]{8}$/.test(c.taxCode)&&/^taxreg_[a-zA-Z0-9]+$/.test(c.registration)};
   }catch{return null}

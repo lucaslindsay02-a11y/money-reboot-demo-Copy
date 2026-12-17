@@ -172,3 +172,35 @@ test('missing catalog keeps sales off, configured catalog never exposes keys',as
     assert.deepEqual(await res.json(),{configured:ready,salesConfigured:ready});
   }
 });
+test('key verification consumes one operator ticket, uses only reads and returns no private values',async()=>{
+  const ticket=crypto.randomUUID();
+  const {stripe}=fixture();
+  const consumeSet=new Set([ticket]);
+  const run=handler({env,catalog:async()=>cfg,consume:async t=>consumeSet.delete(t),setup:()=>({stripe})});
+  const noRecords=async params=>{
+    assert.deepEqual(params,{created:{lt:60},limit:1});
+    return list();
+  };
+  for(const r of [stripe.charges,stripe.disputes,stripe.invoicePayments,stripe.checkout.sessions,
+    stripe.subscriptions,stripe.radar.earlyFraudWarnings])r.list=noRecords;
+  stripe.tax.registrations.list=async()=>list();
+  stripe.disputes.list=async()=>{throw Object.assign(Error('sensitive diagnostic'),{statusCode:403})};
+  const req=(token,extras={})=>new Request('https://example.invalid/verify-key',
+    {method:'POST',headers:{Authorization:'Bearer '+token,...extras}});
+  assert.equal((await run(req(ticket,{origin}))).status,403);
+  assert.equal((await run(req(crypto.randomUUID()))).status,403);
+  const res=await run(req(ticket));
+  assert.equal(res.status,200);
+  const output=await res.json();
+  assert.deepEqual(output,{configured:true,signingSecretPresent:true,keyPresent:true,checks:{
+    merchant:'ok',basic:'ok',plus:'ok',portal:'ok',webhook:'ok',taxSettings:'ok',taxRegistrations:'ok',
+    checkout:'ok',subscriptions:'ok',invoices:'ok',charges:'ok',disputes:'permission',warnings:'ok'}});
+  assert.equal((await run(req(ticket))).status,403);
+});
+test('operator check never queries customer or catalog resources on an account mismatch',async()=>{
+  const {stripe}=fixture();
+  stripe.accounts.retrieve=async()=>({id:'acct_wrong'});
+  const run=handler({env,catalog:async()=>cfg,consume:async()=>true,setup:()=>({stripe})});
+  const res=await run(new Request('https://example.invalid/verify-key',{method:'POST',headers:{authorization:'Bearer '+crypto.randomUUID()}}));
+  assert.deepEqual((await res.json()).checks,{merchant:'mismatch'});
+});

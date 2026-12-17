@@ -26,3 +26,20 @@ Keep MONEY_REBOOT_LIVE_SALES unset during setup. Never put API keys, signing sec
 - To stop new sales, unset only MONEY_REBOOT_LIVE_SALES. Keep the webhook, credential configuration and customer portal active for existing subscribers. Separately reconcile already open Stripe sessions and outstanding payments. This switch does not cancel existing subscriptions, stop renewals, or expire checkout sessions already issued.
 - The server-only checkout record prevents silently deleting the underlying user while billing is unresolved. Before account removal, end billing as authorized, verify terminal provider state and handle the ledger under the approved retention policy.
 - Run `node --test tests/live_billing.test.mjs`, `deno run --no-lock tests/live_signature.deno.mjs` and the public browser suite. The rollback-only SQL regression is in supabase/tests/live_checkout.sql. These tests use fictional data and do not establish production readiness.
+
+## Restricted key verification
+
+Use an account-level restricted key for the Money Reboot server. Use the live account's API keys page and select custom permissions. Only Checkout Sessions and Customer Portal Sessions need write access. If Stripe groups portal configuration and sessions, use Customer Portal write. The remaining calls need read permissions.
+
+| Stripe resource | Required access |
+|---|---|
+| Own account and customer portal configurations | Read |
+| Prices, products, subscriptions, invoices | Read |
+| Charges and refunds, payment disputes | Read |
+| Tax settings, registrations, webhook endpoints | Read |
+
+Keep other permissions off. The early fraud warning endpoint uses charge read and the invoice payments endpoint uses invoice read. Confirm against the [Stripe permission reference](https://docs.stripe.com/keys/permissions-reference) when editing a key. Never grant the app payout, transfer or refund write permissions.
+
+An operator can run a read-only credential check while sales and webhook delivery are paused. Issue one ticket from the administrative SQL connection using `insert into public.money_reboot_key_check default values returning ticket`. Keep it private and immediately use it as the bearer authorization for a server-side POST to the live billing function's /verify-key path. Do not use a browser, query parameter or Stripe credential to authorize this request. The server consumes each ticket atomically. Access expires in two minutes. Delete any abandoned expired entries during maintenance.
+
+The report identifies secret format and read checks. It contains no credentials or customer data. A merchant mismatch stops the check before any further API operations. Transaction-related lookups are limited to the first minute of 1970, before Stripe existed. The test cannot validate creation of Checkout or Portal sessions or verify the webhook signing secret against a real event. It never changes billing settings or sales access.
