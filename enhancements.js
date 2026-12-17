@@ -172,16 +172,21 @@
     editor.showModal();
     $q('#mr-edit-name').focus();
   }
+  // The manual editor must only receive records from data.tx. Sample rows
+  // are projected from the same decisions used to compute monthly spending.
+  let sampleExpenses = [];
   function applyTransactionFilter() {
     const month = monthEl.value;
     const query = ($q('#mr-tx-search')?.value || '').trim().toLowerCase();
     const type = $q('#mr-tx-filter')?.value || 'all';
     const matchingMonth = data.tx.filter(t=>String(t.date).startsWith(month));
-    const rows = $all('#transactions tr');
+    const rows = $all('#transactions tr:not([data-sample-expense])');
+    const matches = record => (type === 'all' || record.type === type) &&
+      [record.name,record.category,record.date].some(s=>String(s).toLowerCase().includes(query));
     let count = 0;
     rows.forEach((row,i) => {
       const record = matchingMonth[i]; if (!record) return;
-      const match = (type === 'all' || record.type === type) && [record.name,record.category,record.date].some(s=>String(s).toLowerCase().includes(query));
+      const match = matches(record);
       row.hidden = !match; if (match) count++;
       if (!$q('.mr-edit-tx',row)) {
         const btn = document.createElement('button'); btn.type = 'button'; btn.className='mr-edit-tx'; btn.textContent = 'Edit'; btn.setAttribute('aria-label',`Edit ${record.name}`);
@@ -189,7 +194,11 @@
         row.lastElementChild?.prepend(btn);
       }
     });
-    if ($q('#mr-tx-count')) $q('#mr-tx-count').textContent = `${count} of ${matchingMonth.length} shown`;
+    $all('#transactions tr[data-sample-expense]').forEach((row,i)=>{
+      row.hidden = !matches(sampleExpenses[i]);
+      if (!row.hidden) count++;
+    });
+    if ($q('#mr-tx-count')) $q('#mr-tx-count').textContent = `${count} of ${matchingMonth.length + sampleExpenses.length} shown`;
   }
 
   function monthOffset(key, offset) {
@@ -199,7 +208,21 @@
   }
   function updateDashboard() {
     const m = monthEl.value;
-    const {income, spending:spend, categories:spentByCat} = window.moneyRebootBudget(data.tx,m);
+    const totals = window.moneyRebootBudget(data.tx,m);
+    const {income, spending:spend, categories:spentByCat} = totals;
+    sampleExpenses = totals.sampleExpenses || [];
+    for (const item of sampleExpenses) {
+      const row = $q('#transactions').insertRow();
+      row.dataset.sampleExpense = '';
+      row.insertCell().innerHTML = `${esc(item.name)}<br><small>${esc(item.date)} · ${esc(item.category)} · Sample checking</small>`;
+      row.insertCell().textContent = '-' + money(item.amount);
+      const review = document.createElement('button');
+      review.type = 'button';
+      review.textContent = 'Review';
+      review.setAttribute('aria-label', 'Review ' + item.name);
+      review.onclick = () => $q('#beta-review')?.click();
+      row.insertCell().append(review);
+    }
     const limits = data.budget[m]||{};
     const over = Object.entries(limits).filter(([cat,limit])=>(spentByCat[cat]||0)>Number(limit));
     const alerts = [];
@@ -223,8 +246,8 @@
     const labels = months.map(key=>new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,1).toLocaleString('en-US',{month:'short'}));
     $q('#mr-history').setAttribute('aria-label',`Income and spending from ${months[0]} to ${months[5]}`);
     $q('#mr-history').innerHTML=`<div class="mr-month-bars">${values.map((v,i)=>`<div class="mr-month-bar" title="${esc(v.key)}: Income ${money(v.inc)}, Spending ${money(v.exp)}"><div class="mr-barpair"><div class="mr-column" style="height:${Math.max(3,(v.inc/max)*100)}%"></div><div class="mr-column expense" style="height:${Math.max(3,(v.exp/max)*100)}%"></div></div><span class="mr-month-label">${labels[i]}</span></div>`).join('')}</div>`;
-    const recent=data.tx.filter(t=>String(t.date).startsWith(m)).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4);
-    $q('#mr-recent').innerHTML=recent.length?recent.map(t=>`<div class="mr-recent-row"><div><b>${esc(t.name)}</b><br><span>${esc(t.date)} · ${esc(t.category)}</span></div><strong class="${t.type==='Income'?'green':'danger'}">${t.type==='Income'?'+':'−'}${money(t.amount)}</strong></div>`).join(''):'<div class="mr-empty">No entries this month yet. Use “Add transaction” to get started.</div>';
+    const recent=data.tx.filter(t=>String(t.date).startsWith(m)).concat(sampleExpenses).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4);
+    $q('#mr-recent').innerHTML=recent.length?recent.map(t=>`<div class="mr-recent-row"><div><b>${esc(t.name)}</b><br><span>${esc(t.date)} · ${esc(t.category)}${sampleExpenses.includes(t)?' · Sample checking':''}</span></div><strong class="${t.type==='Income'?'green':'danger'}">${t.type==='Income'?'+':'−'}${money(t.amount)}</strong></div>`).join(''):'<div class="mr-empty">No entries this month yet. Use “Add transaction” to get started.</div>';
     const goals=data.goal.slice(0,4);
     $q('#mr-savings').innerHTML=goals.length?goals.map(g=>`<div style="margin:12px 0"><div class="mr-recent-row" style="padding:4px 0;border:0"><b>${esc(g.name)}</b><span>${money(g.saved)} / ${money(g.target)}</span></div>${bar(Number(g.saved)/Math.max(Number(g.target),.01)*100)}</div>`).join(''):'<div class="mr-empty">No savings goals yet. Add a sample goal to track your progress.</div>';
   }

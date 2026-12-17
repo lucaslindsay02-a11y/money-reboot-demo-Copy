@@ -180,10 +180,11 @@ function alertItems({categories:exp, spending:sum, income},m){
  const alerts=[];
  for(const [cat,value] of Object.entries(budget)){
   const limit=num(value),spent=exp[cat]||0;
-  if(!Number.isFinite(limit))continue;
-  if(spent>limit+.005){
+  // Compare whole cents so an exact 80% does not fall below the threshold.
+  const usedCents=Math.round(spent*100),limitCents=Math.round(limit*100);
+  if(usedCents>limitCents){
     alerts.push({kind:"high",title:`${cat}: ${usd(spent-limit)} over your limit`,detail:`You entered ${usd(spent)} of ${cat.toLowerCase()} spending against a ${usd(limit)} budget.`,page:"budgets",action:"Review budget"});
-  }else if(limit>0&&spent>=.8*limit&&spent>0){
+  }else if(limitCents>0&&usedCents*5>=limitCents*4){
     alerts.push({kind:"near",title:`${cat}: ${Math.round(spent/limit*100)}% of your budget used`,detail:`You have ${usd(limit-spent)} left within the ${usd(limit)} limit you set.`,page:"budgets",action:"View category"});
   }
  }
@@ -229,7 +230,9 @@ function renderReview(){
  }else{
   $("#mr5-month-story").textContent=inc===0?
     `You recorded ${usd(out)} in expenses, but no income for this month. Add an income entry before interpreting the difference.`:
-    difference>=0?
+    difference===0?
+    `Income and spending matched at ${usd(inc)} this month.`:
+    difference>0?
     `You recorded ${usd(inc)} of income and ${usd(out)} of expenses. Income exceeded recorded spending by ${usd(difference)}. This is not your bank balance or money automatically saved.`:
     `You recorded ${usd(inc)} of income and ${usd(out)} of expenses. Spending was ${usd(-difference)} higher than income. Start by reviewing the largest expense categories.`;
   const goals=Array.isArray(data.goal)?data.goal:[];

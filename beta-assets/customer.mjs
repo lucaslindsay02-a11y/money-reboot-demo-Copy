@@ -30,7 +30,7 @@ window.moneyRebootBudget=(rows,month,limits)=>{
  if(!bank||bank.month!==month)return original(rows,month,limits);
  const extra=separate(data.tx,bank);
  const result=original([...rows,...extra],month,limits);
- return {...result,bankIncome:0,bankSpending:original(extra,month).spending};
+ return {...result,sampleExpenses:extra,bankIncome:0,bankSpending:original(extra,month).spending};
 };
 let previousContext;
 function draw(){
