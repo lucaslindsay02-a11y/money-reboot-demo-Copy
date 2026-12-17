@@ -132,7 +132,7 @@ class PublicTour(unittest.TestCase):
                 payload=req.request.post_data_json
                 calls.append(payload)
                 req.fulfill(json=state if payload["action"]=="status" else {"url":dest},headers=headers)
-            elif url.hostname=="checkout.stripe.com":
+            elif url.hostname in ("checkout.stripe.com","billing.stripe.com"):
                 req.fulfill(status=200,content_type="text/plain",body="Fictional Checkout")
             elif url.path.endswith('supabase-2.117.1.js'):
                 req.fallback()
@@ -175,6 +175,13 @@ class PublicTour(unittest.TestCase):
         expect(p.locator('#metrics')).to_be_visible()
         expect(p.locator('#mr-top-account-actions #member-manage')).to_be_visible()
         self.assertTrue(p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+        dest="https://billing.stripe.com/p/session?secret="
+        p.locator('#member-manage').click()
+        expect(p.locator('#member-manage')).to_contain_text('Retry')
+        dest="https://billing.stripe.com/p/session?secret=synthetic"
+        p.locator('#member-manage').click()
+        expect(p).to_have_url(dest)
+        self.assertEqual(calls[-1],{"action":"portal"})
 
     def test_paid_access(self):
         p=self.p

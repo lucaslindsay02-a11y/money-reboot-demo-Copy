@@ -115,7 +115,17 @@ test('delinquent customer can manage but cannot pay twice',async()=>{
  assert.equal((await inspect(f.stripe,f.row,c)).state,'manage');
  await assert.rejects(checkout(f));
  assert.match((await portal(f)).url,/billing.stripe.com/);
- f.sub.customer='cus_other';await assert.rejects(portal(f));
+ const send=url=>f.stripe.billingPortal.sessions.create=async params=>({...live,...params,url});
+ const route='https://billing.stripe.com/p/session?secret=synthetic';
+ send(route);assert.equal((await portal(f)).url,route);
+ for(const url of ['https://billing.stripe.com/p/session','https://billing.stripe.com/p/session?secret=',
+  'https://billing.stripe.com/p/session?secret=one&secret=two',
+  'https://billing.stripe.com.attacker.invalid/p/session?secret=fake',
+  'https://user@billing.stripe.com/p/session?secret=fake',
+  'https://billing.stripe.com/p/sessionXYZ?secret=fake']){
+   send(url);await assert.rejects(portal(f));
+ }
+ send(route);f.sub.customer='cus_other';await assert.rejects(portal(f));
 });
 test('no session replay or unrelated Stripe objects can unlock a workspace',async()=>{
  const f=fixture();

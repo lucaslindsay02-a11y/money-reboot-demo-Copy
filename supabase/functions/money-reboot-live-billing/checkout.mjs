@@ -143,6 +143,15 @@ export async function checkout({stripe,c,db,user,row,plan,verify}){
   ensure(current?.attempt===row.attempt&&current.session_id===s.id&&!current.subscription_id);
   return destination(s);
 }
+// Stripe returns either a path token or a session secret in the query.
+// Never log these URLs or attach them to error messages.
+function isBillingPortal(url){
+  if(url.origin!=='https://billing.stripe.com'||url.username||url.password)return false;
+  if(/^\/p\/session\/[^/]+$/.test(url.pathname))return true;
+  const secrets=url.searchParams.getAll('secret');
+  return url.pathname==='/p/session'&&secrets.length===1&&secrets[0].trim().length>0;
+}
+
 export async function portal({stripe,c,db,user,row,verify}){
   ensure(row?.user_id===user.id&&row.customer_id&&row.subscription_id);
   await Promise.all([account(stripe,c),portalConfig(stripe,c)]);
@@ -152,7 +161,7 @@ export async function portal({stripe,c,db,user,row,verify}){
   const s=await stripe.billingPortal.sessions.create({customer:row.customer_id,configuration:c.portal,return_url:returnUrl});
   const url=new URL(s.url);
   ensure(s.livemode===true&&ref(s.customer)===row.customer_id&&ref(s.configuration)===c.portal&&
-    s.return_url===returnUrl&&url.origin==='https://billing.stripe.com'&&!url.username&&!url.password&&url.pathname.startsWith('/p/session/'));
+    s.return_url===returnUrl&&isBillingPortal(url));
   await verify();
   ensure((await db.load(user.id))?.attempt===row.attempt);
   return {url:s.url};

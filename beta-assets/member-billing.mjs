@@ -3,6 +3,15 @@
 const endpoint='https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-reboot-live-billing';
 const origin='https://mymoneyreboot.com';
 const plans=[['basic','Basic',699],['plus','Plus',1199]];
+// Stripe returns either a path token or a session secret in the query.
+// Never log these URLs or attach them to error messages.
+function isBillingPortal(url){
+  if(url.origin!=='https://billing.stripe.com'||url.username||url.password)return false;
+  if(/^\/p\/session\/[^/]+$/.test(url.pathname))return true;
+  const secrets=url.searchParams.getAll('secret');
+  return url.pathname==='/p/session'&&secrets.length===1&&secrets[0].trim().length>0;
+}
+
 export function connectBilling(client,gate,panel){
   let version=0,bound=null,timer,attempts=0;
   const title=gate.querySelector('h1'),copy=gate.querySelector('p');
@@ -46,7 +55,7 @@ export function connectBilling(client,gate,panel){
       try{
         const reply=await call(body);
         const url=new URL(reply.url);
-        const safe=body.action==='portal'?url.origin==='https://billing.stripe.com'&&url.pathname.startsWith('/p/session/'):
+        const safe=body.action==='portal'?isBillingPortal(url):
           url.origin==='https://checkout.stripe.com'&&/^\/[cg]\/pay\/cs_live_[a-zA-Z0-9]+$/.test(url.pathname);
         if(!safe||url.username||url.password)throw Error('Destination unavailable');
         await check();
