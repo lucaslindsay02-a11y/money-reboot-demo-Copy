@@ -358,6 +358,43 @@ test("two-item webhook uses atomic Family CAS only with explicit sandbox flag",a
  f.state.charges.data[0].amount_refunded=299;await f.deliver();assert.equal(f.applied.at(-1).p_status,"active");assert.equal(f.applied.at(-1).p_family_eligible,false);
  f.state.charges.data[0].amount_refunded=998;await f.deliver();assert.equal(f.applied.at(-1).p_status,"inactive");assert.equal(f.applied.at(-1).p_family_eligible,false);
 });
+test("modern scheduled Plus-to-Basic Family renewal declines, recovers the same invoice, and ignores stale event order",async()=>{
+ const f=webhookFixture(familyEnv);addFamily(f);
+ const {state:s,applied}=f,plus={...price,id:catalog.plans.plus.priceId,product:catalog.plans.plus.productId,unit_amount:1199};
+ const firstInvoice="in_paid_plus_prior",renewedInvoice="in_failed_then_recovered";
+ // Actual Endive object graph: nested invoice subscription/line pricing fields.
+ const invoiceEvent=id=>({id,parent:{type:"subscription_details",subscription_details:{subscription:subID}}});
+ function modernLines(){
+  s.invoice.lines=list(s.sub.items.data.map(item=>({
+   parent:{type:"subscription_item_details",subscription_item_details:{subscription:subID,subscription_item:item.id,proration:false}},
+   pricing:{type:"price_details",price_details:{price:item.price.id}},quantity:1,amount:item.price.unit_amount,
+   period:{start:item.current_period_start,end:item.current_period_end}
+  })));
+ }
+ s.item.price=plus;s.sub.metadata.money_reboot_plan="plus";s.invoice.id=firstInvoice;delete s.invoice.subscription;
+ s.invoice.parent=invoiceEvent(firstInvoice).parent;s.invoice.amount_paid=1498;s.payments.data[0].invoice=firstInvoice;s.payments.data[0].amount_paid=1498;s.charges.data[0].amount_captured=1498;modernLines();
+ assert.equal((await f.deliver("invoice.paid",invoiceEvent(firstInvoice))).status,200);
+ assert.equal(applied.at(-1).p_plan,"plus");assert.equal(applied.at(-1).p_status,"active");assert.equal(applied.at(-1).p_family_eligible,true);
+ // Plan metadata and items move immediately, but failed payment cannot grant a new term.
+ s.item.price=price;s.sub.metadata.money_reboot_plan="basic";s.sub.status="past_due";
+ s.invoice.id=renewedInvoice;s.invoice.status="open";s.invoice.amount_paid=0;s.invoice.amount_remaining=998;s.invoice.billing_reason="subscription_cycle";
+ s.payments.data[0].invoice=renewedInvoice;s.payments.data[0].amount_paid=0;s.payments.data[0].status="open";
+ s.charges.data[0].paid=false;s.charges.data[0].captured=false;s.charges.data[0].status="failed";s.charges.data[0].amount_captured=0;modernLines();
+ assert.equal((await f.deliver("invoice.payment_failed",invoiceEvent(renewedInvoice))).status,200);
+ assert.equal(applied.at(-1).p_plan,"basic");assert.equal(applied.at(-1).p_status,"past_due");assert.equal(applied.at(-1).p_family_eligible,false);
+ // A delayed prior paid event re-fetches current Stripe state instead of granting Plus.
+ assert.equal((await f.deliver("invoice.paid",invoiceEvent(firstInvoice))).status,200);
+ assert.equal(applied.at(-1).p_status,"past_due");assert.equal(applied.at(-1).p_family_eligible,false);
+ s.sub.status="active";s.invoice.status="paid";s.invoice.amount_paid=998;s.invoice.amount_remaining=0;
+ s.payments.data[0].amount_paid=998;s.payments.data[0].status="paid";
+ const originalFailed={...s.charges.data[0]},successful={...originalFailed,id:"ch_recovered",paid:true,captured:true,status:"succeeded",amount_captured:998};
+ s.charges=list([originalFailed,successful]);
+ assert.equal((await f.deliver("invoice.paid",invoiceEvent(renewedInvoice))).status,200);
+ assert.equal(applied.at(-1).p_plan,"basic");assert.equal(applied.at(-1).p_status,"active");assert.equal(applied.at(-1).p_family_eligible,true);
+ // Delayed failure event after recovery cannot revoke a now-paid current invoice.
+ assert.equal((await f.deliver("invoice.payment_failed",invoiceEvent(renewedInvoice))).status,200);
+ assert.equal(applied.at(-1).p_status,"active");assert.equal(applied.at(-1).p_family_eligible,true);
+});
 test("removing Family or receiving a base-only invoice never grants Family access",async()=>{
  const f=webhookFixture(familyEnv);addFamily(f);f.state.invoice.lines.data.pop();f.state.invoice.amount_paid=699;f.state.payments.data[0].amount_paid=699;f.state.charges.data[0].amount_captured=699;
  await f.deliver();assert.equal(f.applied.at(-1).p_status,"active");assert.equal(f.applied.at(-1).p_family_eligible,false);
