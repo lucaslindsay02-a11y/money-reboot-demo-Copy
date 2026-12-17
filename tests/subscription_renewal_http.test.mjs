@@ -168,3 +168,17 @@ test("Supabase request adapter verifies provider identity and live session, deni
  gate=false;assert.equal(await a.authenticate(req(goodClaims)),null);
  for(const patch of [{exp:nowSeconds},{is_anonymous:true},{role:"anon"},{sub:"bad"},{session_id:"bad"}])assert.equal(await a.authenticate(req({...goodClaims,...patch})),null);
 });
+test("modern renewal credentials preserve user JWT and never authorize admin calls with a secret bearer",async()=>{
+ const calls=[];
+ const publicKey="sb_publishable_fixture",adminKey="sb_secret_fixture";
+ const jwt=["e30",Buffer.from(JSON.stringify({sub:uid,session_id:sessionId,role:"authenticated",exp:nowSeconds+60,is_anonymous:false})).toString("base64url"),"signature"].join(".");
+ const a=createRenewalSupabaseAdapters({enabled:true,url:"https://fixture.supabase.co",publicKey,adminKey,clock:()=>nowSeconds,fetchImpl:async(path,init)=>{
+  calls.push({path,headers:init.headers});
+  const value=path.endsWith("/auth/v1/user")?{id:uid,role:"authenticated",is_anonymous:false,email_confirmed_at:new Date().toISOString()}:path.includes("has_current_session")?true:path.includes("memberships")?[{user_id:uid,plan:"plus"}]:[];
+  return {ok:true,json:async()=>value};
+ }});
+ assert.deepEqual(await a.authenticate(request({}, {headers:{authorization:"Bearer "+jwt}})),auth);
+ assert.equal((await a.membershipStore.getCurrent(uid,sessionId)).pending_closure,false);
+ for(const c of calls.slice(0,2)){assert.equal(c.headers.apikey,publicKey);assert.equal(c.headers.Authorization,"Bearer "+jwt);}
+ for(const c of calls.slice(2)){assert.equal(c.headers.apikey,adminKey);assert.equal(c.headers.Authorization,undefined);}
+});

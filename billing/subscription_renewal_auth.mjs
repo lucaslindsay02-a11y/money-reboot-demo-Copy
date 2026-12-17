@@ -1,6 +1,7 @@
 // Staged Supabase adapters. Never use user_metadata for authorization.
 // Auth /user + existing current-session RPC validate the exact access token.
 // The service key is used only to read the trusted membership and closure state.
+import {supabaseAdminHeaders} from "../supabase/functions/_shared/supabase_server_keys.mjs";
 const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x);
 const fail=()=>Object.assign(Error("renewal_auth_unavailable"),{code:"renewal_auth_unavailable"});
 function decodeClaims(token){
@@ -8,8 +9,9 @@ function decodeClaims(token){
 }
 export function createRenewalSupabaseAdapters({url,publicKey,adminKey,enabled=false,fetchImpl=globalThis.fetch,clock=()=>Math.floor(Date.now()/1000)}={}){
  if(enabled!==true||typeof document!=="undefined"||typeof url!=="string"||!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||typeof publicKey!=="string"||!publicKey||typeof adminKey!=="string"||!adminKey||publicKey===adminKey||typeof fetchImpl!=="function")throw fail();
+ const adminHeaders=supabaseAdminHeaders(adminKey);
  const api=async(path,headers,body)=>{
-  try{const res=await fetchImpl(url+path,{method:body===undefined?"GET":"POST",headers:{"Content-Type":"application/json",...headers},body:body===undefined?undefined:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(10000)});
+  try{const res=await fetchImpl(url+path,{method:body===undefined?"GET":"POST",headers:{"Content-Type":"application/json",...headers},body:body===undefined?undefined:JSON.stringify(body),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)});
    if(!res.ok){if(res.status===401||res.status===403)return null;throw fail();}return await res.json();
   }catch{throw fail();}
  };
@@ -27,7 +29,6 @@ export function createRenewalSupabaseAdapters({url,publicKey,adminKey,enabled=fa
  const membershipStore=Object.freeze({
   async getCurrent(userId,sessionId){
    if(!uuid(userId)||!uuid(sessionId))throw fail();
-   const adminHeaders={"apikey":adminKey,Authorization:"Bearer "+adminKey};
    const where="&user_id=eq."+encodeURIComponent(userId)+"&limit=2";
    const [rows,closure]=await Promise.all([
     api("/rest/v1/money_reboot_memberships?select=user_id,plan,status,billing_mode,current_period_end,verified_at,stripe_customer_id,stripe_subscription_id"+where,adminHeaders),

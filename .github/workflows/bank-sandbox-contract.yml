@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/bank_transaction_sync.test.mjs tests/bank_sandbox_store.test.mjs tests/bank_sandbox_smoke.test.mjs tests/bank_link_contract.test.mjs tests/bank_lifecycle_contract.test.mjs
+      - run: node --test tests/bank_transaction_sync.test.mjs tests/bank_sandbox_store.test.mjs tests/bank_sandbox_smoke.test.mjs tests/bank_link_contract.test.mjs tests/bank_lifecycle_contract.test.mjs tests/supabase_server_keys.test.mjs
   integrated-bank-journey:
     runs-on: ubuntu-24.04
     steps:

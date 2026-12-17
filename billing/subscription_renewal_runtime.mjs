@@ -4,6 +4,7 @@ import {createRenewalSupabaseAdapters} from "./subscription_renewal_auth.mjs";
 import {createSandboxRenewalStripeClient} from "./subscription_renewal_stripe.mjs";
 import {createRenewalStore} from "./subscription_renewal_store.mjs";
 import {createSandboxRenewalHandler} from "./subscription_renewal_http.mjs";
+import {selectSupabaseServerKeys} from "../supabase/functions/_shared/supabase_server_keys.mjs";
 const PROJECT="abgkkvkcslezrmbqxbht";
 export const RENEWAL_ORIGIN="https://money-reboot-demo.onrender.com";
 const ROLE="money_reboot_renewal_worker";
@@ -26,9 +27,9 @@ export function createRenewalRuntime({env,connect,fetchImpl=globalThis.fetch,clo
   if(env("MONEY_REBOOT_RENEWAL_SANDBOX_ENABLED")!=="true")return disabled();
   const qaUserId=env("MONEY_REBOOT_RENEWAL_SANDBOX_USER_ID"),qaFamilyUserId=env("MONEY_REBOOT_TEST_FAMILY_QA_USER_ID");
   if(!uuid(qaUserId)||qaFamilyUserId!==qaUserId||env("MONEY_REBOOT_TEST_FAMILY_ENABLED")!=="true"||env("MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED")!=="true"||env("MONEY_REBOOT_TEST_WEBHOOK_ENABLED")!=="true")return disabled();
-  const url=env("SUPABASE_URL"),publicKey=env("SUPABASE_ANON_KEY"),adminKey=env("SUPABASE_SERVICE_ROLE_KEY"),key=env("MONEY_REBOOT_STRIPE_TEST_KEY"),dbUrl=workerDbUrl(env("MONEY_REBOOT_RENEWAL_WORKER_DB_URL"));
-  if(url!=="https://"+PROJECT+".supabase.co"||!dbUrl||typeof publicKey!=="string"||!publicKey||typeof adminKey!=="string"||!adminKey||publicKey===adminKey||!/^(sk|rk)_test_[A-Za-z0-9_]+$/.test(key??""))return disabled();
-  const {authenticate,membershipStore}=createRenewalSupabaseAdapters({url,publicKey,adminKey,enabled:true,fetchImpl,clock});
+  const url=env("SUPABASE_URL"),keys=selectSupabaseServerKeys(env),key=env("MONEY_REBOOT_STRIPE_TEST_KEY"),dbUrl=workerDbUrl(env("MONEY_REBOOT_RENEWAL_WORKER_DB_URL"));
+  if(url!=="https://"+PROJECT+".supabase.co"||!dbUrl||!keys||!/^(sk|rk)_test_[A-Za-z0-9_]+$/.test(key??""))return disabled();
+  const {authenticate,membershipStore}=createRenewalSupabaseAdapters({url,...keys,enabled:true,fetchImpl,clock});
   const provider=createSandboxRenewalStripeClient({key,enabled:true,fetchImpl});
   // connect must be lazy and use the restricted role and TLS. Role/schema
   // proof is required before each privileged call. No DDL or generic SQL route.

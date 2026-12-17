@@ -37,3 +37,12 @@ test("unavailable worker fails closed, with no raw credential in response",async
  const res=await handler(new Request("https://fixture.invalid",{method:"POST",headers:{origin:RENEWAL_ORIGIN}}));
  assert.equal(res.status,403);assert.deepEqual(await res.json(),{error:"renewal_disabled"});
 });
+test("modern Supabase defaults configure the restricted worker without legacy keys",async()=>{
+ const modern={SUPABASE_ANON_KEY:undefined,SUPABASE_SERVICE_ROLE_KEY:undefined,SUPABASE_PUBLISHABLE_KEYS:'{"default":"sb_publishable_fixture"}',SUPABASE_SECRET_KEYS:'{"default":"sb_secret_fixture"}'};
+ const f=build(modern);assert.deepEqual(f.counts(),{connects:1,queries:0,requests:0});
+ const res=await f.handler(f.req());assert.equal(res.status,403);assert.deepEqual(await res.json(),{error:"renewal_denied"});
+ for(const bad of [{SUPABASE_SECRET_KEYS:"{}"},{SUPABASE_PUBLISHABLE_KEYS:'{"default":"sb_secret_wrong"}'}]){
+  const g=build({...modern,...bad,SUPABASE_ANON_KEY:"legacy-public",SUPABASE_SERVICE_ROLE_KEY:"legacy-admin"});
+  assert.equal((await g.handler(g.req())).status,403);assert.deepEqual(g.counts(),{connects:0,queries:0,requests:0});
+ }
+});
