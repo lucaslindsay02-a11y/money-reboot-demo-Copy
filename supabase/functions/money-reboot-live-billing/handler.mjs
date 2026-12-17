@@ -21,15 +21,25 @@ async function bounded(req,max){
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
   return bytes;
 }
-export function handler({env,setup}){
+export function handler({env,setup,catalog}){
+  // No per-user state is cached. Bound unauthenticated probes to one catalog
+  // read per worker per minute. The independent sales switch is never cached.
+  let settings,refreshAfter=0;
+  async function readSettings(){
+    if(!settings||Date.now()>=refreshAfter){
+      refreshAfter=Date.now()+60000;
+      settings=Promise.resolve().then(catalog).catch(()=>null);
+    }
+    return settings;
+  }
  return async req=>{
   const webhook=new URL(req.url).pathname.endsWith('/webhook');
   if(req.method==='OPTIONS'&&!webhook)return new Response(null,{status:204,headers:cors});
   if(req.method!=='POST'&&!(req.method==='GET'&&!webhook))return reply(405,{});
   if(webhook&&!req.headers.has('stripe-signature'))return reply(400,{});
   if(!webhook&&req.method==='POST'&&req.headers.get('origin')!==origin)return reply(403,{});
-  const c=config(env);
-  if(req.method==='GET')return reply(200,{salesConfigured:c?.sales===true});
+  const c=config(env,await readSettings());
+  if(req.method==='GET')return reply(200,{configured:!!c,salesConfigured:c?.sales===true});
   if(!c)return unavailable();
   try{
     const {db,stripe,parseEvent}=setup(c);

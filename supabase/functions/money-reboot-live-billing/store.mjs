@@ -30,6 +30,14 @@ export function database(env,request=fetch){
     return rows[0]??null;
   }
   return {
+    async catalog(){
+      const rows=await call('/rest/v1/money_reboot_live_catalog?limit=2');
+      ensure(Array.isArray(rows)&&rows.length===1);
+      const r=rows[0];
+      return {account:r.account_id,portal:r.portal_id,endpoint:r.endpoint_id,
+        basic:{product:r.basic_product,price:r.basic_price},plus:{product:r.plus_product,price:r.plus_price},
+        taxCode:r.tax_code,registration:r.registration_id,taxReviewed:r.tax_reviewed,termsReviewed:r.terms_reviewed};
+    },
     find,load:id=>find('user_id',id),
     async authenticate(auth){
       ensure(/^Bearer \S+$/.test(auth));

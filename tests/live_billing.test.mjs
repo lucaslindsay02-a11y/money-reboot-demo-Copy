@@ -8,11 +8,11 @@ import {database} from '../supabase/functions/money-reboot-live-billing/store.mj
 const user={id:crypto.randomUUID(),email:'example@example.invalid'};
 const cfg={endpoint:'we_test',account:'acct_qa',portal:'bpc_qa',basic:{price:'price_basic',product:'prod_basic'},
   plus:{price:'price_plus',product:'prod_plus'},taxReviewed:true,termsReviewed:true,taxCode:'txcd_00000000',registration:'taxreg_qa'};
-const values={MONEY_REBOOT_LIVE_CONFIG:JSON.stringify(cfg),MONEY_REBOOT_LIVE_SALES:'enabled',
+const values={MONEY_REBOOT_LIVE_SALES:'enabled',
  MONEY_REBOOT_LIVE_STRIPE_KEY:['rk','live','x'.repeat(24)].join('_'),
  MONEY_REBOOT_LIVE_WEBHOOK_SECRET:['whsec','a'.repeat(20)].join('_')};
 const env=k=>values[k];
-const c=config(env);
+const c=config(env,cfg);
 const list=(...data)=>({data,has_more:false});
 const live={livemode:true};
 const now=Math.floor(Date.now()/1000);
@@ -40,7 +40,7 @@ function fixture(){
  const payment={...live,invoice:invoice.id,currency:'usd',amount_paid:754,status:'paid',payment:{type:'payment_intent',payment_intent:'pi_demo'}};
  const stripe={
   webhookEndpoints:{retrieve:async()=>({...live,id:c.endpoint,url:webhookUrl,status:'enabled',
-    api_version:'2026-11-18.endive',enabled_events:[...events]})},
+    api_version:'2026-09-30.endive',enabled_events:[...events]})},
   accounts:{retrieve:async()=>({id:c.account,charges_enabled:true,payouts_enabled:true,details_submitted:true})},
   billingPortal:{configurations:{retrieve:async()=>({...live,active:true,id:c.portal,features:{
    subscription_cancel:{enabled:true,mode:'at_period_end'},payment_method_update:{enabled:true},subscription_update:{enabled:false}}})},
@@ -57,15 +57,19 @@ function fixture(){
 }
 test('live gate rejects sandbox credentials and requires explicit sales and tax approval',()=>{
  assert.equal(config(()=>undefined),null);
- assert.equal(config(k=>k.endsWith('KEY')?'test':env(k)),null);
- assert.equal(config(k=>k.endsWith('SALES')?'off':env(k)).sales,false);
- assert.equal(config(k=>k.endsWith('CONFIG')?JSON.stringify({...cfg,taxReviewed:false}):env(k)).sales,false);
+ assert.equal(config(k=>k.endsWith('KEY')?'test':env(k),cfg),null);
+ assert.equal(config(k=>k.endsWith('SALES')?'off':env(k),cfg).sales,false);
+ assert.equal(config(env,{...cfg,taxReviewed:false}).sales,false);
  assert.equal(c.sales,true);
 });
 test('preflight checks merchant, verified catalog, tax, payout and portal readiness',async()=>{
  const f=fixture();await preflight(f.stripe,c);
  for(const mutate of [
    s=>s.webhookEndpoints.retrieve=async()=>({...live,id:c.endpoint,status:'disabled'}),
+   s=>s.webhookEndpoints.retrieve=async()=>({...live,id:c.endpoint,status:'enabled',url:webhookUrl,
+     api_version:'2026-09-30.endive',enabled_events:[...events].filter(type=>type!=='invoice.paid')}),
+   s=>s.webhookEndpoints.retrieve=async()=>({...live,id:c.endpoint,status:'enabled',url:webhookUrl,
+     api_version:'2024-06-20',enabled_events:[...events]}),
    s=>s.accounts.retrieve=async()=>({id:'acct_other'}),
    s=>s.prices.retrieve=async()=>({...price('basic'),unit_amount:100}),
    s=>s.tax.settings.retrieve=async()=>({...live,status:'pending'}),
@@ -142,7 +146,7 @@ for(const [name,mutate,status='inactive'] of [
 test('no write on incomplete evidence, revoked sessions or modified requests',async()=>{
  const f=fixture();f.stripe.charges.list=async()=>({has_more:true,data:[]});
  await assert.rejects(reconcile(f,event));assert.equal(f.writes.length,0);
- const run=handler({env,setup:()=>f});
+ const run=handler({env,catalog:()=>cfg,setup:()=>f});
  const req=(body,site=origin)=>new Request('https://example.invalid/billing',{method:'POST',headers:{origin:site},body:JSON.stringify(body)});
  const body={action:'checkout',plan:'basic',currency:'usd',interval:'month',cents:699};
  assert.equal((await run(req({...body,cents:399}))).status,400);
@@ -160,4 +164,11 @@ test('no admin credential is sent when authenticating user or checking session',
   return Response.json(url.endsWith('/user')?{...user,email_confirmed_at:'2026-12-01',role:'authenticated'}:false);
  });
  await assert.rejects(db.authenticate('Bearer client'),/Unverified/);
+});
+test('missing catalog keeps sales off, configured catalog never exposes keys',async()=>{
+  for(const [read,ready] of [[async()=>{throw Error('unavailable')},false],[async()=>cfg,true]]){
+    const run=handler({env,catalog:read,setup:()=>{throw Error('should not instantiate')}});
+    const res=await run(new Request('https://example.invalid/billing'));
+    assert.deepEqual(await res.json(),{configured:ready,salesConfigured:ready});
+  }
 });

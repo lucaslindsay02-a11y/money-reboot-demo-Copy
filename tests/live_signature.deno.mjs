@@ -3,10 +3,15 @@
 import {createHmac} from 'node:crypto';
 const secret='whsec_'+crypto.randomUUID().replaceAll('-','');
 const cfg={account:'acct_fake',portal:'bpc_fake',basic:{price:'price_1',product:'prod_1'},plus:{price:'price_2',product:'prod_2'}};
-const vars={MONEY_REBOOT_LIVE_CONFIG:JSON.stringify(cfg),MONEY_REBOOT_LIVE_WEBHOOK_SECRET:secret,
+const vars={MONEY_REBOOT_LIVE_WEBHOOK_SECRET:secret,
   MONEY_REBOOT_LIVE_STRIPE_KEY:['rk','live',crypto.randomUUID().replaceAll('-','')].join('_'),
   SUPABASE_URL:'https://abgkkvkcslezrmbqxbht.supabase.co',SUPABASE_ANON_KEY:'fake',SUPABASE_SERVICE_ROLE_KEY:'fake'};
 Deno.env.get=name=>vars[name];
+globalThis.fetch=async url=>{
+  if(url!==vars.SUPABASE_URL+'/rest/v1/money_reboot_live_catalog?limit=2')throw Error('Unexpected request');
+  return Response.json([{account_id:cfg.account,portal_id:cfg.portal,basic_product:cfg.basic.product,
+    basic_price:cfg.basic.price,plus_product:cfg.plus.product,plus_price:cfg.plus.price}]);
+};
 let handle;
 Deno.serve=fn=>{handle=fn};
 await import('../supabase/functions/money-reboot-live-billing/index.js');

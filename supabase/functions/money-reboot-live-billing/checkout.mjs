@@ -7,6 +7,9 @@ export const events=new Set([
  'invoice.marked_uncollectible','charge.refunded','charge.dispute.created','charge.dispute.updated',
  'charge.dispute.closed','radar.early_fraud_warning.created','radar.early_fraud_warning.updated'
 ]);
+// Stripe sends a pinned event snapshot. Only its type and object IDs are
+// used for routing. Payment evidence is retrieved on the SDK's API version.
+export const eventVersion='2026-09-30.endive';
 export const webhookUrl='https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-reboot-live-billing/webhook';
 export const origin='https://mymoneyreboot.com';
 export const returnUrl=origin+'/app.html';
@@ -17,9 +20,8 @@ export function complete(list){
   ensure(list?.has_more===false&&Array.isArray(list.data));
   return list.data;
 }
-export function config(env){
+export function config(env,c){
   try{
-    const c=JSON.parse(env('MONEY_REBOOT_LIVE_CONFIG')||'null');
     if(!c||!/^acct_[a-zA-Z0-9]+$/.test(c.account)||!/^bpc_[a-zA-Z0-9]+$/.test(c.portal))return null;
     for(const tier of Object.keys(amounts)){
       if(!/^price_[a-zA-Z0-9]+$/.test(c[tier]?.price)||!/^prod_[a-zA-Z0-9]+$/.test(c[tier]?.product))return null;
@@ -61,7 +63,7 @@ export async function preflight(stripe,c){
     })
   ]);
   ensure(hook.id===c.endpoint&&hook.livemode===true&&hook.status==='enabled'&&hook.url===webhookUrl&&
-    hook.api_version==='2026-11-18.endive'&&Array.isArray(hook.enabled_events)&&[...events].every(type=>hook.enabled_events.includes(type)));
+    hook.api_version===eventVersion&&Array.isArray(hook.enabled_events)&&[...events].every(type=>hook.enabled_events.includes(type)));
   ensure(a.charges_enabled===true&&a.payouts_enabled===true&&a.details_submitted===true&&
     settings.livemode===true&&settings.status==='active'&&registration.id===c.registration&&
     registration.livemode===true&&registration.status==='active');
