@@ -15,6 +15,7 @@ const env=k=>values[k];
 const c=config(env,cfg);
 const list=(...data)=>({data,has_more:false});
 const live={livemode:true};
+const registration={...live,id:c.registration,status:'active',country:'US',country_options:{us:{state:'TX',type:'state_sales_tax'}}};
 const now=Math.floor(Date.now()/1000);
 const start=now-100,end=now+2600000;
 const event={...live,id:'evt_demo',type:'invoice.paid',data:{object:{parent:{subscription_details:{subscription:'sub_demo'}}}}};
@@ -45,7 +46,7 @@ function fixture(){
   billingPortal:{configurations:{retrieve:async()=>({...live,active:true,id:c.portal,features:{
    subscription_cancel:{enabled:true,mode:'at_period_end'},payment_method_update:{enabled:true},subscription_update:{enabled:false}}})},
    sessions:{create:async params=>({...live,...params,url:'https://billing.stripe.com/p/session/example'})}},
-  tax:{settings:{retrieve:async()=>({...live,status:'active'})},registrations:{retrieve:async()=>({...live,id:c.registration,status:'active'})}},
+  tax:{settings:{retrieve:async()=>({...live,status:'active'})},registrations:{retrieve:async()=>registration}},
   prices:{retrieve:async id=>price(id.slice(6))},
   checkout:{sessions:{retrieve:async()=>session}},subscriptions:{retrieve:async()=>sub,list:async()=>list(sub)},
   invoicePayments:{list:async()=>list(payment)},charges:{list:async()=>list(charge),retrieve:async()=>charge},
@@ -60,6 +61,8 @@ test('live gate rejects sandbox credentials and requires explicit sales and tax 
  assert.equal(config(k=>k.endsWith('KEY')?'test':env(k),cfg),null);
  assert.equal(config(k=>k.endsWith('SALES')?'off':env(k),cfg).sales,false);
  assert.equal(config(env,{...cfg,taxReviewed:false}).sales,false);
+ assert.equal(config(env,{...cfg,termsReviewed:false}).sales,false);
+ assert.equal(config(env,{...cfg,registration:null}).sales,false);
  assert.equal(c.sales,true);
 });
 test('preflight checks merchant, verified catalog, tax, payout and portal readiness',async()=>{
@@ -73,10 +76,21 @@ test('preflight checks merchant, verified catalog, tax, payout and portal readin
    s=>s.accounts.retrieve=async()=>({id:'acct_other'}),
    s=>s.prices.retrieve=async()=>({...price('basic'),unit_amount:100}),
    s=>s.tax.settings.retrieve=async()=>({...live,status:'pending'}),
-   s=>s.tax.registrations.retrieve=async()=>({...live,id:c.registration,status:'expired'}),
+   s=>s.tax.registrations.retrieve=async()=>({...registration,status:'expired'}),
    s=>s.billingPortal.configurations.retrieve=async()=>({active:false})
  ]){
   const {stripe}=fixture();mutate(stripe);await assert.rejects(preflight(stripe,c));
+ }
+});
+test('checkout requires this merchant’s active live Texas sales tax registration',async()=>{
+ for(const change of [
+  {livemode:false},{country:'CA'},{country_options:null},{id:'taxreg_other'},
+  {country_options:{us:{state:'FL',type:'state_sales_tax'}}},
+  {country_options:{us:{state:'TX',type:'state_communications_tax'}}}
+ ]){
+  const {stripe}=fixture();
+  stripe.tax.registrations.retrieve=async()=>({...registration,...change});
+  await assert.rejects(preflight(stripe,c));
  }
 });
 test('first checkout ties a single reusable session to authenticated owner and approved price',async()=>{
@@ -84,7 +98,7 @@ test('first checkout ties a single reusable session to authenticated owner and a
  f.row=null;
  let created=0;
  f.db.reserve=async(id,tier,version)=>{assert.equal(id,user.id);assert.equal(tier,'basic');assert.equal(version,null);return hold};
- Object.assign(f.session,{subscription:null,customer:null,status:'open',payment_status:'unpaid',expires_at:now+1000,
+ Object.assign(f.session,{consent_collection:{terms_of_service:'required'},subscription:null,customer:null,status:'open',payment_status:'unpaid',expires_at:now+1000,
   url:'https://checkout.stripe.com/c/pay/cs_live_demo#safe'});
  f.stripe.checkout.sessions.create=async(params,opts)=>{
    created++;assert.equal(params.line_items[0].price,c.basic.price);
@@ -99,6 +113,11 @@ test('first checkout ties a single reusable session to authenticated owner and a
  f.row=hold;
  assert.equal((await checkout(f)).url,f.session.url);
  assert.equal(created,1);
+ f.session.consent_collection=null;
+ await assert.rejects(checkout(f));
+ f.session.consent_collection={terms_of_service:'none'};
+ await assert.rejects(checkout(f));
+ f.session.consent_collection.terms_of_service='required';
  f.session.url='https://checkout.stripe.com/g/pay/cs_live_demo#safe';
  assert.equal((await checkout(f)).url,f.session.url);
  for(const dest of ['attacker.invalid/c/pay/cs_live_demo','checkout.stripe.com/g/pay/cs_live_other',

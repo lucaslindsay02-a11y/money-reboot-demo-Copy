@@ -71,7 +71,8 @@ export async function preflight(stripe,c){
     hook.api_version===eventVersion&&Array.isArray(hook.enabled_events)&&[...events].every(type=>hook.enabled_events.includes(type)));
   ensure(a.charges_enabled===true&&a.payouts_enabled===true&&a.details_submitted===true&&
     settings.livemode===true&&settings.status==='active'&&registration.id===c.registration&&
-    registration.livemode===true&&registration.status==='active');
+    registration.livemode===true&&registration.status==='active'&&registration.country==='US'&&
+    registration.country_options?.us?.state==='TX'&&registration.country_options.us.type==='state_sales_tax');
 }
 export function validateSession(s,row,c){
   ensure(s?.livemode===true&&/^cs_live_[a-zA-Z0-9]+$/.test(s.id)&&s.mode==='subscription'&&
@@ -91,6 +92,7 @@ export async function sessionFor(stripe,row,c){
 function destination(s){
   const url=new URL(s.url);
   ensure(s.status==='open'&&s.payment_status==='unpaid'&&!s.subscription&&s.expires_at>Date.now()/1000&&
+    s.consent_collection?.terms_of_service==='required'&&
     url.origin==='https://checkout.stripe.com'&&!url.username&&!url.password&&
     (url.pathname==='/c/pay/'+s.id||url.pathname==='/g/pay/'+s.id));
   return {url:s.url};
