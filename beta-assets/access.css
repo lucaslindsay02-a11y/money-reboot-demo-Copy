@@ -5,3 +5,6 @@ html[data-locked] #beta-access{display:grid;gap:18px;width:min(450px,100%);margi
 #beta-access p{color:#bfd3ca}
 #beta-access a{color:#72f4ad;text-align:center}
 #beta-access button{padding:14px;border:0;border-radius:10px;background:#6df0a5;color:#07281a;cursor:pointer;font:700 16px system-ui}
+#beta-access [hidden],html[data-locked] #mr-privacy-plan-tools,html[data-locked] #mr-privacy-title+p{display:none!important}
+html[data-locked] #mr-account-privacy[open]{display:block!important}
+#beta-access button+button{background:transparent;border:1px solid #517666;color:#dbfaec}

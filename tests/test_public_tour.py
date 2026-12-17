@@ -1,5 +1,7 @@
 """Run against the exact deployable site. Never submit real data or credentials."""
 import os
+import subprocess
+import json
 import unittest
 from playwright.sync_api import sync_playwright,expect
 
@@ -82,7 +84,10 @@ class PublicTour(unittest.TestCase):
         p.keyboard.press("Escape")
         expect(p.locator("#metrics")).to_be_hidden()
 
-    def test_session_verification(self):
+    def fixture(self):
+        payload=subprocess.check_output(['node','scripts/workspace-release.mjs'],text=True)
+        self.p.add_init_script('window.fixtureSource='+json.dumps(json.loads(payload)['source'])+';')
+
         p=self.p
         # Replace only the SDK with a deterministic fake. A local session alone cannot unlock the beta.
         p.route("**/beta-assets/supabase-2.117.1.js",lambda r:r.fulfill(content_type="text/javascript",body="""
@@ -93,13 +98,84 @@ class PublicTour(unittest.TestCase):
             async getSession(){return {data:{session}}},
             async getUser(){return {data:{user:verified?user:null}}},
             async signOut(){session=null;events.forEach(fn=>fn('SIGNED_OUT',null));return {}}
+          },async rpc(name,args){
+            if(name!=='money_reboot_workspace_access')return {error:true};
+            if(window.fixtureTier==='error')throw Error('unavailable');
+            if(!window.fixtureTier)return {data:null};
+            return {data:{tier:window.fixtureTier,owner:'test',ttl:window.fixtureTtl||60,source:window.fixtureSource}};
           },from(){return {
             select(){return this},eq(){return this},setHeader(){return this},
             async maybeSingle(){return {data:null}},insert(row){this.row=row;return this},
             async single(){return {data:{...this.row,revision:1,created_at:'2026-12-01T00:00:00Z'}}}
           }}})};
-          window.verifyFixture=()=>{session={user,access_token:'fixture'};verified=true;events.forEach(fn=>fn('SIGNED_IN',session))};
+          window.verifyFixture=(tier='beta')=>{window.fixtureTier=tier;session={user,access_token:'fixture'};verified=true;events.forEach(fn=>fn('SIGNED_IN',session))};
         """))
+    def test_paid_access(self):
+        p=self.p
+        self.fixture()
+        p.goto(BASE+'/app.html')
+        for tier in [None,'beta','error','basic','plus']:
+            p.evaluate('tier=>verifyFixture(tier)',tier)
+            if tier in ('basic','plus'):
+                expect(p.locator('#metrics')).to_be_visible()
+            else:
+                expect(p.locator('#beta-access h1')).to_have_text('Subscription required' if tier is None else 'Access check unavailable')
+                self.assertFalse(p.evaluate('!!window.moneyRebootApp'))
+                expect(p.locator('#budget')).to_have_count(0)
+        p.evaluate('verifyFixture(null)')
+        expect(p.locator('#beta-access')).to_be_visible()
+        expect(p.locator('#metrics')).to_have_count(0)
+
+    def test_expiry_and_integrity(self):
+        p=self.p
+        self.fixture()
+        p.goto(BASE+'/app.html')
+        p.evaluate("window.fixtureSource+=' ';verifyFixture('plus')")
+        expect(p.locator('#beta-access h1')).to_have_text('Access check unavailable')
+        self.assertFalse(p.evaluate('!!window.moneyRebootApp'))
+        p.evaluate("window.fixtureSource=window.fixtureSource.slice(0,-1);window.fixtureTtl=3;verifyFixture('plus')")
+        expect(p.locator('#metrics')).to_be_visible()
+        expect(p.locator('#metrics')).to_be_hidden()
+        expect(p.locator('#beta-access')).to_be_visible()
+
+    def test_income_shares(self):
+        p=self.p
+        p.set_viewport_size({'width':375,'height':820})
+        p.goto(BASE+'/#budget')
+        expect(p.locator('.income-shares')).to_contain_text('53.5%')
+        expect(p.locator('.income-shares li').first).to_contain_text('28.8%')
+        expect(p.locator('.income-shares li').last).to_contain_text('$2,420')
+        self.fixture()
+        p.goto(BASE+'/beta.html')
+        p.evaluate("verifyFixture()")
+        expect(p.locator('#metrics')).to_be_visible()
+        p.evaluate('''() => {
+          const m=document.getElementById('month').value;
+          window.monthUnderTest=m;
+          data.tx=[]; data.budget={[m]:{Housing:1200,Food:400}};render();
+          document.querySelector('#mr-budget').click();
+        }''')
+        box=p.locator('#budget-allocation')
+        expect(box).to_be_visible()
+        expect(box).to_contain_text('Record income')
+        p.evaluate('''() => {
+          data.tx=[{amount:4000,type:'Income',date:monthUnderTest+'-01',category:'Other',name:'Job'},
+            {amount:1000,type:'Income',date:'2001-05-02',category:'Other',name:'Old'}];
+          render()
+        }''')
+        expect(box.locator('li').first).to_contain_text('30%')
+        expect(box.locator('li').last).to_contain_text('60%')
+        p.locator('#budget input').fill('800')
+        expect(p.locator('#budget-share-preview')).to_contain_text('20%')
+        p.evaluate('data.budget[monthUnderTest].Food=3200;render()')
+        expect(box).to_contain_text('110%')
+        expect(box.locator('li').last).to_contain_text('Over income')
+        expect(box.locator('li').last).to_contain_text('$400')
+        self.assertTrue(box.evaluate('e=>e.scrollWidth<=e.clientWidth+1'))
+
+    def test_session_verification(self):
+        p=self.p
+        self.fixture()
         p.goto(BASE+"/beta.html")
         expect(p.locator("#beta-access")).to_be_visible()
         expect(p.locator("#metrics")).to_be_hidden()

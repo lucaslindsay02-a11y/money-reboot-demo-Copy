@@ -41,9 +41,26 @@ export function mountOverview({period,usd}) {
   hint.textContent='Up next';
   recent.querySelector('.mr-hint').textContent='Last four entries for the selected month';
 
+  const budget=$('#budget');
+  budget.insertAdjacentHTML('afterend','<output id="budget-share-preview" aria-live="polite"></output><h3>How income is split</h3><div class="income-shares" id="budget-allocation"></div><h3>Spending vs. limits</h3>');
+  const preview=$('#budget-share-preview');
+  const input=budget.elements.amount;
+  input.setAttribute('aria-describedby',preview.id);
+  let recorded=0;
+  function updatePreview(){
+    const value=input.valueAsNumber;
+    preview.textContent=recorded && input.validity.valid && Number.isFinite(value)
+      ?budget.elements.category.value+' would use '+window.moneyRebootShares.share(Math.round(value*100),Math.round(recorded*100))+' of this month’s income.'
+      :'';
+  }
+  budget.addEventListener('input',updatePreview);
+  budget.addEventListener('reset',()=>queueMicrotask(updatePreview));
   return function refresh(){
     const month=period.value;
     const {income,spending,remaining,budgets,bankSpending}=window.moneyRebootBudget(data.tx,month,data.budget[month]||{});
+    recorded=income;
+    window.moneyRebootShares.paint($('#budget-allocation'),income,budgets);
+    updatePreview();
     const cards=[...metrics.querySelectorAll('.card')];
     if(cards.length>3)extra.replaceChildren(...cards.slice(3));
     const balance=cards[2];

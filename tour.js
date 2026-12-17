@@ -15,7 +15,8 @@
   const hero=(label,value,detail)=>`<section class="hero"><small>${label}</small><b>${value}</b><p>${detail}</p></section>`;
   const detail=(title,text)=>`<details><summary>${title}</summary><p>${text}</p></details>`;
   const activity=row('Groceries','Dec 14 · Food','−$420')+row('Internet','Dec 10 · Utilities','−$80')+row('Car payment','Dec 6 · Transport','−$380')+row('Rent','Dec 1 · Housing','−$1,450');
-  const limits=meter('Housing',1450,1500)+meter('Transport',380,500)+meter('Food',420,600);
+  const sample=[['Housing',1450,1500],['Transport',380,500],['Food',420,600],['Utilities',80,180]];
+  const limits=sample.slice(0,3).map(([name,spent,limit])=>meter(name,spent,limit)).join('');
   const screens=[
     ['overview','Overview','Monthly overview','Click through a sample month. Editing and saving are off in this demo.',
       `<section class="hero"><div class="pair"><div><small>Remaining this month</small><b>$2,870</b></div><div>Income<strong>$5,200</strong></div><div>Spending<strong>$2,330</strong></div></div><div class="track"><i style="width:44.81%"></i></div><div class="line"><span>45% of income spent</span><span>55% remaining</span></div></section>`+
@@ -25,13 +26,13 @@
     ['review','Bank review','One purchase, one entry','This fictional checking account shows what a completed review looks like.',
       hero('Groceries · Dec 14','$420','The purchase was already in the ledger. Matching the bank record kept December spending at $2,330.')+
       duo(box('Bank statement',row('Green Market','Dec 14 · Checking','−$420')+detail('How matching works','A matching date and amount point to an existing expense. A customer can review the suggestion before accepting.')),box('Manual entry',row('Groceries','Dec 14 · Food','−$420')+link('budget','See the food budget')))],
-    ['budget','Budgets','Monthly limits','Each bar compares recorded spending with a category limit.',
-      duo(box('Category limits',limits+meter('Utilities',80,180)),box('Where to look next',row('Housing','97% spent','$50 left')+row('Transport','76% spent','$120 left')+row('Food','70% spent','$180 left')+row('Utilities','44% spent','$100 left')+link('bills','See upcoming bills')))],
+    ['budget','Budgets','Monthly limits','Compare what you planned with what you’ve spent so far.',
+      duo(box('How income is split','<div class="income-shares"></div>'),box('Spending vs. limits',limits+meter(...sample[3])+link('bills','See upcoming bills')))],
     ['bills','Bills','Bills and subscriptions','Scheduled payments appear separately until the expense is recorded.',
       duo(box('Already paid',row('Rent','Dec 1','$1,450')+row('Car payment','Dec 6','$380')+row('Internet','Dec 10','$80')),box('Coming up',row('Electricity','Dec 21 · Estimated','$93')+row('Streaming','Dec 28 · Monthly','$12')+row('Music','Dec 30 · Monthly','$16')+detail('A year of subscriptions','The two monthly subscriptions add up to $336 over twelve months.')))],
     ['paycheck','Paycheck','A plan for payday','Here’s a separate example for a household taking home $1,500 per check.',
-      hero('Left to plan','$200','After the bills, everyday expenses and savings are covered.')+
-      duo(box('One paycheck',row('Take-home pay','Payday','$1,500',true)+row('Bills','Due before the next check','−$850')+row('Essentials','Food and fuel','−$350')+row('Savings','Set aside','−$100')),box('Before the next payday',detail('What if groceries cost $40 more?','That leaves $160 unallocated instead of $200.')+detail('What if payday moves?','Check which bills fall between deposits and reserve enough for the extra days.')+link('goals','Explore savings goals')))],
+      hero('Left to plan','$200','13.3% of this paycheck is still unallocated.')+
+      duo(box('One paycheck',row('Take-home pay','Payday','$1,500',true)+row('Bills','56.7% of this paycheck','−$850')+row('Essentials','23.3% for food and fuel','−$350')+row('Savings','6.7% set aside','−$100')),box('Before the next payday',detail('What if groceries cost $40 more?','That leaves $160 unallocated instead of $200.')+detail('What if payday moves?','Check which bills fall between deposits and reserve enough for the extra days.')+link('goals','Explore savings goals')))],
     ['goals','Goals & debt','Progress over time','Savings and debt balances are shown separately from monthly spending.',
       duo(box('Savings goals',meter('Emergency fund',3200,4000,'$800 to go')+meter('Travel',1000,2000,'$1,000 to go')+row('Total saved','Across two goals','$4,200',true)),box('Debt payoff',row('Starting balance','Car loan','$6,000')+row('Principal repaid','To date','$3,700')+row('Remaining balance','Car loan','$2,300')+detail('Why principal matters','A payment can include both principal and interest. Only the principal portion reduces the loan balance.')))],
     ['academy','Academy','Family learning','A sample lesson from the parent-guided Money Reboot Academy.',
@@ -51,6 +52,7 @@
     $('h1').textContent=heading;
     $('#guide').textContent=guide;
     $('#content').innerHTML=content;
+    if($('.income-shares'))window.moneyRebootShares.paint($('.income-shares'),5200,sample.map(([category,,limit])=>({category,limit})));
     Array.from(nav.children).forEach((a,j)=>j===i?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
     nav.children[i].scrollIntoView({block:'nearest',inline:'nearest'});
     $('#count').textContent=(i+1)+' of '+screens.length;
