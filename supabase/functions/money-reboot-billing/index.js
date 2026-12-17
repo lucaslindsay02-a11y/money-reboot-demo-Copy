@@ -47,7 +47,7 @@ function ready(){return checkoutSetupIssue()==="ready";}
 async function requestJson(path,options={}){
  if(!URL||!ADMIN_KEY)throw Error("Database backend not configured");
  const response=await fetch(URL+path,{
-  ...options,
+  ...options,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
   headers:{...adminHeaders(),
    "Content-Type":"application/json",...(options.headers||{})}
  });
@@ -61,7 +61,7 @@ async function stripe(method,path,params,idem){
  if(idem)headers["Idempotency-Key"]=idem;
  if(params)headers["Content-Type"]="application/x-www-form-urlencoded";
  const response=await fetch("https://api.stripe.com/v1"+path,{
-  method,headers,body:params?new URLSearchParams(params).toString():undefined
+  method,headers,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),body:params?new URLSearchParams(params).toString():undefined
  });
  const result=await response.json().catch(()=>({}));
  if(!response.ok)throw Error("Stripe request failed: "+response.status+" "+String(result.error?.code||""));
@@ -73,7 +73,7 @@ async function userFromJWT(request){
  if(!/^Bearer\s+\S+$/.test(authorization))return null;
  if(!URL||!PUBLIC_KEY)return null;
  const res=await fetch(URL+"/auth/v1/user",{
-  method:"GET",headers:{"apikey":PUBLIC_KEY,"authorization":authorization}
+  method:"GET",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(8000),headers:{"apikey":PUBLIC_KEY,"authorization":authorization}
  });
  if(!res.ok)return null;
  const user=await res.json().catch(()=>null);
@@ -84,7 +84,7 @@ async function userFromJWT(request){
  // Auth /user confirms identity, but a still-valid JWT must not outlive
  // the authenticated session for billing operations using the admin key.
  const gate=await fetch(URL+"/rest/v1/rpc/money_reboot_has_current_session",{
-  method:"POST",headers:{"apikey":PUBLIC_KEY,"Authorization":authorization,"Content-Type":"application/json"},body:"{}"
+  method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(8000),headers:{"apikey":PUBLIC_KEY,"Authorization":authorization,"Content-Type":"application/json"},body:"{}"
  });
  if(!gate.ok)throw Error("Current session verification unavailable");
  if(await gate.json()!==true)return null;
@@ -148,18 +148,20 @@ async function reserve(id,plan){
 async function updatePending(id,hold,fields){
  if(!hold?.created_at)throw Error("Missing reservation generation");
  const rows=await requestJson("/rest/v1/money_reboot_checkout_reservations?user_id=eq."+encodeURIComponent(id)+
-  "&created_at=eq."+encodeURIComponent(hold.created_at)+"&session_id=is.null&select=session_id,expires_at,created_at",{
+  "&created_at=eq."+encodeURIComponent(hold.created_at)+"&plan=eq."+encodeURIComponent(hold.plan)+"&session_id=is.null&expires_at=eq."+encodeURIComponent(hold.expires_at)+"&select=plan,session_id,expires_at,created_at",{
   method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify(fields)
  });
- if(!Array.isArray(rows)||rows.length!==1||rows[0].created_at!==hold.created_at)
+ if(!Array.isArray(rows)||rows.length!==1||rows[0].created_at!==hold.created_at||rows[0].plan!==hold.plan)
   throw Error("Checkout reservation changed");
- if(fields.session_id&&rows[0].session_id!==fields.session_id)throw Error("Checkout session not recorded");
+ if(fields.session_id&&(rows[0].session_id!==fields.session_id||rows[0].expires_at!==hold.expires_at))throw Error("Checkout session not recorded");
+ if(fields.expires_at&& (rows[0].session_id!=null||Date.parse(rows[0].expires_at)!==Date.parse(fields.expires_at)))throw Error("Checkout release not recorded");
 }
 // An existing hold can be shortened ONLY after Stripe and the verified local
 // membership agree that this exact checkout completed and its subscription ended.
 // Preserve the session ID for audit; CAS matches the original hold generation.
 // Never release an unknown, open, mismatched, or concurrently replaced session.
-async function releaseCompletedTerminalHold(userId,member,options,hold){
+async function releaseCompletedTerminalHold(request,user,member,options,hold){
+ const userId=user.id;
  if(options.billingState!=="ended"||member?.billing_mode!=="test"||member.status!=="canceled"||
     !stripeId(hold?.session_id,"cs_test_")||!hold.created_at||
     !Number.isFinite(Date.parse(hold.created_at))||!(Date.parse(hold.expires_at)>Date.now()))return false;
@@ -168,6 +170,7 @@ async function releaseCompletedTerminalHold(userId,member,options,hold){
     historical.client_reference_id!==userId||historical.mode!=="subscription"||
     historical.status!=="complete"||ref(historical.customer)!==member.stripe_customer_id||
     ref(historical.subscription)!==member.stripe_subscription_id)return false;
+ if(!await billingContextCurrent(request,user,member,{hold}))return false;
  const rows=await requestJson("/rest/v1/money_reboot_checkout_reservations?user_id=eq."+encodeURIComponent(userId)+
   "&created_at=eq."+encodeURIComponent(hold.created_at)+"&session_id=eq."+encodeURIComponent(hold.session_id)+
   "&expires_at=eq."+encodeURIComponent(hold.expires_at)+"&select=session_id,expires_at,created_at",{
@@ -216,8 +219,22 @@ async function familyMembership(id,permitted){
 // Never send a Stripe ID or URL in the status response.
 const held=(options,state)=>({...options,canStartCheckout:false,billingState:state});
 const reservationMatches=(a,b)=>!!a&&!!b&&["plan","session_id","created_at","expires_at"].every(k=>a[k]===b[k]);
-function safeCheckoutDestination(value){
- try{const u=new globalThis.URL(value);return u.origin==="https://checkout.stripe.com"&&!u.username&&!u.password&&u.pathname.startsWith("/c/pay/");}catch{return false;}
+function safeCheckoutDestination(value,sessionId){
+ try{const u=new globalThis.URL(value);return u.origin==="https://checkout.stripe.com"&&!u.username&&!u.password&&stripeId(sessionId,"cs_test_")&&u.pathname==="/c/pay/"+sessionId;}catch{return false;}
+}
+function safePortalDestination(value){
+ try{const u=new globalThis.URL(value);return u.origin==="https://billing.stripe.com"&&!u.username&&!u.password&&(u.pathname==="/p/session"||u.pathname.startsWith("/p/session/"));}catch{return false;}
+}
+const membershipMatches=(a,b)=>!a&&!b||!!a&&!!b&&["billing_mode","status","plan","stripe_customer_id","stripe_subscription_id","current_period_end"].every(k=>a[k]===b[k]);
+async function billingContextCurrent(request,user,member,{hold,blockClosure=true}={}){
+ // Recheck the original signed token; never infer current auth from the
+ // Stripe customer or the local reservation. Portal remains available during
+ // closure so the owner can cancel an existing billing obligation.
+ if((await userFromJWT(request))?.id!==user.id)return false;
+ if(blockClosure&&await closureRequested(user.id))return false;
+ if(!membershipMatches(member,await ownMembership(user.id)))return false;
+ if(hold!==undefined&&!reservationMatches(hold,await pending(user.id)))return false;
+ return true;
 }
 async function inspectCheckout(user,member,options,hold){
  if(!options.canStartCheckout||!hold||!ready())return {options};
@@ -242,7 +259,7 @@ async function inspectCheckout(user,member,options,hold){
   if(session.status==="expired")return {options:expiry<=now?options:held(options,"checkout_pending")};
   if(session.status!=="open"||expiry<=now||session.subscription!=null||session.payment_status!=="unpaid"||
     !Number.isSafeInteger(session.expires_at)||session.expires_at*1000<=now||session.expires_at*1000>expiry||
-    !safeCheckoutDestination(session.url))return review();
+    !safeCheckoutDestination(session.url,session.id))return review();
   const lines=session.line_items?.data;
   if(session.line_items?.has_more!==false||!Array.isArray(lines)||![1,2].includes(lines.length)||
    !lines.every(l=>l.quantity===1)||lines.filter(l=>priceMatches(l.price,hold.plan)).length!==1)return review();
@@ -265,14 +282,20 @@ async function resumeCheckout(request,user,body){
  if(inspected.options.canResumeCheckout!==true||p.plan!==body.plan||p.familyPack!==body.familyPack||
     p.monthlyCents!==body.expectedCents||p.expiresAt!==body.expiresAt)return reply(409,{error:"The earlier checkout is no longer available. Refresh billing."});
  // This route cannot create a session, reserve a hold, or change entitlements.
- // Recheck identity, closure, reservation generation, and local membership
- // after the provider read. An old browser click must not resume a new hold.
- if((await userFromJWT(request))?.id!==user.id||await closureRequested(user.id)||
-    !reservationMatches(hold,await pending(user.id)))return reply(409,{error:"Billing changed. Refresh billing."});
- const fresh=await ownMembership(user.id);
- if(!!fresh!==!!member||fresh&&["billing_mode","status","plan","stripe_customer_id","stripe_subscription_id","current_period_end"].some(k=>fresh[k]!==member[k])||
-    p.expiresAt*1000<=Date.now())return reply(409,{error:"Billing changed. Refresh billing."});
+ return await returnVerifiedCheckout(request,user,member,hold,inspected);
+}
+async function returnVerifiedCheckout(request,user,member,hold,inspected){
+ const p=inspected.options.pendingCheckout;
+ if(inspected.options.canResumeCheckout!==true||!p||
+    (p.familyPack&&!await familyReady(user.id))||
+    !await billingContextCurrent(request,user,member,{hold})||p.expiresAt*1000<=Date.now())return reply(409,{error:"Billing changed. Refresh billing."});
  return reply(200,{environment:"test",url:inspected.url});
+}
+async function duplicateCheckout(request,user,member,options,hold,plan,familyPack,expectedCents){
+ const inspected=await inspectCheckout(user,member,options,hold),p=inspected.options.pendingCheckout;
+ if(inspected.options.canResumeCheckout===true&&p?.plan===plan&&p.familyPack===familyPack&&p.monthlyCents===expectedCents)
+  return await returnVerifiedCheckout(request,user,member,hold,inspected);
+ return reply(409,{error:"An earlier test checkout is still reserved. Refresh billing before trying again."});
 }
 // The existing verified account status remains the source of customer access.
 // This optional, read-only extension uses the same caller JWT, never an admin
@@ -315,7 +338,7 @@ async function renewalStatus(request,user,member,options,closurePending,family){
   return sanitized;
  }catch{return review;}
 }
-async function checkout(user,plan,pricingVersion,expectedCents,familyPack=false){
+async function checkout(request,user,plan,pricingVersion,expectedCents,familyPack=false){
  if(!Object.hasOwn(PRICE,plan))return reply(400,{error:"Choose Basic or Plus."});
  if(typeof familyPack!=="boolean")return reply(400,{error:"Invalid Family Pack option."});
  if(pricingVersion!==PRICING_VERSION||expectedCents!==PRICE[plan].cents+(familyPack?FAMILY_PRICE.cents:0))return reply(409,{error:"Pricing has changed. Refresh Money Reboot before starting test checkout."});
@@ -331,6 +354,7 @@ async function checkout(user,plan,pricingVersion,expectedCents,familyPack=false)
  const previous=await pending(user.id);
  if(unresolvedReservation(previous))return reply(409,{error:"An earlier test checkout could not be confirmed. Billing support must reconcile it before a new purchase."});
  if(previous?.session_id&&Date.parse(previous.expires_at)<=Date.now()){
+  if(!stripeId(previous.session_id,"cs_test_"))return reply(409,{error:"An earlier checkout requires review."});
   const historical=await stripe("GET","/checkout/sessions/"+encodeURIComponent(previous.session_id));
   if(historical.id!==previous.session_id||historical.livemode!==false||historical.client_reference_id!==user.id||historical.mode!=="subscription"||member&&ref(historical.customer)!==member.stripe_customer_id)
    throw Error("Unexpected historical checkout");
@@ -341,25 +365,18 @@ async function checkout(user,plan,pricingVersion,expectedCents,familyPack=false)
  }
  // Only a conclusively terminal, matching completed session can be released
  // early. The existing reservation RPC is still the exclusive new-claim fence.
- if(previous?.session_id&&Date.parse(previous.expires_at)>Date.now()&&options.billingState==="ended"){
-  await releaseCompletedTerminalHold(user.id,member,options,previous);
+ if(previous&&Date.parse(previous.expires_at)>Date.now()){
+  const released=previous.session_id&&options.billingState==="ended"&&
+   await releaseCompletedTerminalHold(request,user,member,options,previous);
+  if(!released)return await duplicateCheckout(request,user,member,options,previous,plan,familyPack,expectedCents);
  }
+ // If identity or billing ownership changed during preflight, do not reserve.
+ if(!await billingContextCurrent(request,user,member))return reply(409,{error:"Billing changed. Refresh billing."});
  const claimed=await reserve(user.id,plan);
  if(!claimed){
-  const old=await pending(user.id);
-  if(old?.plan===plan && old.session_id && Date.parse(old.expires_at)>Date.now()){
-   const existing=await stripe("GET","/checkout/sessions/"+encodeURIComponent(old.session_id)+"?expand%5B%5D=line_items");
-   const lines=existing.line_items?.data;
-   if(existing.livemode===false&&existing.status==="open"&&existing.client_reference_id===user.id&&
-      existing.mode==="subscription"&&existing.line_items?.has_more===false&&Array.isArray(lines)&&lines.length===(familyPack?2:1)&&
-      lines.every(l=>l.quantity===1)&&lines.filter(l=>priceMatches(l.price,plan)).length===1&&
-      (!familyPack||lines.filter(l=>familyPriceMatches(l.price)).length===1)&&typeof existing.url==="string")
-    {if(await closureRequested(user.id))return reply(409,{error:"Account closure is pending. New checkout is paused."});return reply(200,{url:existing.url,environment:"test"}); }
-   // Old-price sessions are never reopened as the new price. Preserve the
-   // existing hold until expiration rather than risk a second subscription.
-   return reply(409,{error:"An earlier test checkout is still reserved. Wait for it to expire before opening a new checkout."});
-  }
-  return reply(409,{error:"A test checkout is already in progress. Try again after it expires."});
+  // Another request may have won the reservation. Re-read, never create a
+  // replacement or return an unvalidated capability from the losing request.
+  return await duplicateCheckout(request,user,member,options,await pending(user.id),plan,familyPack,expectedCents);
  }
  let sessionRequested=false,hold=null;
  try{
@@ -398,26 +415,34 @@ async function checkout(user,plan,pricingVersion,expectedCents,familyPack=false)
   }
   if(member?.stripe_customer_id?.startsWith("cus_"))params.customer=member.stripe_customer_id;
   else params.customer_email=user.email;
-  if(await closureRequested(user.id))throw Error("Account closure is pending");
+  if((familyPack&&!await familyReady(user.id))||
+     !await billingContextCurrent(request,user,member,{hold}))throw Error("Checkout preflight changed");
   sessionRequested=true; // a lost response may still mean Stripe created a session
   const session=await stripe("POST","/checkout/sessions",params,
    "moneyreboot-"+user.id+"-"+plan+(familyPack?"-family":"")+"-"+String(hold?.created_at||""));
-  if(session.livemode!==false || !session.id?.startsWith("cs_test_") ||
-     session.client_reference_id!==user.id || session.mode!=="subscription" || session.status!=="open" ||
-     session.expires_at!==expires || typeof session.url!=="string" || !session.url.startsWith("https://checkout.stripe.com/"))
-   throw Error("Unexpected Stripe checkout session");
+  if(session.livemode!==false||!stripeId(session.id,"cs_test_")||
+     session.client_reference_id!==user.id||session.mode!=="subscription"||session.status!=="open"||
+     session.payment_status!=="unpaid"||session.subscription!=null||
+     (member?ref(session.customer)!==member.stripe_customer_id:session.customer!=null&&!stripeId(ref(session.customer),"cus_"))||
+     session.expires_at!==expires)throw Error("Unexpected Stripe checkout session");
+  // Persist the exact known session even if URL handoff or auth subsequently
+  // fails. Do not release a session that might still allow payment.
   await updatePending(user.id,hold,{session_id:session.id});
+  if(!safeCheckoutDestination(session.url,session.id)||
+     (familyPack&&!await familyReady(user.id))||
+     !await billingContextCurrent(request,user,member,{hold:{...hold,session_id:session.id}})||session.expires_at*1000<=Date.now())
+   return reply(409,{error:"Checkout was reserved, but billing changed. Refresh billing before trying again."});
   return reply(200,{url:session.url,environment:"test"});
  }catch(error){
   // Never release a reservation for a Stripe session that might still be open.
   // The original database hold outlasts Stripe expiry. Ambiguous null-session
   // reservations remain blocked after expiry until reconciliation.
   if(!sessionRequested&&hold&&!hold.session_id){try{await updatePending(user.id,hold,{expires_at:new Date(0).toISOString()});}catch(_){}}
-  console.error("Money Reboot test checkout failed:",String(error?.message||"unknown"));
+  console.error("Money Reboot test checkout failed; reconciliation may be required");
   return reply(503,{error:"Test checkout could not be confirmed. If an earlier checkout cannot be verified, billing support must review it before another purchase."});
  }
 }
-async function portal(user){
+async function portal(request,user){
  if(!ready())return reply(503,{error:"Test billing portal is not ready."});
  const member=await ownMembership(user.id);
  if(member?.billing_mode!=="test"||!stripeId(member?.stripe_customer_id,"cus_"))
@@ -425,15 +450,18 @@ async function portal(user){
  try{
   const options=await accessOptions(member,user.id);
   if(!options.canOpenPortal)return reply(409,{error:"The billing account requires verification before opening the portal."});
+  if(!await billingContextCurrent(request,user,member,{blockClosure:false}))return reply(409,{error:"Billing changed. Refresh billing."});
   const config=await stripe("POST","/billing_portal/sessions",{
    customer:member.stripe_customer_id,
    configuration:PORTAL_CONFIG,return_url:ORIGIN+"/"
   });
-  if(typeof config.url!=="string" || !config.url.startsWith("https://billing.stripe.com/"))
-   throw Error("Unexpected billing portal URL");
+  if(config.livemode!==false||!stripeId(config.id,"bps_")||ref(config.customer)!==member.stripe_customer_id||
+     ref(config.configuration)!==PORTAL_CONFIG||config.return_url!==ORIGIN+"/"||!safePortalDestination(config.url))
+   throw Error("Unexpected billing portal session");
+  if(!await billingContextCurrent(request,user,member,{blockClosure:false}))return reply(409,{error:"Billing changed. Refresh billing."});
   return reply(200,{url:config.url,environment:"test"});
  }catch(error){
-  console.error("Money Reboot test portal error:",String(error?.message||"unknown"));
+  console.error("Money Reboot test portal error");
   return reply(503,{error:"Unable to open the test billing portal."});
  }
 }
@@ -451,11 +479,14 @@ Deno.serve(async request=>{
    const m=await ownMembership(user.id);
    let options=await accessOptions(m,user.id);
    const closurePending=await closureRequested(user.id);
-   if(!closurePending&&options.canStartCheckout)
-    options=(await inspectCheckout(user,m,options,await pending(user.id))).options;
+   let statusHold;
+   if(!closurePending&&options.canStartCheckout){
+    statusHold=await pending(user.id);
+    options=(await inspectCheckout(user,m,options,statusHold)).options;
+   }
    if(closurePending)options={...options,canStartCheckout:false,canResumeCheckout:false};
    // Recheck session after additional Stripe reads, before exposing status.
-   if(options.canResumeCheckout===true&&((await userFromJWT(request))?.id!==user.id||await closureRequested(user.id))){
+   if(options.canResumeCheckout===true&&!await billingContextCurrent(request,user,m,{hold:statusHold})){
     return reply(409,{error:"Billing changed. Refresh billing."});
    }
    const permitted=m?.billing_mode==="test" && m?.status==="active" && Date.parse(m.current_period_end)>Date.now()&&options.billingState==="active";
@@ -463,14 +494,12 @@ Deno.serve(async request=>{
    const renewal=permitted?await renewalStatus(request,user,m,options,closurePending,family):{};
    return reply(200,{environment:"test",checkoutReady:ready(),closurePending,pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},familyMembership:family,familyCheckoutReady:options.canStartCheckout&&await familyReady(user.id),familyMonthlyCents:FAMILY_PRICE.cents,membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null,...options,...renewal});
   }
-  if(body.action==="checkout")return await checkout(user,body.plan,body.pricingVersion,body.expectedCents,body.familyPack===undefined?false:body.familyPack);
+  if(body.action==="checkout")return await checkout(request,user,body.plan,body.pricingVersion,body.expectedCents,body.familyPack===undefined?false:body.familyPack);
   if(body.action==="resume")return await resumeCheckout(request,user,body);
-  if(body.action==="portal")return await portal(user);
+  if(body.action==="portal")return await portal(request,user);
   return reply(400,{error:"Unknown action"});
  }catch(error){
-  console.error("Money Reboot billing request failed:",String(error?.message||"unknown"));
-  return reply(503,{error:"Billing service temporarily unavailable. No charge was started."});
+  console.error("Money Reboot billing request failed");
+  return reply(503,{error:"Billing service temporarily unavailable. Refresh billing before retrying."});
  }
 });
-
-
