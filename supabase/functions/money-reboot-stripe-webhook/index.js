@@ -2,7 +2,19 @@
 // Stripe signatures are verified against the exact raw body before JSON parsing.
 // The endpoint stays unavailable until sandbox-only secrets are configured.
 const URL=Deno.env.get("SUPABASE_URL")||"";
-const ADMIN_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+// Match the billing function's migration behavior. Stripe signature validation
+// is unchanged; only service-only PostgREST calls use the modern secret key.
+function supabaseAdminKey(){
+ const raw=Deno.env.get("SUPABASE_SECRET_KEYS");
+ if(raw===undefined||raw===null)return {value:Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",modern:false};
+ try{
+  const value=JSON.parse(raw)?.default;
+  return {value:typeof value==="string"&&value.startsWith("sb_secret_")&&value.length>"sb_secret_".length?value:"",modern:true};
+ }catch{return {value:"",modern:true};}
+}
+const ADMIN=supabaseAdminKey();
+const ADMIN_KEY=ADMIN.value;
+const adminHeaders=()=>({"apikey":ADMIN_KEY,...(ADMIN.modern?{}:{"Authorization":"Bearer "+ADMIN_KEY})});
 // Keep exact legacy price IDs for existing test subscriptions. Never initiate new
 // checkouts using those IDs; the checkout endpoint only uses the launch prices.
 const PRICES=Object.freeze({
@@ -66,8 +78,7 @@ async function stripeGet(path){
 async function applyState(o,family){
  const rpc=familyEnabled(o.p_user_id)?"money_reboot_apply_family_test_event":"money_reboot_apply_stripe_event_cas";
  const r=await fetch(URL+"/rest/v1/rpc/"+rpc,{
-  method:"POST",headers:{"apikey":ADMIN_KEY,
-   "Authorization":"Bearer "+ADMIN_KEY,"Content-Type":"application/json"},
+  method:"POST",headers:{...adminHeaders(),"Content-Type":"application/json"},
   body:JSON.stringify(familyEnabled(o.p_user_id)?{...o,p_family_eligible:family===true}:o)
  });
  if(!r.ok)throw Error("Membership sync database rejected update "+r.status);
@@ -78,7 +89,7 @@ async function applyState(o,family){
 // Read the membership revision before retrieving the complete payment evidence.
 async function expectedRevision(userId){
  const r=await fetch(URL+"/rest/v1/money_reboot_memberships?select=updated_at&user_id=eq."+encodeURIComponent(userId)+"&limit=2",{
-  headers:{"apikey":ADMIN_KEY,"Authorization":"Bearer "+ADMIN_KEY}
+  headers:adminHeaders()
  });
  if(!r.ok)throw Error("Membership revision unavailable");
  const rows=await r.json();
@@ -296,3 +307,4 @@ Deno.serve(async req=>{
   return json(500,{error:"Unable to process test webhook; retry later."});
  }
 });
+

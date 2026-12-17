@@ -29,7 +29,7 @@ function billingFixture({local=member(),subscriptions=list([stripeSub()]),previo
  let reserved=false,released=false,renewalCalled=false,previousStripeRead=false;
  const handler=load("money-reboot-billing",async(url,opts={})=>{
   const u=new URL(url),path=u.pathname;
-  calls.push({path,body:opts.body,method:opts.method,query:u.search});
+  calls.push({path,body:opts.body,method:opts.method,query:u.search,key:opts.headers?.apikey,auth:opts.headers?.Authorization??opts.headers?.authorization});
   if(path==="/auth/v1/user")return json(authUser);
   if(path==="/rest/v1/rpc/money_reboot_has_current_session"){assert.equal(opts.headers.Authorization,"Bearer mock");return sessionRpcReady?json(sessionValid&&(!renewalCalled||sessionAfter)&&(!previousStripeRead||resumeSessionAfter)):json({},503);}
   if(path==="/rest/v1/money_reboot_deletion_requests")return closureLookupReady?json(closurePending||renewalCalled&&closureAfter||previousStripeRead&&resumeClosureAfter?[{status:"pending"}]:[]):json({},503);
@@ -198,9 +198,9 @@ function webhookFixture(featureEnv={}){
  const payment={livemode:false,currency:"usd",amount_paid:699,invoice:invoiceID,status:"paid",payment:{type:"payment_intent",payment_intent:piID}};
  const charge={id:chargeID,livemode:false,customer,currency:"usd",payment_intent:piID,paid:true,status:"succeeded",captured:true,amount_captured:699,amount_refunded:0,disputed:false};
  const state={sub,invoice,item,payments:list([payment]),charges:list([charge]),disputes:list([]),warnings:list([]),failRisk:false,revision:"2026-12-16T12:00:00.123456+00:00",failRevision:false,conflict:false};
- const applied=[],calls=[];
+ const applied=[],calls=[],headers=[];
  const handler=load("money-reboot-stripe-webhook",async(url,opts={})=>{
-  const path=new URL(url).pathname;calls.push(path);
+  const path=new URL(url).pathname;calls.push(path);headers.push({path,key:opts.headers?.apikey,auth:opts.headers?.Authorization??opts.headers?.authorization});
   if(path.startsWith("/v1/subscriptions/"))return json(state.sub);
   if(path==="/rest/v1/money_reboot_memberships")return state.failRevision?json({},503):json([{updated_at:state.revision}]);
   if(path.startsWith("/v1/invoices/"))return json(state.invoice);
@@ -218,7 +218,7 @@ function webhookFixture(featureEnv={}){
   const signature="t="+stamp+",v1="+createHmac("sha256",env.MONEY_REBOOT_STRIPE_TEST_WEBHOOK_SECRET).update(stamp+"."+body).digest("hex");
   return handler(new Request(origin,{method:"POST",headers:{"stripe-signature":signature},body}));
  }
- return {state,calls,applied,deliver};
+ return {state,calls,headers,applied,deliver};
 }
 test("webhook binds current Stripe evidence to exact database revision and retries conflicts",async()=>{
  const f=webhookFixture();
@@ -587,5 +587,41 @@ test("resume rechecks session, closure, reservation generation and membership af
  for(const config of [{resumeSessionAfter:false},{resumeClosureAfter:true},{resumeHoldAfter:{...hold,session_id:"cs_test_replaced"}},{resumeHoldAfter:null},{resumeMembershipAfter:member("active")}]){
   const f=billingFixture({local:null,previous:hold,previousStripe:remote,...config});
   assert.notEqual((await f.request(resumeBody(remote))).status,200);noPurchase(f);
+ }
+});
+
+
+const modernKeys={SUPABASE_PUBLISHABLE_KEYS:JSON.stringify({default:"sb_publishable_synthetic"}),
+ SUPABASE_SECRET_KEYS:JSON.stringify({default:"sb_secret_synthetic"})};
+test("modern billing keys keep the real user bearer and never send a secret as bearer",async()=>{
+ const f=billingFixture({featureEnv:modernKeys,local:member("active"),subscriptions:list([stripeSub("active")])});
+ const r=await f.request({action:"status"});assert.equal(r.status,200);
+ const state=await r.json();assert.equal(state.membership,"basic");assert.equal(state.canStartCheckout,false);
+ const db=f.calls.filter(c=>c.path.startsWith("/rest/v1/")&&!c.path.includes("has_current_session"));
+ assert.ok(db.length>0);for(const c of db){assert.equal(c.key,"sb_secret_synthetic");assert.equal(c.auth,undefined);}
+ for(const c of f.calls.filter(c=>c.path==="/auth/v1/user"||c.path.includes("has_current_session"))){
+  assert.equal(c.key,"sb_publishable_synthetic");assert.equal(c.auth,"Bearer mock");
+ }
+ const legacy=billingFixture({local:member("active"),subscriptions:list([stripeSub("active")])});
+ assert.equal((await legacy.request({action:"status"})).status,200);
+ for(const c of legacy.calls.filter(c=>c.path.startsWith("/rest/v1/")&&!c.path.includes("has_current_session"))){assert.equal(c.key,"mock");assert.equal(c.auth,"Bearer mock");}
+});
+test("signed webhook reconciliation uses modern secret apikey only",async()=>{
+ const f=webhookFixture(modernKeys);assert.equal((await f.deliver()).status,200);assert.equal(f.applied.length,1);
+ const db=f.headers.filter(c=>c.path.startsWith("/rest/v1/"));assert.ok(db.length>=2);
+ for(const c of db){assert.equal(c.key,"sb_secret_synthetic");assert.equal(c.auth,undefined);}
+ const legacy=webhookFixture();assert.equal((await legacy.deliver()).status,200);
+ for(const c of legacy.headers.filter(c=>c.path.startsWith("/rest/v1/"))){assert.equal(c.key,"mock");assert.equal(c.auth,"Bearer mock");}
+});
+test("bad modern key configuration fails closed without falling back or attempting new checkout",async()=>{
+ for(const value of ["", "{}", "not-json", JSON.stringify({default:"sb_publishable_wrong"}),JSON.stringify({default:"sb_secret_"})]){
+  const f=billingFixture({featureEnv:{...modernKeys,SUPABASE_SECRET_KEYS:value},local:null});
+  // Status must not advertise availability or create a checkout when the service key is unavailable.
+  assert.notEqual((await f.request(order)).status,200);assert.equal(f.calls.some(c=>c.path==="/v1/checkout/sessions"),false);
+  const w=webhookFixture({...modernKeys,SUPABASE_SECRET_KEYS:value});assert.equal((await w.deliver()).status,503);assert.equal(w.applied.length,0);assert.equal(w.calls.length,0);
+ }
+ for(const value of ["{}",JSON.stringify({default:"sb_secret_wrong"}),"invalid"]){
+  const f=billingFixture({featureEnv:{...modernKeys,SUPABASE_PUBLISHABLE_KEYS:value}});
+  assert.equal((await f.request({action:"status"})).status,401);assert.equal(f.calls.length,0);
  }
 });

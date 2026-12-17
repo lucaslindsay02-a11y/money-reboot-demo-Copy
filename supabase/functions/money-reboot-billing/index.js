@@ -3,8 +3,21 @@
 // MONEY_REBOOT_TEST_CHECKOUT_ENABLED=true are configured. NEVER put Stripe secrets in GitHub.
 const ORIGIN = "https://money-reboot-demo.onrender.com";
 const URL = Deno.env.get("SUPABASE_URL") || "";
-const PUBLIC_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
-const ADMIN_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+// Prefer independently rotatable platform-managed API keys. A present but
+// invalid modern key dictionary fails closed instead of hiding misconfiguration
+// behind a legacy fallback. No secret key is sent as a bearer JWT.
+function supabaseKey(dictionary,legacy,prefix){
+ const raw=Deno.env.get(dictionary);
+ if(raw===undefined||raw===null)return {value:Deno.env.get(legacy)||"",modern:false};
+ try{
+  const value=JSON.parse(raw)?.default;
+  return {value:typeof value==="string"&&value.startsWith(prefix)&&value.length>prefix.length?value:"",modern:true};
+ }catch{return {value:"",modern:true};}
+}
+const PUBLIC_KEY=supabaseKey("SUPABASE_PUBLISHABLE_KEYS","SUPABASE_ANON_KEY","sb_publishable_").value;
+const ADMIN=supabaseKey("SUPABASE_SECRET_KEYS","SUPABASE_SERVICE_ROLE_KEY","sb_secret_");
+const ADMIN_KEY=ADMIN.value;
+const adminHeaders=()=>({"apikey":ADMIN_KEY,...(ADMIN.modern?{}:{"Authorization":"Bearer "+ADMIN_KEY})});
 const PRICE = Object.freeze({
  basic: {id:"price_1Un2xZ3sMfEtaFyhQo3jK6uu", product:"prod_Vo2U1aGj90k1xI",cents:699},
  plus: {id:"price_1Un2xb3sMfEtaFyhmEIcUJOg", product:"prod_Vo2Uhu5OBQC4xJ",cents:1199}
@@ -35,7 +48,7 @@ async function requestJson(path,options={}){
  if(!URL||!ADMIN_KEY)throw Error("Database backend not configured");
  const response=await fetch(URL+path,{
   ...options,
-  headers:{"apikey":ADMIN_KEY,"Authorization":"Bearer "+ADMIN_KEY,
+  headers:{...adminHeaders(),
    "Content-Type":"application/json",...(options.headers||{})}
  });
  if(!response.ok)throw Error("Database service error: "+response.status);
