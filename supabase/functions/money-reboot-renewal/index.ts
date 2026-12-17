@@ -1,4 +1,4 @@
-// STAGED ONLY — do not deploy enabled. Never use SUPABASE_DB_URL or the
+// Hosted with an explicit build-time interlock. Do not deploy enabled. Never use SUPABASE_DB_URL or the
 // project's administrator role for customer-originated renewal requests.
 import postgres from "npm:postgres@3.4.7";
 import {createRenewalRuntime} from "../../../billing/subscription_renewal_runtime.mjs";
@@ -12,8 +12,11 @@ const permittedSql=new Set([
  "select money_reboot_private.begin_renewal_schedule_update($1::uuid,$2::uuid,$3::uuid,$4::text) as value",
  "select money_reboot_private.finish_renewal_provider_call($1::uuid,$2::uuid,$3::uuid,$4::text,$5::boolean) as value",
 ]);
+// Keep false until the dedicated worker login and QA allowlist are provisioned
+// and the authorized account integration is ready for an isolated test.
+const HOSTED_QA_BUILD_ENABLED=false;
 const handler=createRenewalRuntime({
- env:(name:string)=>Deno.env.get(name),
+ env:(name:string)=>name==="MONEY_REBOOT_RENEWAL_SANDBOX_ENABLED"&&!HOSTED_QA_BUILD_ENABLED?"false":Deno.env.get(name),
  connect:(workerUrl:string)=>{
   // One connection at most per warm instance. Transaction-mode pooler
   // does not support prepared statements. SSL must verify the certificate.

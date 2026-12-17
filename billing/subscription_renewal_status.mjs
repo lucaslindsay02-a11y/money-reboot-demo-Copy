@@ -1,6 +1,7 @@
 // Read-only, server-side Sandbox status. A saved claim is never payment evidence.
 // Fail closed on any ambiguity, never automatically repeat provider mutations.
 import {loadVerifiedRenewalContext} from "./subscription_renewal_evidence.mjs";
+import {matchesFamilyPackPrice} from "./family_pack_contract.mjs";
 import {matchesSandboxBasePrice} from "./stripe_sandbox_catalog.mjs";
 import {proposeSubscriptionChange} from "./subscription_change.mjs";
 import {compileRenewalSchedule,paidSubscriptionSnapshot,verifyScheduledRenewal} from "./subscription_renewal_scheduler.mjs";
@@ -56,6 +57,6 @@ export async function readRenewalStatus({auth,reauthenticate,provider,membership
   if(!equal(after,receipt)||clock()+60>=end)return review();
   const base=context.subscription.items.data.find(i=>matchesSandboxBasePrice(i.price,context.plan,{allowLegacy:true}));
   if(!Number.isSafeInteger(base?.price?.unit_amount)||base.price.unit_amount<=0)return review();
-  return {...result,renewalBaseMonthlyCents:base.price.unit_amount};
+  return {...result,renewalBaseMonthlyCents:base.price.unit_amount,currentPlan:context.plan,currentFamily:context.subscription.items.data.some(i=>matchesFamilyPackPrice(i.price)),currentEffectiveAt:end};
  }catch{return review();}
 }

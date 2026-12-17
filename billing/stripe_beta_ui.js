@@ -135,6 +135,7 @@ import {mountRenewalPanel} from "./subscription_renewal_ui.mjs?v=20261216-renewa
     }
    }
    if(planLabel&&result.familyMembership===false)activeMessage+=" Family Pack is not currently verified.";
+   if(result.renewalReviewRequired===true)activeMessage+=" Plan-change status needs review. Do not submit another plan change; refresh billing or contact support.";
    activeMessage+=" Manage payments, invoices or cancellation in the test billing portal.";
    const messages={
     new:"Your account is ready for a sandbox checkout. Test card numbers only.",

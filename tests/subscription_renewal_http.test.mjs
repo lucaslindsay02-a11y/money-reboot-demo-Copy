@@ -68,14 +68,14 @@ test("authenticated HTTP quote to scheduled readback: no provider ID, current en
 test("read-only status survives reload and a new session, revalidates the current paid term and full scheduled phases",async()=>{
  const f=serviceFixture(),handle=createSandboxRenewalHandler(f.args);
  let res=await handle(request({action:"status"}));assert.equal(res.status,200);
- assert.deepEqual(await res.json(),{renewalReady:true,renewalState:"available",renewalBaseMonthlyCents:1199});
+ assert.deepEqual(await res.json(),{renewalReady:true,renewalState:"available",renewalBaseMonthlyCents:1199,currentPlan:"plus",currentFamily:true,currentEffectiveAt:end});
  const {quote}=await (await handle(request({action:"quote",targetPlan:"basic",targetFamily:true}))).json();
  const {quoteId,targetPlan,targetFamily,effectiveAt,subtotalCents,taxCents,totalCents,immediateChargeCents}=quote;
  assert.equal((await handle(request({action:"confirm",consent:{accepted:true,quoteId,targetPlan,targetFamily,effectiveAt,subtotalCents,taxCents,totalCents,immediateChargeCents}}))).status,200);
  const nextSession="44444444-4444-4444-8444-444444444444";
  const reloaded=createSandboxRenewalHandler({...f.args,authenticate:async()=>({...auth,sessionId:nextSession})});
  res=await reloaded(request({action:"status"}));assert.equal(res.status,200);
- assert.deepEqual(await res.json(),{renewalReady:true,renewalState:"scheduled",renewalBaseMonthlyCents:1199,pendingRenewal:{verified:true,targetPlan:"basic",targetFamily:true,effectiveAt:end,accessAfterPaidRenewal:true}});
+ assert.deepEqual(await res.json(),{renewalReady:true,renewalState:"scheduled",renewalBaseMonthlyCents:1199,currentPlan:"plus",currentFamily:true,currentEffectiveAt:end,pendingRenewal:{verified:true,targetPlan:"basic",targetFamily:true,effectiveAt:end,accessAfterPaidRenewal:true}});
  // No provider identifiers leaked, no renewal writes from status reads.
  assert.deepEqual(f.calls.filter(x=>["create","update"].includes(x)),["create","update"]);
  const schedule=f.remote(),original=structuredClone(schedule);

@@ -157,3 +157,9 @@ test("verified renewal capability renders plan controls and clears them on sign-
  assert.equal(f.calls.length,1);
  f.setOwner(null);await settle();assert.equal(f.renewal().hidden,true);
 });
+
+test("ambiguous renewal status shows guidance and preserves portal without exposing plan changes",async()=>{
+ const f=fixture({...validStatus,billingState:"active",membership:"plus",familyMembership:true,expiresAt:"2099-12-16T12:00:00Z",closurePending:false,cancellationScheduled:false,canStartCheckout:false,renewalReady:false,renewalReviewRequired:true});
+ await settle();assert.equal(f.renewal().hidden,true);assert.match(f.notice(),/Do not submit another plan change/);
+ assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,false]);f.setOwner(null);await settle();assert.doesNotMatch(f.notice(),/plan-change status/i);
+});

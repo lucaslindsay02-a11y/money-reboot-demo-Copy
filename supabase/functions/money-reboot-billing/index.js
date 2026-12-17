@@ -196,6 +196,47 @@ async function familyMembership(id,permitted){
   return typeof eligible==="boolean"?eligible:null;
  }catch{return null;}
 }
+// The existing verified account status remains the source of customer access.
+// This optional, read-only extension uses the same caller JWT, never an admin
+// bearer, and is limited to the singleton QA account with both feature gates.
+async function renewalStatus(request,user,member,options,closurePending,family){
+ const qa=Deno.env.get("MONEY_REBOOT_RENEWAL_SANDBOX_USER_ID")||"";
+ const enabled=Deno.env.get("MONEY_REBOOT_RENEWAL_SANDBOX_ENABLED")==="true"&&
+  Deno.env.get("MONEY_REBOOT_TEST_WEBHOOK_ENABLED")==="true"&&user.id===qa&&familyEnabled(user.id)&&
+  URL==="https://abgkkvkcslezrmbqxbht.supabase.co"&&ready();
+ if(!enabled||closurePending!==false||options.billingState!=="active"||options.canOpenPortal!==true||options.canStartCheckout!==false||
+  options.cancellationScheduled!==false||member?.billing_mode!=="test"||member.status!=="active"||typeof family!=="boolean"||!Object.hasOwn(PRICE,member.plan))return {};
+ const review={renewalReady:false,renewalReviewRequired:true};
+ const end=Date.parse(member.current_period_end)/1000;
+ if(!Number.isSafeInteger(end)||end<=Math.floor(Date.now()/1000)+60)return {};
+ try{
+  const authorization=request.headers.get("authorization");
+  if(!/^Bearer\s+\S+$/.test(authorization||"")||authorization.length>12000)return {};
+  const response=await fetch(URL+"/functions/v1/money-reboot-renewal",{
+   method:"POST",headers:{authorization,apikey:PUBLIC_KEY,origin:ORIGIN,"Content-Type":"application/json"},
+   body:JSON.stringify({action:"status"}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)
+  });
+  if(!response.ok)return review;
+  const result=await response.json();
+  if(result?.renewalReady!==true)return result?.renewalState==="review_required"?review:{};
+  if(result.currentPlan!==member.plan||result.currentFamily!==family||result.currentEffectiveAt!==end||
+   ![PRICE[member.plan].cents,member.plan==="basic"?999:1499].includes(result.renewalBaseMonthlyCents))return review;
+  const sanitized={renewalReady:true,renewalState:result.renewalState,renewalBaseMonthlyCents:result.renewalBaseMonthlyCents};
+  if(result.renewalState==="scheduled"){
+   const pending=result.pendingRenewal;
+   if(pending?.verified!==true||!Object.hasOwn(PRICE,pending.targetPlan)||typeof pending.targetFamily!=="boolean"||
+    pending.effectiveAt!==end||pending.accessAfterPaidRenewal!==true)return review;
+   sanitized.pendingRenewal={verified:true,targetPlan:pending.targetPlan,targetFamily:pending.targetFamily,effectiveAt:end,accessAfterPaidRenewal:true};
+  }else if(result.renewalState!=="available"||result.pendingRenewal!==undefined)return review;
+  // A renewal response can take multiple provider reads. Do not pass it to the
+  // UI if the caller signed out, requested closure, or membership changed.
+  if((await userFromJWT(request))?.id!==user.id||await closureRequested(user.id))return {};
+  const fresh=await ownMembership(user.id);
+  if(!fresh||["billing_mode","status","plan","stripe_customer_id","stripe_subscription_id","current_period_end"].some(k=>fresh[k]!==member[k])||
+   await familyMembership(user.id,true)!==family||end<=Math.floor(Date.now()/1000)+60)return review;
+  return sanitized;
+ }catch{return review;}
+}
 async function checkout(user,plan,pricingVersion,expectedCents,familyPack=false){
  if(!Object.hasOwn(PRICE,plan))return reply(400,{error:"Choose Basic or Plus."});
  if(typeof familyPack!=="boolean")return reply(400,{error:"Invalid Family Pack option."});
@@ -336,7 +377,9 @@ Deno.serve(async request=>{
    const closurePending=await closureRequested(user.id);
    if(closurePending)options={...options,canStartCheckout:false};
    const permitted=m?.billing_mode==="test" && m?.status==="active" && Date.parse(m.current_period_end)>Date.now()&&options.billingState==="active";
-   return reply(200,{environment:"test",checkoutReady:ready(),closurePending,pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},familyMembership:await familyMembership(user.id,permitted),familyCheckoutReady:options.canStartCheckout&&await familyReady(user.id),familyMonthlyCents:FAMILY_PRICE.cents,membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null,...options});
+   const family=await familyMembership(user.id,permitted);
+   const renewal=permitted?await renewalStatus(request,user,m,options,closurePending,family):{};
+   return reply(200,{environment:"test",checkoutReady:ready(),closurePending,pricingVersion:PRICING_VERSION,monthlyCents:{basic:PRICE.basic.cents,plus:PRICE.plus.cents},familyMembership:family,familyCheckoutReady:options.canStartCheckout&&await familyReady(user.id),familyMonthlyCents:FAMILY_PRICE.cents,membership:permitted?m.plan:"none",expiresAt:permitted?m.current_period_end:null,...options,...renewal});
   }
   if(body.action==="checkout")return await checkout(user,body.plan,body.pricingVersion,body.expectedCents,body.familyPack===undefined?false:body.familyPack);
   if(body.action==="portal")return await portal(user);
@@ -346,3 +389,4 @@ Deno.serve(async request=>{
   return reply(503,{error:"Billing service temporarily unavailable. No charge was started."});
  }
 });
+

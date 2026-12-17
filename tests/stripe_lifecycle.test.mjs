@@ -14,7 +14,7 @@ const list=data=>({has_more:false,data});
 const price={id:catalog.plans.basic.priceId,product:catalog.plans.basic.productId,active:true,livemode:false,currency:"usd",unit_amount:699,billing_scheme:"per_unit",tax_behavior:"exclusive",recurring:{interval:"month",interval_count:1,usage_type:"licensed"}};
 function load(slug,fetch,overrides={}){
  let handler;
- runInNewContext(readFileSync(new URL("../supabase/functions/"+slug+"/index.js",import.meta.url),"utf8"),{Deno:{env:{get:k=>overrides[k]??env[k]},serve:fn=>{handler=fn;}},fetch,Response,Request,URLSearchParams,TextEncoder,TextDecoder,crypto:webcrypto,console:{error(){}}});
+ runInNewContext(readFileSync(new URL("../supabase/functions/"+slug+"/index.js",import.meta.url),"utf8"),{Deno:{env:{get:k=>overrides[k]??env[k]},serve:fn=>{handler=fn;}},fetch,Response,Request,URLSearchParams,TextEncoder,TextDecoder,AbortSignal,crypto:webcrypto,console:{error(){}}});
  return handler;
 }
 const member=(status="past_due")=>({billing_mode:"test",status,plan:"basic",stripe_customer_id:customer,stripe_subscription_id:subID,current_period_end:new Date(Date.now()+3600000).toISOString()});
@@ -23,19 +23,25 @@ const order={action:"checkout",plan:"basic",pricingVersion:catalog.pricingVersio
 const familyOrder={...order,expectedCents:998,familyPack:true};
 const familyPrice={...price,id:"price_1Un2kj3sMfEtaFyhiJTShlgf",product:"prod_Vog64tgiAwlrSA",unit_amount:299};
 const familyEnv={MONEY_REBOOT_TEST_FAMILY_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_QA_USER_ID:uid};
-function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyEligible=false,sessionValid=true,sessionRpcReady=true,closurePending=false,closureLookupReady=true,familyPriceOverride=familyPrice,denyReserve=false,strictPriorHold=false,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
+function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyEligible=false,sessionValid=true,sessionRpcReady=true,closurePending=false,closureLookupReady=true,familyPriceOverride=familyPrice,denyReserve=false,strictPriorHold=false,renewalReply=null,renewalStatus=200,renewalFetchError=false,sessionAfter=true,closureAfter=false,memberAfter=undefined,familyAfter=undefined,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
  const calls=[];
  const hold={plan:"basic",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+(35-holdAgeMinutes)*60000).toISOString()};
- let reserved=false,released=false;
+ let reserved=false,released=false,renewalCalled=false;
  const handler=load("money-reboot-billing",async(url,opts={})=>{
   const u=new URL(url),path=u.pathname;
   calls.push({path,body:opts.body,method:opts.method,query:u.search});
   if(path==="/auth/v1/user")return json(authUser);
-  if(path==="/rest/v1/rpc/money_reboot_has_current_session"){assert.equal(opts.headers.Authorization,"Bearer mock");return sessionRpcReady?json(sessionValid):json({},503);}
-  if(path==="/rest/v1/money_reboot_deletion_requests")return closureLookupReady?json(closurePending?[{status:"pending"}]:[]):json({},503);
-  if(path==="/rest/v1/money_reboot_memberships")return json(local?[local]:[]);
+  if(path==="/rest/v1/rpc/money_reboot_has_current_session"){assert.equal(opts.headers.Authorization,"Bearer mock");return sessionRpcReady?json(sessionValid&&(!renewalCalled||sessionAfter)):json({},503);}
+  if(path==="/rest/v1/money_reboot_deletion_requests")return closureLookupReady?json(closurePending||renewalCalled&&closureAfter?[{status:"pending"}]:[]):json({},503);
+  if(path==="/rest/v1/money_reboot_memberships"){const m=renewalCalled&&memberAfter!==undefined?memberAfter:local;return json(m?[m]:[]);}
   if(path==="/v1/subscriptions"){if(failList)return json({},503);assert.equal(u.searchParams.get("customer"),customer);assert.equal(u.searchParams.get("status"),"all");return json(subscriptions);}
-  if(path.includes("money_reboot_family_test_eligible"))return familyRpcReady?json(familyEligible):json({},404);
+  if(path.includes("money_reboot_family_test_eligible"))return familyRpcReady?json(renewalCalled&&familyAfter!==undefined?familyAfter:familyEligible):json({},404);
+  if(path==="/functions/v1/money-reboot-renewal"){
+   assert.equal(u.origin,"https://abgkkvkcslezrmbqxbht.supabase.co");
+   assert.equal(opts.headers.authorization,"Bearer mock");assert.equal(opts.headers.apikey,"mock");
+   assert.equal(opts.headers.origin,origin);assert.equal(opts.redirect,"error");assert.equal(opts.method,"POST");assert.deepEqual(JSON.parse(opts.body),{action:"status"});
+   renewalCalled=true;if(renewalFetchError)throw Error("mock error");return json(renewalReply,renewalStatus);
+  }
   if(path.includes("money_reboot_checkout_reservations")){
    if(opts.method==="PATCH"&&u.searchParams.get("session_id")?.startsWith("eq.")){
     if(changedReservation)return json([]);
@@ -53,6 +59,61 @@ function billingFixture({local=member(),subscriptions=list([stripeSub()]),previo
  },featureEnv);
  return {calls,request:body=>handler(new Request(origin,{method:"POST",headers:{origin,authorization:"Bearer mock"},body:JSON.stringify(body)}))};
 }
+
+test("billing status bridges only the entitled QA account to the fixed read-only renewal service, with sanitized results",async()=>{
+ const end=clock()+3600,local={...member("active"),current_period_end:new Date(end*1000).toISOString()};
+ const featureEnv={...familyEnv,SUPABASE_URL:"https://abgkkvkcslezrmbqxbht.supabase.co",MONEY_REBOOT_RENEWAL_SANDBOX_ENABLED:"true",MONEY_REBOOT_RENEWAL_SANDBOX_USER_ID:uid};
+ const opts={local,subscriptions:list([stripeSub("active")]),featureEnv,familyEligible:true};
+ const reply={renewalReady:true,renewalState:"available",renewalBaseMonthlyCents:699,currentPlan:"basic",currentFamily:true,currentEffectiveAt:end,privateField:"must not leak"};
+ const f=billingFixture({...opts,renewalReply:reply});
+ const info=await(await f.request({action:"status"})).json();
+ assert.equal(info.renewalReady,true);assert.equal(info.renewalState,"available");assert.equal(info.renewalBaseMonthlyCents,699);
+ assert.equal(info.membership,"basic");assert.equal(info.familyMembership,true);assert.equal(info.privateField,undefined);assert.equal(info.currentPlan,undefined);
+ assert.equal(f.calls.filter(c=>c.path==="/functions/v1/money-reboot-renewal").length,1);
+ assert.equal(f.calls.filter(c=>c.path==="/auth/v1/user").length,2);
+ const pending={verified:true,targetPlan:"plus",targetFamily:false,effectiveAt:end,accessAfterPaidRenewal:true,scheduleId:"private"};
+ const scheduled=billingFixture({...opts,renewalReply:{...reply,renewalState:"scheduled",pendingRenewal:pending}});
+ const read=await(await scheduled.request({action:"status"})).json();
+ assert.deepEqual(read.pendingRenewal,{verified:true,targetPlan:"plus",targetFamily:false,effectiveAt:end,accessAfterPaidRenewal:true});
+ assert.equal(read.membership,"basic");assert.equal(read.familyMembership,true);
+ for(const variant of [
+  {...opts,featureEnv:{...featureEnv,MONEY_REBOOT_RENEWAL_SANDBOX_ENABLED:"false"}},
+  {...opts,featureEnv:{...featureEnv,MONEY_REBOOT_RENEWAL_SANDBOX_USER_ID:other}},
+  {...opts,featureEnv:{...featureEnv,MONEY_REBOOT_TEST_FAMILY_QA_USER_ID:other}},
+  {...opts,featureEnv:{...featureEnv,SUPABASE_URL:"https://other.example"}},
+  {...opts,featureEnv:{...featureEnv,MONEY_REBOOT_TEST_WEBHOOK_ENABLED:"false"}},
+  {...opts,local:{...local,billing_mode:"live"}},
+  {...opts,closurePending:true},
+  {...opts,subscriptions:list([{...stripeSub("active"),cancel_at_period_end:true}])},
+  {...opts,subscriptions:list([stripeSub("past_due")])},
+  {...opts,familyRpcReady:false}
+ ]){
+  const g=billingFixture({...variant,renewalReply:reply});
+  const r=await g.request({action:"status"});assert.equal(r.status,200);
+  assert.equal((await r.json()).renewalReady,undefined);assert.equal(g.calls.some(c=>c.path==="/functions/v1/money-reboot-renewal"),false);
+ }
+});
+test("billing bridge fails closed on missing, stale, malformed and raced renewals without disrupting payment portal",async()=>{
+ const end=clock()+3600,local={...member("active"),current_period_end:new Date(end*1000).toISOString()};
+ const opts={local,subscriptions:list([stripeSub("active")]),featureEnv:{...familyEnv,SUPABASE_URL:"https://abgkkvkcslezrmbqxbht.supabase.co",MONEY_REBOOT_RENEWAL_SANDBOX_ENABLED:"true",MONEY_REBOOT_RENEWAL_SANDBOX_USER_ID:uid},familyEligible:true};
+ const reply={renewalReady:true,renewalState:"available",renewalBaseMonthlyCents:699,currentPlan:"basic",currentFamily:true,currentEffectiveAt:end};
+ for(const variation of [
+  {renewalStatus:503},{renewalFetchError:true},{renewalReply:{renewalReady:false,renewalState:"review_required"}},
+  {renewalReply:{...reply,currentPlan:"plus"}},{renewalReply:{...reply,currentFamily:false}},{renewalReply:{...reply,currentEffectiveAt:end+1}},
+  {renewalReply:{...reply,renewalBaseMonthlyCents:1}},{renewalReply:{...reply,renewalState:"scheduled",pendingRenewal:{verified:true,targetPlan:"plus",targetFamily:true,effectiveAt:end+1,accessAfterPaidRenewal:true}}},
+  {renewalReply:{...reply,renewalState:"available",pendingRenewal:{}}},{memberAfter:{...local,plan:"plus"}},{familyAfter:false}
+ ]){
+  const f=billingFixture({...opts,renewalReply:reply,...variation});
+  const info=await(await f.request({action:"status"})).json();
+  assert.equal(info.renewalReady,false);assert.equal(info.renewalReviewRequired,true);assert.equal(info.canOpenPortal,true);assert.equal(info.canStartCheckout,false);
+  assert.equal(f.calls.some(c=>c.path==="/v1/checkout/sessions"),false);
+ }
+ for(const variation of [{sessionAfter:false},{closureAfter:true},{renewalReply:{renewalReady:false}}]){
+  const f=billingFixture({...opts,renewalReply:reply,...variation});const info=await(await f.request({action:"status"})).json();
+  assert.equal(info.renewalReady,undefined);assert.equal(info.pendingRenewal,undefined);
+ }
+});
+
 test("nonterminal subscriptions cannot create another checkout and can manage billing",async()=>{
  for(const status of ["active","past_due","unpaid","incomplete","paused","trialing","unknown"]){
   const local=member(status==="active"?"active":"past_due"),f=billingFixture({local,subscriptions:list([stripeSub(status)])});
