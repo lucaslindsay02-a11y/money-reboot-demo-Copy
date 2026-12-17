@@ -24,7 +24,7 @@ function fixture(status=validStatus){
  const window={moneyRebootRecoveryPending:()=>recoveryPending,moneyRebootAuthClient:client,addEventListener(name,callback){events[name]=callback;},location:{search:"",assign:url=>locations.push(url)}};
  runInNewContext(source,{
   document:{createTextNode(text){return {textContent:text}},querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const item=el(tag);if(tag==="button")buttons.push(item);if(tag==="input")inputs.push(item);if(tag==="label")labels.push(item);return item;}},
-  window,URL,URLSearchParams,
+  window,URL,URLSearchParams,AbortSignal,
   fetch:async(_url,options)=>{
    const request=JSON.parse(options.body);calls.push({request,token:options.headers.Authorization});
    if(requestHook)return requestHook(request,options);
@@ -35,7 +35,7 @@ function fixture(status=validStatus){
   setOwner:(user,notify=true)=>{owner=user;if(notify)events["moneyreboot:auth"]();},
   rotateToken:()=>{tokenSuffix=":new";},setRecovery:value=>{recoveryPending=value;events["moneyreboot:auth"]();},
   failToken:()=>{tokenFails=true;},onVerify:fn=>{verifyHook=fn;},onRequest:fn=>{requestHook=fn;},
-  checkout:()=>buttons[0].listeners.click(),portal:()=>buttons[2].listeners.click()};
+  checkout:()=>buttons[0].listeners.click(),portal:()=>buttons[2].listeners.click(),resume:()=>buttons[3].listeners.click(),resumeButton:buttons[3],recheck:()=>buttons[4].listeners.click(),refreshButton:buttons[4]};
 }
 
 test("verified current user may start only the matching sandbox checkout",async()=>{
@@ -162,4 +162,43 @@ test("ambiguous renewal status shows guidance and preserves portal without expos
  const f=fixture({...validStatus,billingState:"active",membership:"plus",familyMembership:true,expiresAt:"2099-12-16T12:00:00Z",closurePending:false,cancellationScheduled:false,canStartCheckout:false,renewalReady:false,renewalReviewRequired:true});
  await settle();assert.equal(f.renewal().hidden,true);assert.match(f.notice(),/Do not submit another plan change/);
  assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,false]);f.setOwner(null);await settle();assert.doesNotMatch(f.notice(),/plan-change status/i);
+});
+
+
+const pendingStatus={...validStatus,billingState:"checkout_open",closurePending:false,canStartCheckout:false,canOpenPortal:false,canResumeCheckout:true,pendingCheckout:{plan:"basic",familyPack:true,monthlyCents:998,expiresAt:Math.floor(Date.now()/1000)+1800}};
+test("unfinished checkout shows only the authorized resume action and exact monthly quote",async()=>{
+ const f=fixture(pendingStatus);await settle();
+ assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);
+ assert.equal(f.resumeButton.hidden,false);assert.match(f.resumeButton.textContent,/Basic \+ Family Pack — \$9\.98\/mo/);
+ f.resume();await settle();
+ assert.deepEqual(f.calls.at(-1).request,{action:"resume",plan:"basic",pricingVersion:"launch_2026_12",expectedCents:998,familyPack:true,expiresAt:pendingStatus.pendingCheckout.expiresAt});
+ assert.deepEqual(f.locations,["https://checkout.stripe.com/c/pay/cs_test_mock"]);
+});
+test("pending verification and malformed resume quotes never show a replacement purchase",async()=>{
+ for(const status of [{...pendingStatus,billingState:"sync_pending"},{...pendingStatus,billingState:"checkout_pending"},
+  {...pendingStatus,pendingCheckout:{...pendingStatus.pendingCheckout,monthlyCents:999}},
+  {...pendingStatus,pendingCheckout:{...pendingStatus.pendingCheckout,expiresAt:1}},
+  {...pendingStatus,closurePending:true}]) {
+  const f=fixture(status);await settle();assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);
+  assert.equal(f.resumeButton.hidden,true);f.resume();await settle();assert.equal(f.calls.length,1);
+ }
+});
+test("lost checkout response hides purchase controls and recheck is read-only",async()=>{
+ const f=fixture();await settle();
+ f.onRequest(request=>{if(request.action==="checkout")throw Error("provider_secret_should_not_be_displayed");return json({...pendingStatus,billingState:"sync_pending",canResumeCheckout:false});});
+ f.checkout();await settle();assert.deepEqual(f.buttons.map(b=>b.hidden),[true,true,true]);assert.match(f.notice(),/Refresh billing status/);assert.doesNotMatch(f.notice(),/provider_secret/);
+ f.checkout();await settle();assert.equal(f.calls.filter(c=>c.request.action==="checkout").length,1);
+ f.recheck();await settle();assert.equal(f.calls.at(-1).request.action,"status");assert.match(f.notice(),/Do not start another subscription/);
+});
+test("resume response from previous account never navigates",async()=>{
+ const f=fixture(pendingStatus);await settle();const later=deferred();
+ f.onRequest(request=>request.action==="resume"?later.promise:json({...validStatus,canStartCheckout:false,canOpenPortal:false,billingState:"review_required"}));
+ f.resume();await settle();f.setOwner("user-b");
+ later.resolve(json({environment:"test",url:"https://checkout.stripe.com/c/pay/cs_test_old"}));await settle();
+ assert.equal(f.resumeButton.hidden,true);assert.deepEqual(f.locations,[]);
+});
+
+test("billing refresh is visible only after verified sign-in",async()=>{
+ const f=fixture();await settle();assert.equal(f.refreshButton.hidden,false);
+ f.setOwner(null);await settle();assert.equal(f.refreshButton.hidden,true);
 });

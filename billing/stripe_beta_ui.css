@@ -25,3 +25,6 @@
 .mr-renewal-summary dl{display:grid;grid-template-columns:1fr auto;gap:8px 10px;margin:8px 0;font-size:12px;font-variant-numeric:tabular-nums}
 .mr-renewal-summary dt{color:#c1dcc9}.mr-renewal-summary dd{margin:0;text-align:right;font-weight:700;max-width:180px;overflow-wrap:anywhere}
 .mr-renewal-summary .mr-renewal-family{margin:12px 0}.mr-renewal-summary button{width:100%}
+
+
+.mr-billing-test-controls .mr-billing-refresh{background:transparent;color:#a7eac6;border:1px solid #5b9371;min-height:40px}

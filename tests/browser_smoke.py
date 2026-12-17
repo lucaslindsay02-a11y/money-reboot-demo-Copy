@@ -286,11 +286,11 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(page).to_contain_text("Subscriptions coming soon")
         expect(page).to_contain_text("What Plus adds to Basic")
         # Public visitors can compare plans, but can't run premium features.
-        # Sandbox checkout mounts three test buttons but they are deliberately
+        # Sandbox checkout mounts five test buttons but they are deliberately
         # hidden until the visitor signs in and the server approves TEST mode.
         # Count interactive controls that are visible, not dormant DOM nodes.
         self.assertEqual(0, page.locator("button:visible, input:visible, select:visible, textarea:visible, form:visible").count())
-        self.assertEqual(3, page.locator("#mr-billing-test-panel button[hidden]").count())
+        self.assertEqual(5, page.locator("#mr-billing-test-panel .mr-billing-test-controls > button[hidden]").count())
         self.assertEqual(0, page.locator("#pro-forecast-graph, #pro-scenario-amount").count())
         self.assertEqual(0, self.page.locator("#mr-reboot-ai").count())
         self.assertEqual(0, self.page.locator("script[src*='reboot-ai.js']").count())
@@ -315,7 +315,7 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assertNotIn("verified Plus membership record", status.inner_text())
         # Hidden sandbox controls must stay inaccessible to signed-out users.
         self.assertEqual(0, self.page.locator("#pro-command-center button:visible, #pro-command-center input:visible").count())
-        self.assertEqual(3, self.page.locator("#mr-billing-test-panel button[hidden]").count())
+        self.assertEqual(5, self.page.locator("#mr-billing-test-panel .mr-billing-test-controls > button[hidden]").count())
         expect(self.page.locator("#mr-billing-test-panel .mr-renewal-panel")).to_be_hidden()
         self.assertEqual(0, self.page.locator("#mr-reboot-ai").count())
         self.assert_no_errors()
@@ -1300,6 +1300,53 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(panel).to_be_hidden()
         self.assert_no_errors()
 
+    def test_39_checkout_recovery_mocked_browser(self):
+        # Exact published UI on an isolated fictional page, without an actual
+        # Auth user, Stripe session, payment, or external API request.
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        html = """<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+        <link rel="stylesheet" href="/billing/stripe_beta_ui.css">
+        <main><section id="pro-command-center"><div class="mr-plus-price"><p class="mr-plus-not-available">Unavailable</p></div></section></main>
+        <script>
+        const user={id:"fictional-owner",email_confirmed_at:"2026-12-16T12:00:00Z",is_anonymous:false};
+        const session={access_token:"fictional-token",user};
+        window.moneyRebootAuthClient={auth:{getSession:async()=>({data:{session}}),getUser:async()=>({data:{user}})}};
+        const expiry=Math.floor(Date.now()/1000)+1800;
+        window.qaCalls=[];
+        window.qaState="checkout_open";
+        window.fetch=async (_url,opts)=>{
+          const request=JSON.parse(opts.body);window.qaCalls.push(request.action);
+          const base={environment:"test",checkoutReady:true,pricingVersion:"launch_2026_12",monthlyCents:{basic:699,plus:1199},closurePending:false,canStartCheckout:false,canOpenPortal:false};
+          if(request.action==="status")return new Response(JSON.stringify({...base,billingState:window.qaState,canResumeCheckout:window.qaState==="checkout_open",
+            pendingCheckout:window.qaState==="checkout_open"?{plan:"basic",familyPack:true,monthlyCents:998,expiresAt:expiry}:null}));
+          if(request.action==="resume"&&request.plan==="basic"&&request.familyPack===true&&request.expectedCents===998&&request.expiresAt===expiry)
+            return new Response(JSON.stringify({environment:"test",url:"https://checkout.stripe.com/c/pay/cs_test_mock"}));
+          throw Error("Unexpected fixture action");
+        };
+        </script><script type="module" src="/billing/stripe_beta_ui.js"></script>"""
+        self.context.route("**/qa-billing-recovery-fixture", lambda route: route.fulfill(status=200, content_type="text/html", body=html))
+        self.context.route("https://checkout.stripe.com/c/pay/cs_test_mock", lambda route: route.fulfill(status=200, content_type="text/plain", body="Fictional hosted checkout only"))
+        self.page.goto(BASE_URL + "/qa-billing-recovery-fixture", wait_until="load")
+        panel=self.page.locator("#mr-billing-test-panel")
+        resume=panel.get_by_role("button",name="Resume test checkout: Basic + Family Pack — $9.98/mo")
+        expect(resume).to_be_visible()
+        expect(panel.get_by_role("button",name="Test Basic — $6.99/mo")).to_be_hidden()
+        expect(panel.get_by_role("button",name="Test Plus — $11.99/mo")).to_be_hidden()
+        self.assertTrue(panel.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1"))
+        initial=self.page.evaluate("window.qaCalls.length")
+        self.page.evaluate('window.qaState="sync_pending"')
+        panel.get_by_role("button",name="Refresh billing status").click()
+        expect(panel.get_by_role("status").first).to_contain_text("Do not start another subscription")
+        expect(resume).to_be_hidden()
+        self.page.evaluate('window.qaState="checkout_open"')
+        panel.get_by_role("button",name="Refresh billing status").click()
+        expect(resume).to_be_visible()
+        self.assertEqual(["status"]*(initial+2), self.page.evaluate("window.qaCalls"))
+        resume.click()
+        expect(self.page.locator("body")).to_have_text("Fictional hosted checkout only")
+        self.assert_no_errors()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+

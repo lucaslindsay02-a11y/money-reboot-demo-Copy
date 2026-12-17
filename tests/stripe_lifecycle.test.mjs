@@ -14,7 +14,7 @@ const list=data=>({has_more:false,data});
 const price={id:catalog.plans.basic.priceId,product:catalog.plans.basic.productId,active:true,livemode:false,currency:"usd",unit_amount:699,billing_scheme:"per_unit",tax_behavior:"exclusive",recurring:{interval:"month",interval_count:1,usage_type:"licensed"}};
 function load(slug,fetch,overrides={}){
  let handler;
- runInNewContext(readFileSync(new URL("../supabase/functions/"+slug+"/index.js",import.meta.url),"utf8"),{Deno:{env:{get:k=>overrides[k]??env[k]},serve:fn=>{handler=fn;}},fetch,Response,Request,URLSearchParams,TextEncoder,TextDecoder,AbortSignal,crypto:webcrypto,console:{error(){}}});
+ runInNewContext(readFileSync(new URL("../supabase/functions/"+slug+"/index.js",import.meta.url),"utf8"),{Deno:{env:{get:k=>overrides[k]??env[k]},serve:fn=>{handler=fn;}},fetch,Response,Request,URL,URLSearchParams,TextEncoder,TextDecoder,AbortSignal,crypto:webcrypto,console:{error(){}}});
  return handler;
 }
 const member=(status="past_due")=>({billing_mode:"test",status,plan:"basic",stripe_customer_id:customer,stripe_subscription_id:subID,current_period_end:new Date(Date.now()+3600000).toISOString()});
@@ -23,17 +23,17 @@ const order={action:"checkout",plan:"basic",pricingVersion:catalog.pricingVersio
 const familyOrder={...order,expectedCents:998,familyPack:true};
 const familyPrice={...price,id:"price_1Un2kj3sMfEtaFyhiJTShlgf",product:"prod_Vog64tgiAwlrSA",unit_amount:299};
 const familyEnv={MONEY_REBOOT_TEST_FAMILY_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_WEBHOOK_ENABLED:"true",MONEY_REBOOT_TEST_FAMILY_QA_USER_ID:uid};
-function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyEligible=false,sessionValid=true,sessionRpcReady=true,closurePending=false,closureLookupReady=true,familyPriceOverride=familyPrice,denyReserve=false,strictPriorHold=false,renewalReply=null,renewalStatus=200,renewalFetchError=false,sessionAfter=true,closureAfter=false,memberAfter=undefined,familyAfter=undefined,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
+function billingFixture({local=member(),subscriptions=list([stripeSub()]),previous=null,previousStripe=null,failList=false,changedReservation=false,holdAgeMinutes=0,failPrice=false,featureEnv={},familyRpcReady=true,familyEligible=false,sessionValid=true,sessionRpcReady=true,closurePending=false,closureLookupReady=true,familyPriceOverride=familyPrice,denyReserve=false,strictPriorHold=false,renewalReply=null,renewalStatus=200,renewalFetchError=false,sessionAfter=true,closureAfter=false,memberAfter=undefined,resumeSessionAfter=true,resumeClosureAfter=false,resumeHoldAfter=undefined,resumeMembershipAfter=undefined,familyAfter=undefined,authUser={id:uid,email:"synthetic@example.invalid",email_confirmed_at:"2026-12-16T12:00:00Z",role:"authenticated",is_anonymous:false}}={}){
  const calls=[];
  const hold={plan:"basic",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+(35-holdAgeMinutes)*60000).toISOString()};
- let reserved=false,released=false,renewalCalled=false;
+ let reserved=false,released=false,renewalCalled=false,previousStripeRead=false;
  const handler=load("money-reboot-billing",async(url,opts={})=>{
   const u=new URL(url),path=u.pathname;
   calls.push({path,body:opts.body,method:opts.method,query:u.search});
   if(path==="/auth/v1/user")return json(authUser);
-  if(path==="/rest/v1/rpc/money_reboot_has_current_session"){assert.equal(opts.headers.Authorization,"Bearer mock");return sessionRpcReady?json(sessionValid&&(!renewalCalled||sessionAfter)):json({},503);}
-  if(path==="/rest/v1/money_reboot_deletion_requests")return closureLookupReady?json(closurePending||renewalCalled&&closureAfter?[{status:"pending"}]:[]):json({},503);
-  if(path==="/rest/v1/money_reboot_memberships"){const m=renewalCalled&&memberAfter!==undefined?memberAfter:local;return json(m?[m]:[]);}
+  if(path==="/rest/v1/rpc/money_reboot_has_current_session"){assert.equal(opts.headers.Authorization,"Bearer mock");return sessionRpcReady?json(sessionValid&&(!renewalCalled||sessionAfter)&&(!previousStripeRead||resumeSessionAfter)):json({},503);}
+  if(path==="/rest/v1/money_reboot_deletion_requests")return closureLookupReady?json(closurePending||renewalCalled&&closureAfter||previousStripeRead&&resumeClosureAfter?[{status:"pending"}]:[]):json({},503);
+  if(path==="/rest/v1/money_reboot_memberships"){const m=previousStripeRead&&resumeMembershipAfter!==undefined?resumeMembershipAfter:renewalCalled&&memberAfter!==undefined?memberAfter:local;return json(m?[m]:[]);}
   if(path==="/v1/subscriptions"){if(failList)return json({},503);assert.equal(u.searchParams.get("customer"),customer);assert.equal(u.searchParams.get("status"),"all");return json(subscriptions);}
   if(path.includes("money_reboot_family_test_eligible"))return familyRpcReady?json(renewalCalled&&familyAfter!==undefined?familyAfter:familyEligible):json({},404);
   if(path==="/functions/v1/money-reboot-renewal"){
@@ -48,10 +48,10 @@ function billingFixture({local=member(),subscriptions=list([stripeSub()]),previo
     released=true;
     return json([{...previous,...JSON.parse(opts.body)}]);
    }
-   return json(opts.method==="PATCH"?(changedReservation?[]:[{...hold,...JSON.parse(opts.body)}]):reserved?[hold]:previous?[previous]:[]);
+   return json(opts.method==="PATCH"?(changedReservation?[]:[{...hold,...JSON.parse(opts.body)}]):reserved?[hold]:previousStripeRead&&resumeHoldAfter!==undefined?(resumeHoldAfter?[resumeHoldAfter]:[]):previous?[previous]:[]);
   }
   if(path.includes("money_reboot_reserve_checkout")){if(denyReserve||strictPriorHold&&previous&&!released)return json(false);reserved=true;return json(true);}
-  if(path.startsWith("/v1/checkout/sessions/"))return json(previousStripe);
+  if(path.startsWith("/v1/checkout/sessions/")){previousStripeRead=true;return json(previousStripe);}
   if(path.startsWith("/v1/prices/"))return failPrice?json({},503):json(path.endsWith(familyPrice.id)?familyPriceOverride:price);
   if(path==="/v1/checkout/sessions")return json({id:"cs_test_synthetic",livemode:false,client_reference_id:uid,mode:"subscription",status:"open",expires_at:Number(new URLSearchParams(opts.body).get("expires_at")),url:"https://checkout.stripe.com/c/pay/cs_test_synthetic"});
   if(path==="/v1/billing_portal/sessions")return json({livemode:false,url:"https://billing.stripe.com/p/session/test_synthetic"});
@@ -154,11 +154,11 @@ test("stale local state, future trial, duplicate Stripe subscription, and scope 
 test("a verified completed checkout awaiting webhook synchronization cannot be overwritten",async()=>{
  const previous={plan:"basic",session_id:"cs_test_pending",expires_at:new Date(Date.now()-1000).toISOString()};
  for(const state of ["complete","open"]){
-  const f=billingFixture({local:null,previous,previousStripe:{livemode:false,mode:"subscription",status:state,client_reference_id:uid,subscription:subID}});
+  const f=billingFixture({local:null,previous,previousStripe:{id:previous.session_id,livemode:false,mode:"subscription",status:state,client_reference_id:uid,subscription:subID}});
   assert.equal((await f.request(order)).status,409);
   assert.equal(f.calls.some(c=>c.path.includes("reserve_checkout")),false);
  }
- const f=billingFixture({local:null,previous,previousStripe:{livemode:false,mode:"subscription",status:"expired",client_reference_id:uid}});
+ const f=billingFixture({local:null,previous,previousStripe:{id:previous.session_id,livemode:false,mode:"subscription",status:"expired",client_reference_id:uid}});
  assert.equal((await f.request(order)).status,200);
 });
 test("expired unknown checkout requires reconciliation; confirmed preflight release can retry",async()=>{
@@ -309,7 +309,7 @@ test("billing UI exposes recovery portal without offering a duplicate checkout; 
    document:{createTextNode(text){return {textContent:text}},querySelector(q){return q==="#pro-command-center .mr-plus-price"?target:null;},createElement(tag){const el=make(tag);if(tag==="button")buttons.push(el);return el;}},
    window:{moneyRebootAuthClient:{auth:{getSession:async()=>({data:{session:{access_token:"mock",user:{id:uid}}}}),getUser:async()=>({data:{user:{id:uid,email_confirmed_at:"2026-12-16T12:00:00Z"}}})}},addEventListener(){},location:{search:""}},
    fetch:async()=>json({environment:"test",checkoutReady:true,pricingVersion:catalog.pricingVersion,monthlyCents:{basic:699,plus:1199},...status}),
-   URL,URLSearchParams
+   URL,URLSearchParams,AbortSignal
   };
   runInNewContext(source,context);
   await new Promise(resolve=>setImmediate(resolve));
@@ -505,4 +505,87 @@ test("closure request disables new checkout but preserves existing membership an
  const activeStatus=await(await active.request({action:"status"})).json();assert.equal(activeStatus.membership,"basic");assert.equal(activeStatus.canOpenPortal,true);assert.equal((await active.request({action:"portal"})).status,200);
  const unknown=billingFixture({local:null,closureLookupReady:false});
  assert.equal((await unknown.request(order)).status,503);assert.ok(!unknown.calls.some(c=>c.path.startsWith("/v1/")));
+});
+
+
+const recoveryHold=()=>({plan:"basic",session_id:"cs_test_resume",created_at:new Date(Date.now()-60000).toISOString(),expires_at:new Date(Date.now()+30*60000).toISOString()});
+const recoverySession=(hold,items=[price])=>({id:hold.session_id,livemode:false,client_reference_id:uid,mode:"subscription",
+ status:"open",payment_status:"unpaid",subscription:null,customer:null,expires_at:Math.floor(Date.parse(hold.expires_at)/1000)-180,
+ url:"https://checkout.stripe.com/c/pay/cs_test_resume",line_items:list(items.map(p=>({price:p,quantity:1})))});
+const resumeBody=(s,family=false)=>({action:"resume",plan:"basic",familyPack:family,pricingVersion:catalog.pricingVersion,expectedCents:family?998:699,expiresAt:s.expires_at});
+const noPurchase=f=>assert.ok(f.calls.every(c=>!c.path.includes("reserve_checkout")&&c.path!=="/v1/checkout/sessions"&&c.method!=="PATCH"));
+test("read-only status permits only the exact existing open checkout; resume never creates or updates a session",async()=>{
+ for(const family of [false,true]){
+  const hold=recoveryHold(),remote=recoverySession(hold,family?[price,familyPrice]:[price]);
+  const f=billingFixture({local:null,previous:hold,previousStripe:remote,featureEnv:family? familyEnv:{}});
+  const status=await(await f.request({action:"status"})).json();
+  assert.equal(status.billingState,"checkout_open");assert.equal(status.canStartCheckout,false);assert.equal(status.canResumeCheckout,true);
+  assert.deepEqual(status.pendingCheckout,{plan:"basic",familyPack:family,monthlyCents:family?998:699,expiresAt:remote.expires_at});
+  assert.equal(status.membership,"none");assert.doesNotMatch(JSON.stringify(status),/cs_test_|checkout.stripe.com/);
+  const resume=await f.request(resumeBody(remote,family));assert.equal(resume.status,200);
+  assert.deepEqual(await resume.json(),{environment:"test",url:remote.url});
+  assert.ok(f.calls.filter(c=>c.path==="/auth/v1/user").length>=4);noPurchase(f);
+ }
+});
+test("pending, completed and expired reservations prevent misleading new checkout offers",async()=>{
+ const hold=recoveryHold(),remote=recoverySession(hold);
+ const past={...hold,expires_at:new Date(Date.now()-1000).toISOString()};
+ for(const [previous,previousStripe,expected,canStart] of [
+  [{...hold,session_id:null},null,"checkout_pending",false],
+  [{...past,session_id:null},null,"review_required",false],
+  [{...hold,session_id:null,expires_at:new Date(0).toISOString()},null,"new",true],
+  [hold,{...remote,status:"complete",subscription:subID,payment_status:"paid"},"sync_pending",false],
+  [past,{...remote,status:"complete",subscription:subID,payment_status:"paid"},"sync_pending",false],
+  [hold,{...remote,status:"expired"},"checkout_pending",false],
+  [past,{...remote,status:"expired"},"new",true],
+  [past,remote,"review_required",false]
+ ]){
+  const f=billingFixture({local:null,previous,previousStripe});
+  const status=await(await f.request({action:"status"})).json();
+  assert.equal(status.billingState,expected);assert.equal(status.canStartCheckout,canStart);assert.notEqual(status.canResumeCheckout,true);
+  assert.notEqual((await f.request(resumeBody(remote))).status,200);noPurchase(f);
+ }
+});
+test("resume rejects altered owner, price, expiry, session ID, currency, incomplete cart, unapproved Family and unsafe URL",async()=>{
+ const hold=recoveryHold(),remote=recoverySession(hold);
+ for(const variation of [
+  {id:"cs_test_other"},{client_reference_id:other},{livemode:true},{mode:"payment"},
+  {status:"complete"},{payment_status:"paid"},{subscription:subID},
+  {expires_at:clock()-1},{expires_at:clock()+3600},
+  {url:"https://checkout.stripe.com.evil.invalid/c/pay/mock"},
+  {url:"https://name@checkout.stripe.com/c/pay/mock"},
+  {line_items:{has_more:true,data:remote.line_items.data}},
+  {line_items:list([{price:{...price,unit_amount:999},quantity:1}])},
+  {line_items:list([{price,quantity:2}])},
+  {line_items:list([{price,quantity:1},{price:familyPrice,quantity:1}])}
+ ]){
+  const f=billingFixture({local:null,previous:hold,previousStripe:{...remote,...variation}});
+  const info=await(await f.request({action:"status"})).json();
+  assert.equal(info.canStartCheckout,false);assert.notEqual(info.canResumeCheckout,true);
+  assert.notEqual((await f.request(resumeBody(remote))).status,200);noPurchase(f);
+ }
+ for(const patch of [{expiresAt:remote.expires_at+1},{expectedCents:999},{familyPack:true},{plan:"plus"},{extra:"unknown"}]){
+  const f=billingFixture({local:null,previous:hold,previousStripe:remote});
+  assert.notEqual((await f.request({...resumeBody(remote),...patch})).status,200);noPurchase(f);
+ }
+});
+test("known completed canceled subscription remains eligible but no prior session can resume",async()=>{
+ const previous=freshCompletedHold(),f=billingFixture({local:member("canceled"),subscriptions:list([stripeSub("canceled")]),previous,previousStripe:completedSession,strictPriorHold:true});
+ const status=await(await f.request({action:"status"})).json();
+ assert.equal(status.billingState,"ended");assert.equal(status.canStartCheckout,true);assert.notEqual(status.canResumeCheckout,true);noPurchase(f);
+});
+test("closure and revoked-session boundaries deny resume",async()=>{
+ const hold=recoveryHold(),remote=recoverySession(hold);
+ for(const config of [{closurePending:true},{sessionValid:false},{sessionRpcReady:false}]){
+  const f=billingFixture({local:null,previous:hold,previousStripe:remote,...config});
+  assert.notEqual((await f.request(resumeBody(remote))).status,200);noPurchase(f);
+ }
+});
+
+test("resume rechecks session, closure, reservation generation and membership after provider IO",async()=>{
+ const hold=recoveryHold(),remote=recoverySession(hold);
+ for(const config of [{resumeSessionAfter:false},{resumeClosureAfter:true},{resumeHoldAfter:{...hold,session_id:"cs_test_replaced"}},{resumeHoldAfter:null},{resumeMembershipAfter:member("active")}]){
+  const f=billingFixture({local:null,previous:hold,previousStripe:remote,...config});
+  assert.notEqual((await f.request(resumeBody(remote))).status,200);noPurchase(f);
+ }
 });
