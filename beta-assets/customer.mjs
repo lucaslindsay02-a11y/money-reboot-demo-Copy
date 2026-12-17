@@ -1,3 +1,4 @@
+import {mountExpense} from "./expense.mjs";
 import {mountOverview} from "./overview.mjs";
 import {mountStart} from "./start.mjs";
 import {connect,entries,separate} from './checking.mjs';
@@ -37,8 +38,16 @@ window.moneyRebootBudget=(rows,month,limits)=>{
 };
 const updateStart=mountStart({cloud,period,review,plan,usd});
 const refreshOverview=mountOverview({period,usd});
+const refreshExpense=mountExpense({cloud,usd,project(record){
+ const month=record.date.slice(0,7),bank=account();
+ const rows=[...data.tx,record];
+ // A manual match can put a previously separate purchase back into review.
+ if(bank?.month===month)rows.push(...separate(rows,bank));
+ return original(rows,month,data.budget[month]||{});
+}});
 let previousContext;
 function draw(){
+ refreshExpense();
  const state=cloud.betaState();
  if(previousContext!==cloud.contextVersion()||state.busy||window.moneyRebootRecoveryPending?.())modal.close();
  previousContext=cloud.contextVersion();

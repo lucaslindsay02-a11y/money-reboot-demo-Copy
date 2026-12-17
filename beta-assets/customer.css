@@ -149,3 +149,36 @@ html[data-customer-beta] #start-open{order:3;margin-left:auto;background:none;bo
  #month-more>summary span{display:block;margin:5px 0 0 17px}
  #month-more .grid{grid-template-columns:1fr}
 }
+
+/* Quick expense entry */
+#beta-expense{grid-column:1/-1;justify-self:start;min-height:44px}
+#beta-expense:disabled{opacity:.55}
+#mr5-expense-form #mr5-category[hidden]{display:none}
+#mr5-expense-form #mr5-amount{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+#mr5-expense-form :is(input,select){font-size:16px;min-width:0;min-height:44px;padding:10px 12px}
+#expense-choices{padding:0;border:none;margin:14px 0 0;min-width:0}
+#expense-choices legend{font-size:13px;font-weight:700;color:#c6ebd4;padding:0;margin-bottom:5px}
+#expense-choices button{margin:3px 5px 3px 0;background:#132f25;border:1px solid #395a48;color:#dcf9ea;border-radius:20px;padding:8px 12px;font-size:14px;min-height:39px;cursor:pointer}
+#expense-choices button[aria-pressed=true]{border-color:#57e2aa;color:#78f8ba;background:#104731;font-weight:700}
+#expense-impact{font-size:14px;color:#79edb9;margin:10px 0 0}
+#expense-impact:empty{display:none}
+#expense-impact.over{color:#ffbc94}
+#mr5-expense-form .mr5-form-buttons{justify-content:flex-start}
+#mr5-expense-form .mr5-form-buttons button{flex:1;font-size:14px;min-height:45px}
+#mr5-expense-form .mr5-form-note{font-size:13px;overflow-wrap:anywhere}
+#mr5-expense-form .mr5-dialog-head{margin-bottom:8px}
+@media(max-width:740px){
+ #beta-expense{justify-self:stretch}
+ #mr5-expense-dialog[open]{max-height:94dvh;padding:16px}
+ #expense-choices button{padding:7px 10px}
+}
+#mr5-expense-dialog #mr5-expense-form{display:block}
+#mr5-expense-form .mr5-form-buttons{width:100%;margin:10px 0 0}
+#mr5-expense-form .mr5-form-buttons button{width:auto}
+#mr5-expense-form .mr5-form-note{margin:12px 0}
+#mr5-expense-form label{margin-top:9px}
+#mr5-expense-form #mr5-amount::-webkit-inner-spin-button{appearance:none}
+@media(max-width:510px){
+ #mr5-expense-form .mr5-form-buttons{align-items:stretch}
+ #mr5-expense-form .mr5-dialog-head h2{margin:2px 0;font-size:23px}
+}
