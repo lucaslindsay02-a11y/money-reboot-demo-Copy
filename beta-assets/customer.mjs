@@ -1,12 +1,14 @@
+import {mountStart} from "./start.mjs";
 import {connect,entries,separate} from './checking.mjs';
 const $=s=>document.querySelector(s);
 const cloud=window.moneyRebootCloud;
 const usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'});
 const period=$('#month');
 const original=window.moneyRebootBudget;
+const monthName=month=>new Date(month+'-01T12:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
 const panel=document.createElement('section');
 panel.id='beta-home';
-panel.innerHTML='<div><b>Customer beta</b><p role="status"></p><small>Fictional data only · No payments or real bank access</small></div><div class="beta-actions"><button id="beta-review"></button><button id="beta-plan"></button></div>';
+panel.innerHTML='<div><b>Customer beta</b><p role="status"></p><small>Fictional data only · No live banking or payments</small></div><div class="beta-actions"><button id="beta-review"></button><button id="beta-plan"></button></div>';
 $('.mr-demo-banner').before(panel);
 const review=$('#beta-review'),plan=$('#beta-plan'),notice=panel.querySelector('p');
 const modal=document.createElement('dialog');
@@ -32,6 +34,7 @@ window.moneyRebootBudget=(rows,month,limits)=>{
  const result=original([...rows,...extra],month,limits);
  return {...result,sampleExpenses:extra,bankIncome:0,bankSpending:original(extra,month).spending};
 };
+const updateStart=mountStart({cloud,period,review,plan,usd});
 let previousContext;
 function draw(){
  const state=cloud.betaState();
@@ -41,24 +44,33 @@ function draw(){
  const bank=account(),items=entries(data.tx,bank);
  const remaining=items.filter(r=>!r.decision).length;
  const amount=window.moneyRebootBudget(data.tx,bank?.month||period.value).bankSpending||0;
+ panel.classList.toggle("start-pending",!!remaining&&!state.signedIn&&!state.busy);
  const draft=state.dirty||state.needsIdentityUpgrade;
  const local=state.active?(draft?'Unsaved draft':'Saved to your account'):'Browser demo';
  panel.querySelector('b').textContent='Customer beta · '+local;
  notice.textContent=state.busy?'Updating your plan…':state.signedIn&&!state.ready?'Checking your saved plan…':
    state.signedIn&&!state.active&&!state.exists?'Create a private plan with fictional starter entries. Nothing from this browser will be uploaded.':
    !bank?'Connect fictional checking to practice transaction review.':
-   remaining?'Sample checking · Match purchases, add new spending or skip entries.':
-   'Sample checking · '+usd(amount)+' included in '+bank.month+' spending.';
+   remaining?'Match sample purchases or add them to your spending.':
+   'Sample checking · '+usd(amount)+' included in '+monthName(bank.month)+' spending.';
  review.hidden=state.signedIn&&!state.active;
  review.disabled=plan.disabled=state.busy||!!(state.signedIn&&!state.ready);
  review.textContent=!bank?'Connect sample bank':remaining?'Review '+remaining+' transaction'+(remaining===1?'':'s'):'View bank review';
- plan.hidden=state.active&&!draft;
- plan.textContent=!state.signedIn?'Tester login':state.active?'Save to Cloud':state.exists?'Open saved plan':'Create sample plan';
+ plan.hidden=!state.signedIn||state.active&&!draft;
+ updateStart({state,bank,remaining,recovery:panel.hidden});
+ plan.textContent=state.active?'Save to Cloud':state.exists?'Open saved plan':'Create sample plan';
  plan.onclick=async()=>{
-  if(!state.signedIn)return login.click();
+  if(!state.signedIn)return;
   if(state.active)await cloud.saveDraft();
   else if(state.exists)await cloud.openSaved();
-  else await cloud.startSample();
+  else {
+    await cloud.startSample();
+    if(cloud.isActive()&&data.sampleChecking){
+      period.value=data.sampleChecking.month;
+      period.dispatchEvent(new Event('change'));
+      document.querySelector('#nav button[onclick*="all"]')?.click();
+    }
+  }
   const after=cloud.betaState();
   if(!after.active||after.dirty||after.needsIdentityUpgrade)$('#mr-cloud-manage').click();
  };
@@ -72,16 +84,20 @@ function apply(bank){
  if(!ok)notice.textContent='Browser storage is unavailable. Changes will not survive a refresh.';
 }
 review.onclick=()=>{
- const bank=account();
- if(!bank){apply(connect(period.value));return;}
+ let bank=account();
+ if(!bank){
+  if(!period.value){notice.textContent='Select a month before adding sample purchases.';return;}
+  bank=connect(period.value);
+  apply(bank);
+ }
  const selected=entries(data.tx,bank).map(r=>r.decision);
  const before=JSON.stringify([data.tx,bank]);
- modal.innerHTML='<div class="beta-row"><h2 id="beta-title">Sample checking</h2><button id="beta-close">Close</button></div><p>Fictional transactions only. Matched and skipped purchases add nothing to spending.</p><div id="beta-list"></div><p id="beta-impact" aria-live="polite"></p><div class="beta-row"><button id="beta-remove">Disconnect</button><button id="beta-apply">Apply choices</button></div>';
+ modal.innerHTML='<div class="beta-row"><h2 id="beta-title">Sample checking</h2><button id="beta-close">Close</button></div><p>Match an existing expense to avoid counting it twice. Add a new purchase separately, or skip it to leave it out.</p><div id="beta-list"></div><p id="beta-impact" aria-live="polite"></p><div class="beta-row"><button id="beta-remove">Disconnect</button><button id="beta-apply">Apply choices</button></div>';
  const submit=$('#beta-apply');
  const update=()=>{
   const draft={...bank,choices:selected};
   const added=original(separate(data.tx,draft),bank.month).spending;
-  $('#beta-impact').textContent='Added spending for '+bank.month+' · '+usd(added)+(cloud.isActive()?' · Save to Cloud after applying.':'');
+  $('#beta-impact').textContent='New spending for '+monthName(bank.month)+' · '+usd(added)+(cloud.isActive()?' · Save to Cloud after applying.':'');
   submit.disabled=selected.some(x=>!x);
  };
  entries(data.tx,bank).forEach((item,i)=>{

@@ -8,6 +8,15 @@ by the beta. The three sample transactions form a simulated statement.
 
 ## First session
 
+Quick start lets customers preview a monthly limit, review a sample statement
+and compare income with spending. The initial Food example has $420 spent
+against a $600 limit. Trying $500 shows $80 left. Only confirming the new
+limit changes the plan. Matching groceries, adding the $78.50 climbing
+purchase and skipping Uber leaves $2,791.50 in a fresh browser demo or
+$2,701.50 in a new private sample plan. The two plans have different
+starter entries. Choose **Skip guide** to explore freely and **Quick start**
+on Overview to return. **Get Started** also opens this guide in the beta.
+
 Guests can review transactions immediately. Guest edits stay in the current
 browser. To keep work across devices, activate a personal invitation, log in
 and choose **Create sample plan**. This creates a separate fictional plan.

@@ -129,3 +129,113 @@ class CustomerBeta(unittest.TestCase):
             expect(page.locator("#clarity-month-result")).to_contain_text("matched")
             self.assertEqual(errors,[])
             browser.close()
+
+    def test_quick_start(self):
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+            for width in (320,390,1366):
+                with self.subTest(width=width):
+                    page = browser.new_page(viewport={"width":width,"height":844},locale="en-US")
+                    page.set_default_timeout(5000)
+                    errors = []
+                    page.on("pageerror", lambda e: errors.append(str(e)))
+                    page.goto(os.getenv("MONEY_REBOOT_BASE_URL","http://127.0.0.1:8914")+"/beta.html")
+                    expect(page.locator("#start-number")).to_have_text("$180.00 left")
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),width)
+                    before = page.evaluate("moneyRebootApp.snapshot()")
+                    page.fill("#start-limit","400")
+                    expect(page.locator("#start-number")).to_have_text("$20.00 over limit")
+                    page.fill("#start-limit","-1")
+                    page.click("#start-next")
+                    expect(page.locator("#start-step")).to_contain_text("1 of 3")
+                    page.click("#start-skip")
+                    self.assertEqual(page.evaluate("moneyRebootApp.snapshot()"),before)
+                    page.reload()
+                    expect(page.locator("#start-guide")).to_be_hidden()
+                    page.click("#start-open")
+                    page.select_option("#start-category","Transport")
+                    expect(page.locator("#start-number")).to_have_text("$120.00 left")
+                    page.select_option("#start-category","Food")
+                    page.fill("#start-limit","499.50")
+                    page.click("#start-next")
+                    page.reload()
+                    expect(page.locator("#start-step")).to_contain_text("2 of 3")
+                    month = page.input_value("#month")
+                    before["budget"][month]["Food"] = 499.50
+                    self.assertEqual(page.evaluate("moneyRebootApp.snapshot()"),before)
+                    page.click("#start-next")
+                    page.get_by_text("Match existing",exact=True).click()
+                    page.get_by_text("Add separately",exact=True).first.click()
+                    page.get_by_text("Skip",exact=True).last.click()
+                    page.click("#beta-apply")
+                    expect(page.locator("#start-step")).to_contain_text("3 of 3")
+                    expect(page.locator("#start-number")).to_have_text("$2,791.50 remaining")
+                    expect(page.locator("#start-detail")).to_contain_text("$2,408.50 spending")
+                    page.click("#start-next")
+                    page.reload()
+                    expect(page.locator("#start-guide")).to_be_hidden()
+                    expect(page.locator("#metrics")).to_contain_text("$2,791.50")
+                    page.click("#start-open")
+                    expect(page.locator("#start-limit")).to_have_value("499.5")
+                    self.assertEqual(errors,[])
+                    page.close()
+            browser.close()
+
+    def test_quick_start_private_plan(self):
+        """Simulate only Supabase's client boundary. Never upload a guest record."""
+        with sync_playwright() as runtime:
+            browser=runtime.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+            page=browser.new_page(viewport={"width":390,"height":844}, locale="en-US")
+            page.set_default_timeout(6000)
+            errors=[]
+            page.on("pageerror",lambda err: errors.append(str(err)))
+            page.goto(os.getenv("MONEY_REBOOT_BASE_URL","http://127.0.0.1:8914")+"/beta.html")
+            page.fill("#start-limit","111")
+            guest=page.evaluate("localStorage.getItem('mr-customer-demo-v1')")
+            page.evaluate("""()=>{
+              const user={id:'fixture-owner'};
+              window.fixtureRow=null;
+              window.moneyRebootAuthClient={
+                auth:{getSession:async()=>({data:{session:{user,access_token:'fixture'}}}),
+                      getUser:async()=>({data:{user}})},
+                from:()=>({
+                  select(){return this},setHeader(){return this},
+                  eq(k,v){if(fixtureRow&&fixtureRow[k]!==v)throw Error(k);return this},
+                  insert(row){this.row=row;return this},
+                  async single(){
+                    fixtureRow={...this.row,revision:1,created_at:'2026-12-01T00:00:00Z'};
+                    return {data:structuredClone(fixtureRow)}
+                  },
+                  update({payload}){this.payload=payload;return this},
+                  async maybeSingle(){
+                    if(this.payload){fixtureRow.payload=this.payload;fixtureRow.revision++}
+                    return {data:structuredClone(fixtureRow)}
+                  }
+                })
+              };
+              window.dispatchEvent(new CustomEvent('moneyreboot:auth',{detail:{userId:user.id}}));
+            }""")
+            expect(page.locator("#start-guide")).to_be_hidden()
+            expect(page.locator("#beta-plan")).to_have_text("Create sample plan")
+            page.click("#beta-plan")
+            expect(page.locator("#start-limit")).to_have_value("600")
+            page.fill("#start-limit","475")
+            page.click("#start-next")
+            page.click("#start-next")
+            page.get_by_text("Match existing",exact=True).click()
+            page.get_by_text("Add separately",exact=True).first.click()
+            page.get_by_text("Skip",exact=True).last.click()
+            page.click("#beta-apply")
+            expect(page.locator("#start-number")).to_have_text("$2,701.50 remaining")
+            expect(page.locator("#start-next")).to_have_text("Save to Cloud")
+            self.assertEqual(page.evaluate("fixtureRow.revision"),1)
+            page.click("#start-next")
+            expect(page.locator("#start-next")).to_have_text("Finish")
+            self.assertEqual(page.evaluate("fixtureRow.revision"),2)
+            self.assertEqual(page.evaluate("fixtureRow.payload.budget[fixtureRow.payload.sampleChecking.month].Food"),475)
+            self.assertEqual(page.evaluate("fixtureRow.payload.tx.length"),2)
+            page.evaluate("window.dispatchEvent(new CustomEvent('moneyreboot:auth',{detail:{userId:null}}))")
+            expect(page.locator("#start-limit")).to_have_value("600")
+            self.assertEqual(page.evaluate("localStorage.getItem('mr-customer-demo-v1')"),guest)
+            self.assertEqual(errors,[])
+            browser.close()

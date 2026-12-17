@@ -18,3 +18,65 @@
 @media(max-width:560px){.beta-actions{width:100%}.beta-actions button{flex:auto}#beta-home{padding:14px}}
 html[data-customer-beta] main>p.muted #month{min-width:176px!important}
 #beta-home small{display:block;color:#b2cec2;font-size:12px}
+
+/* Keep the first action and its outcome together on small screens. */
+html[data-customer-beta] .mr-overview [hidden]{display:none!important}
+html[data-customer-beta] main:has(.mr-overview:not(.hidden))>small:first-of-type{display:none}
+html[data-customer-beta] main:has(.mr-overview:not(.hidden))>p.muted{font-size:0;gap:8px}
+html[data-customer-beta] main:has(.mr-overview:not(.hidden))>h1{font-size:clamp(27px,3vw,38px);margin:20px 0 10px}
+#beta-home{padding:10px 16px;background:#10251e}
+#beta-home #beta-review{background:#193e31!important;color:#95f9c6!important;border-color:#396450}
+#beta-home #beta-plan{background:#5af2af;color:#092219}
+#start-guide{border:1px solid #396551;border-radius:20px;background:linear-gradient(112deg,#122c23,#0c1c17);color:#f2fff7;padding:20px 26px 26px;line-height:1.45}
+.start-top,.start-top>div,#start-track{display:flex;align-items:center;gap:14px}
+.start-top{justify-content:space-between;margin-bottom:12px}
+#start-step,#start-caption{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#8cf5bd}
+#start-track{gap:4px}
+#start-track i{width:28px;height:4px;border-radius:3px;background:#335146}
+#start-track .filled,.start-meter div{background:#5af2af}
+#start-guide #start-skip{border:none;background:transparent;font-size:14px;color:#c7dcd2;padding:8px 0;min-height:40px}
+.start-layout{display:grid;grid-template-columns:1.25fr 1fr;align-items:center;gap:clamp(16px,4vw,55px)}
+#start-title{font-size:clamp(23px,2.1vw,30px);letter-spacing:-.035em;line-height:1.12;margin:0 0 10px}
+#start-guide p{color:#c3d9cd;font-size:15px;margin:0;line-height:1.5}
+#start-form{display:flex;flex-direction:column;align-items:flex-start;gap:14px;margin:16px 0 0}
+#start-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+#start-fields label{display:grid;gap:6px;color:#e3f5ea;font:600 13px system-ui;min-width:0}
+#start-fields :is(select,input){background:#0a1914;color:#fff;border:1px solid #507263;padding:10px;min-width:0;width:100%;margin:0;font-size:16px;border-radius:10px;min-height:46px}
+#start-guide #start-next{min-height:46px;padding:10px 22px;border:none;border-radius:11px;background:#5af2af;color:#08251a;font:700 15px system-ui}
+#start-guide button:hover{filter:brightness(1.1)}
+#start-guide :focus-visible{outline:3px solid #fff;outline-offset:3px}
+.start-summary{padding:24px;border-radius:16px;background:#091b14;border:1px solid #29493a;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#start-number{display:block;font-size:clamp(24px,2.6vw,36px);letter-spacing:-.04em;line-height:1.2;margin:9px 0}
+.start-meter{border-radius:6px;height:9px;background:#28443a;margin:17px 0 10px;overflow:hidden}
+.start-meter div{height:100%;border-radius:inherit}
+.start-over .start-meter div{background:#ffb07c}
+.start-over #start-number{color:#ffc298}
+@media(max-width:1050px){
+ .start-layout{grid-template-columns:1fr;gap:16px}
+ #start-guide{padding:12px 18px 18px}
+ .start-summary{padding:16px}
+ #start-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #start-guide #start-next{width:100%}
+ #start-track i{width:16px}
+ #beta-home{padding:10px 13px}
+ #start-guide p{font-size:14px}
+}
+html[data-customer-beta] main>p.muted :is(#mr-prev,#mr-next){font-size:22px;min-height:40px;min-width:40px}
+html[data-customer-beta] body:has(.mr-overview:not(.hidden) #start-guide:not([hidden])) #mr5-quick{display:none!important}
+html[data-customer-beta] main:has(.mr-overview:not(.hidden) #start-guide:not([hidden])) #beta-home.start-pending p{display:none}
+#start-guide #start-next:disabled{opacity:.6;cursor:wait}
+@media(max-width:560px){
+ #start-guide .start-layout>div:first-child,#start-guide #start-form{display:contents}
+ .start-layout{gap:12px}
+ #start-title,.start-top{margin-bottom:0}
+ #start-guide #start-next{order:1}
+ .start-summary{padding:12px 15px}
+ #start-number{margin:4px 0;font-size:24px}
+ .start-meter{margin:10px 0 7px;height:7px}
+ #start-track i{width:12px}
+ #start-track,.start-top>div{gap:4px}
+ #start-fields :is(select,input){padding:8px}
+ #start-guide #start-skip{padding:6px;font-size:13px}
+ #beta-home .beta-actions button{min-height:42px;padding:8px 10px}
+ #beta-home{gap:8px}
+}
