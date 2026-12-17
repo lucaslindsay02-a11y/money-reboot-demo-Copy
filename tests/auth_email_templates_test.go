@@ -19,18 +19,33 @@ func TestBrandedAuthTemplates(t *testing.T) {
 	root := filepath.Dir(filepath.Dir(here))
 	app := "https://money-reboot-demo.onrender.com"
 	auth := "https://abgkkvkcslezrmbqxbht.supabase.co/auth/v1/verify"
-	for _, tc := range []struct{ file, kind string }{{"confirmation", "email"}, {"recovery", "recovery"}} {
+	for _, tc := range []struct{ file, kind string }{{"confirmation", "email"}, {"recovery", "recovery"}, {"invite", "invite"}} {
 		t.Run(tc.file, func(t *testing.T) {
-			query := url.Values{"token": {strings.Repeat("z", 56)}, "type": {tc.kind}, "redirect_to": {app + "/"}}
+			hash := strings.Repeat("a", 56)
+			query := url.Values{"token": {hash}, "type": {tc.kind}, "redirect_to": {app + "/"}}
 			source := auth + "?" + query.Encode()
 			tmpl, err := template.ParseFiles(filepath.Join(root, "supabase", "templates", tc.file+".html"))
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			var rendered bytes.Buffer
-			if err := tmpl.Execute(&rendered, map[string]string{"SiteURL": app, "ConfirmationURL": source}); err != nil { t.Fatal(err) }
+			if err := tmpl.Execute(&rendered, map[string]string{"SiteURL": app, "TokenHash": hash, "ConfirmationURL": source}); err != nil {
+				t.Fatal(err)
+			}
 			hrefs := regexp.MustCompile(`href="([^"]+)"`).FindAllStringSubmatch(rendered.String(), -1)
-			if len(hrefs) != 1 { t.Fatal("expected exactly one confirmation link") }
+			if len(hrefs) != 1 {
+				t.Fatal("expected exactly one confirmation link")
+			}
 			outer, err := url.Parse(html.UnescapeString(hrefs[0][1]))
-			if err != nil { t.Fatal("invalid confirmation URL") }
+			if err != nil {
+				t.Fatal("invalid confirmation URL")
+			}
+			if tc.kind == "invite" {
+				if outer.String() != app+"/activate.html#invite="+hash || strings.Count(rendered.String(), hash) != 1 {
+					t.Fatal("expected one private invitation fragment on the activation page")
+				}
+				return
+			}
 			if outer.Scheme+"://"+outer.Host != app || outer.Path != "/auth-confirm.html" || outer.RawQuery != "" {
 				t.Fatal("confirmation URL is not on the approved first-party page")
 			}
