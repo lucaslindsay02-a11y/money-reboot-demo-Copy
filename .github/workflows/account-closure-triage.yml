@@ -1,0 +1,23 @@
+name: Account closure triage contract
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  read-only-closure-report:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify aggregate-only closure triage on disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql.service
+          sudo -u postgres createdb money_reboot_closure_fixture
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -d money_reboot_closure_fixture < tests/account_closure_triage_fixture.sql
+          sudo -u postgres env PGOPTIONS='-c default_transaction_read_only=on' psql -X -A -t -v ON_ERROR_STOP=1 -d money_reboot_closure_fixture < docs/staging/account-closure-triage.sql | node tests/account_closure_triage_assert.mjs
