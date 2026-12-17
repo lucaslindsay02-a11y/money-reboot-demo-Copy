@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 export const PUBLIC_FILES = Object.freeze([
   "index.html", "welcome.html", "payday-checklist.html", "preview-privacy.html",
+  "auth-confirm.html", "auth-confirm.css", "auth-confirm.mjs",
   "family-learning.html", "academy-first-year.html", "academy-independence.html",
   "robots.txt", "sitemap.xml",
   "accent-picker.css", "account-utility.css", "auth.css", "clarity.css",
@@ -59,3 +60,4 @@ export async function buildPublicSite(root = projectRoot) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   console.log("Prepared " + PUBLIC_FILES.length + " public files at " + await buildPublicSite());
 }
+

@@ -23,7 +23,7 @@ test("release is exact allowlist; rebuild removes stale files", async t => {
     await mkdir(dirname(join(source, file)), { recursive: true });
     await writeFile(join(source, file), file);
   }
-  for (const file of ["docs/private.md", "supabase/functions/test/index.ts", "tests/qa.json",
+  for (const file of ["docs/private.md", "supabase/functions/test/index.ts", "supabase/templates/confirmation.html", "supabase/templates/recovery.html", "tests/qa.json",
     "bank-link-test.html", "bank-sandbox-qa.html", "billing/subscription_renewal_store.mjs",
     ".env", ".git/config", "scripts/build-public-site.mjs", "dist/stale.html"]) {
     await mkdir(dirname(join(source, file)), { recursive: true });
@@ -42,3 +42,4 @@ test("release is exact allowlist; rebuild removes stale files", async t => {
   await assert.rejects(buildPublicSite(source), /ENOENT/);
   assert.equal(await readFile(join(output, "index.html"), "utf8"), "index.html");
 });
+

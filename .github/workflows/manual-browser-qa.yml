@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run local-only adapter and contract tests
-        run: node --test tests/cloud_store.mjs tests/cloud_workspace.mjs tests/reboot_ai.mjs tests/plus_membership.mjs tests/stripe_contract.mjs tests/stripe_sandbox_catalog.mjs tests/stripe_launch_migration.test.mjs tests/stripe_lifecycle.test.mjs tests/stripe_ui_account_binding.test.mjs tests/auth_recovery.test.mjs tests/account_privacy.test.mjs tests/sandbox_billing_audit.test.mjs tests/bank_transaction_sync.test.mjs tests/public_site_build.test.mjs
+        run: node --test tests/cloud_store.mjs tests/cloud_workspace.mjs tests/reboot_ai.mjs tests/plus_membership.mjs tests/stripe_contract.mjs tests/stripe_sandbox_catalog.mjs tests/stripe_launch_migration.test.mjs tests/stripe_lifecycle.test.mjs tests/stripe_ui_account_binding.test.mjs tests/auth_recovery.test.mjs tests/auth_confirmation.test.mjs tests/account_privacy.test.mjs tests/sandbox_billing_audit.test.mjs tests/bank_transaction_sync.test.mjs tests/public_site_build.test.mjs
 
   browser:
     name: Chromium public release browser tests
@@ -53,6 +53,10 @@ jobs:
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
+      - name: Test the rendered Auth email templates
+        run: go test tests/auth_email_templates_test.go
+      - name: Test confirmation page in isolated Chromium
+        run: python -m unittest discover -s tests -p test_auth_confirmation_browser.py -v
       - name: Launch isolated static demo and run browser tests
         env:
           MONEY_REBOOT_BASE_URL: http://127.0.0.1:8765
@@ -62,5 +66,6 @@ jobs:
           trap 'kill "$WEB_PID" 2>/dev/null || true' EXIT
           sleep 2
           python -m unittest -v tests.browser_smoke
+
 
 
