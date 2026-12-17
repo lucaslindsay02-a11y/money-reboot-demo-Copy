@@ -16,11 +16,12 @@ const json=(obj,status=200)=>new Response(JSON.stringify(obj),{status});
 function loadHandler(slug,fetch){
  let handler;
  const source=readFileSync(new URL("../supabase/functions/"+slug+"/index.js",import.meta.url),"utf8");
- runInNewContext(source,{Deno:{env:{get:name=>env[name]},serve:fn=>{handler=fn;}},fetch,Response,Request,URLSearchParams,TextEncoder,TextDecoder,crypto:webcrypto,console:{error(){}}});
+ runInNewContext(source,{Deno:{env:{get:name=>env[name]},serve:fn=>{handler=fn;}},fetch,Response,Request,URL,URLSearchParams,TextEncoder,TextDecoder,AbortSignal,crypto:webcrypto,console:{error(){}}});
  return handler;
 }
 function billingMock({pendingPrice,failOnCreate=false,plan="basic"}={}){
  const calls=[];
+ let reserved=!!pendingPrice;
  const hold={plan,session_id:pendingPrice?"cs_test_legacy":null,created_at:new Date().toISOString(),expires_at:new Date(Date.now()+35*60000).toISOString()};
  const handler=loadHandler("money-reboot-billing",async(url,opts={})=>{
   const u=new URL(url),path=u.pathname;
@@ -29,13 +30,23 @@ function billingMock({pendingPrice,failOnCreate=false,plan="basic"}={}){
   if(path==="/rest/v1/rpc/money_reboot_has_current_session"){assert.equal(opts.headers.Authorization,"Bearer mock");return json(true);}
   if(path==="/rest/v1/money_reboot_deletion_requests")return json([]);
   if(path==="/rest/v1/money_reboot_memberships")return json([]);
-  if(path==="/rest/v1/rpc/money_reboot_reserve_checkout")return json(!pendingPrice);
-  if(path==="/rest/v1/money_reboot_checkout_reservations")return json(opts.method==="PATCH"?[{...hold,...JSON.parse(opts.body)}]:[hold]);
-  if(path==="/v1/checkout/sessions/cs_test_legacy")return json({livemode:false,status:"open",client_reference_id:uid,mode:"subscription",url:"https://checkout.stripe.com/c/pay/cs_test_legacy",line_items:{has_more:false,data:[{quantity:1,price:pendingPrice}]}});
+  if(path==="/rest/v1/rpc/money_reboot_reserve_checkout"){if(reserved)return json(false);reserved=true;return json(true);}
+  if(path==="/rest/v1/money_reboot_checkout_reservations"){
+   if(opts.method==="PATCH"){
+    assert.equal(reserved,true);
+    assert.equal(u.searchParams.get("created_at"),"eq."+hold.created_at);
+    assert.equal(u.searchParams.get("plan"),"eq."+hold.plan);
+    assert.equal(u.searchParams.get("expires_at"),"eq."+hold.expires_at);
+    assert.equal(u.searchParams.get("session_id"),"is.null");
+    Object.assign(hold,JSON.parse(opts.body));
+   }
+   return json(reserved?[hold]:[]);
+  }
+  if(path==="/v1/checkout/sessions/cs_test_legacy")return json({id:hold.session_id,livemode:false,status:"open",client_reference_id:uid,mode:"subscription",payment_status:"unpaid",subscription:null,customer:null,expires_at:Math.floor(Date.parse(hold.expires_at)/1000)-180,url:"https://checkout.stripe.com/c/pay/cs_test_legacy",line_items:{has_more:false,data:[{quantity:1,price:pendingPrice}]}});
   if(path.startsWith("/v1/prices/")){const found=Object.values(catalog.plans).find(p=>path.endsWith(p.priceId));return json(price(found));}
   if(path==="/v1/checkout/sessions"){
    if(failOnCreate)throw Error("simulated lost response");
-   return json({id:"cs_test_synthetic",livemode:false,client_reference_id:uid,mode:"subscription",status:"open",expires_at:Number(new URLSearchParams(opts.body).get("expires_at")),url:"https://checkout.stripe.com/c/pay/cs_test_synthetic"});
+   return json({id:"cs_test_synthetic",livemode:false,client_reference_id:uid,mode:"subscription",status:"open",payment_status:"unpaid",subscription:null,customer:null,expires_at:Number(new URLSearchParams(opts.body).get("expires_at")),url:"https://checkout.stripe.com/c/pay/cs_test_synthetic"});
   }
   throw Error("Unexpected mock request "+path);
  });
