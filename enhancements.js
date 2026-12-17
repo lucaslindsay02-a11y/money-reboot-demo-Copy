@@ -273,7 +273,18 @@
     const str=(value,max=160)=>{if(typeof value!=='string'||!value.trim()||value.length>max)throw Error('Invalid text field');return value.trim();};
     const amt=(value)=>{const n=Number(value);if((typeof value!=='number'&&typeof value!=='string')||String(value).trim()===''||!Number.isFinite(n)||n<0||n>1e12)throw Error('Invalid amount');return n;};
     const date=(value)=>{if(typeof value!=='string'||!/^(\d{4})-(\d{2})-(\d{2})$/.test(value))throw Error('Invalid date');const [year,month,day]=value.split('-').map(Number);const daysInMonth=new Date(year,month,0).getDate();if(year<1900||year>2200||month<1||month>12||day<1||day>daysInMonth)throw Error('Invalid calendar date');return value;};
-    const tx=arr('tx').map(t=>({date:date(t.date),name:str(t.name),type:['Income','Expense'].includes(t.type)?t.type:(()=>{throw Error('Invalid transaction type')})(),category:categories.includes(t.category)?t.category:'Other',amount:amt(t.amount)}));
+    const manualIds=new Set();
+    const tx=arr('tx').map(t=>{
+      if(!t||typeof t!=='object'||Array.isArray(t))throw Error('Invalid transaction');
+      const row={date:date(t.date),name:str(t.name),type:['Income','Expense'].includes(t.type)?t.type:(()=>{throw Error('Invalid transaction type')})(),category:categories.includes(t.category)?t.category:'Other',amount:amt(t.amount)};
+      // Keep known opaque manual row identity on saved plan load/export.
+      // Old backups have no ID; never assign one during validation or render.
+      if(Object.hasOwn(t,'manualId')){
+        if(typeof t.manualId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(t.manualId)||manualIds.has(t.manualId))throw Error('Invalid or duplicate manual transaction ID');
+        manualIds.add(t.manualId);row.manualId=t.manualId;
+      }
+      return row;
+    });
     const goal=arr('goal').map(g=>({name:str(g.name),target:amt(g.target),saved:amt(g.saved)}));
     const debt=arr('debt').map(d=>{const apr=amt(d.apr);if(apr>100)throw Error('Debt APR cannot exceed 100%');return {name:str(d.name),balance:amt(d.balance),apr};});
     const sub=arr('sub').map(s=>({name:str(s.name),amount:amt(s.amount)}));

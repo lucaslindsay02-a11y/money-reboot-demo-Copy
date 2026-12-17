@@ -306,3 +306,20 @@ test("missing authorization-header binding fails closed before the data request"
   await assert.rejects(store.load(),/Account-bound cloud requests/);
   assert.equal(requests.length,0);
 });
+
+test("manual transaction identity preparation is pure and does not regenerate existing IDs",async()=>{
+ const {prepareManualTransactionIds,needsManualTransactionIds,emptyCloudDocument}=await import("../cloud/supabase_document_store.mjs");
+ const a="00000000-0000-4000-8000-000000000111",b="00000000-0000-4000-8000-000000000112",c="00000000-0000-4000-8000-000000000113";
+ const plan={...emptyCloudDocument(),tx:[{date:"2026-12-17",name:"Same purchase",amount:5,manualId:a},{date:"2026-12-17",name:"Same purchase",amount:5}]};
+ const original=JSON.parse(JSON.stringify(plan)),pool=[a,b],p=prepareManualTransactionIds(plan,{idFactory:()=>pool.shift()});
+ assert.equal(needsManualTransactionIds(plan),true);assert.equal(p.changed,true);assert.deepEqual(plan,original);
+ assert.deepEqual(p.document.tx.map(r=>r.manualId),[a,b]);assert.equal(needsManualTransactionIds(p.document),false);
+ const unchanged=prepareManualTransactionIds(p.document,{idFactory:()=>{throw Error("unneeded generator");}});
+ assert.equal(unchanged.changed,false);assert.deepEqual(unchanged.document,p.document);
+ const issued=[a,b,c,"00000000-0000-4000-8000-000000000114"],rekey=prepareManualTransactionIds(p.document,{rekey:true,idFactory:()=>issued.shift()});
+ assert.deepEqual(rekey.document.tx.map(r=>r.manualId),[c,"00000000-0000-4000-8000-000000000114"]);
+ assert.throws(()=>prepareManualTransactionIds(plan,{idFactory:()=>a}),/unique manual transaction ID/);
+ assert.throws(()=>prepareManualTransactionIds(plan,{idFactory:()=>"invalid"}),/Secure transaction identifier unavailable/);
+ assert.throws(()=>prepareManualTransactionIds({...plan,tx:[plan.tx[0],plan.tx[0]]}),/duplicate manual transaction ID/);
+ assert.throws(()=>prepareManualTransactionIds({...plan,tx:[{...plan.tx[0],manualId:null}]}),/Invalid or duplicate/);
+});

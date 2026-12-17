@@ -3,6 +3,7 @@ import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 import {test} from "node:test";
 import {strict as assert} from "node:assert";
+import {needsManualTransactionIds,prepareManualTransactionIds} from "../cloud/supabase_document_store.mjs";
 
 const clone = value => JSON.parse(JSON.stringify(value));
 function empty() {return {tx:[],budget:{},goal:[],debt:[],sub:[],assets:[],bills:[],billPaid:{},review:{},paycheckPlans:[]};}
@@ -65,7 +66,7 @@ function harness(initialFiles=[]) {
   }
   const script=readFileSync(new URL("../cloud/cloud_workspace.mjs",import.meta.url),"utf8")
     .replace(/^import\s+\{[^}]+\}\s+from\s+"[^"]+";\n/m,"");
-  runInNewContext(script,{window,document,createCloudDocumentStore:createStore,emptyCloudDocument:empty,console,
+  runInNewContext(script,{window,document,createCloudDocumentStore:createStore,emptyCloudDocument:empty,needsManualTransactionIds,prepareManualTransactionIds,console,
     Blob:class{constructor(parts){this.body=parts.join("");}},
     URL:{createObjectURL(blob){const id="blob:"+blobs.size;blobs.set(id,blob.body);return id;},revokeObjectURL:id=>blobs.delete(id)},
     setTimeout:fn=>fn()});
@@ -342,4 +343,74 @@ test("render failure during reload restores the existing draft and revision guar
   assert.match(h.$("mr-cloud-pill").textContent,/Not saved/);
   await h.$("mr-cloud-save").click();await h.tick();assert.match(h.$("mr-cloud-state").textContent,/conflicted/);
   assert.equal(h.files.get("accountA").payload.tx[0].name,"Remote");
+});
+
+const manualIdPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const tx=(name="Legacy row",amount=12.34,manualId)=>({name,amount,date:"2026-12-13",type:"Expense",category:"Food",...(manualId?{manualId}:{})});
+const knownId="00000000-0000-4000-8000-000000000111";
+test("legacy saved transaction identities upgrade only after explicit Save to Cloud, with unchanged amounts and unique IDs",async()=>{
+ const plan={...empty(),tx:[tx(),tx()]},h=harness([["accountA",{revision:7,payload:clone(plan)}]]);
+ await h.tick();
+ assert.equal(h.window.moneyRebootCloud.isActive(),true);
+ assert.deepEqual(h.files.get("accountA"),{revision:7,payload:plan});
+ assert.equal(h.data.tx.every(r=>!Object.hasOwn(r,"manualId")),true);
+ assert.equal(h.$("mr-cloud-save").disabled,false);
+ assert.equal(h.unload().prevented,false);
+ await h.$("mr-cloud-save").click();await h.tick();
+ const stored=h.files.get("accountA"),ids=stored.payload.tx.map(r=>r.manualId);
+ assert.equal(stored.revision,8);assert.ok(ids.every(id=>manualIdPattern.test(id)));assert.notEqual(ids[0],ids[1]);
+ assert.deepEqual(stored.payload.tx.map(({manualId,...row})=>row),plan.tx);
+ assert.deepEqual(h.data.tx.map(r=>r.manualId),ids);
+ assert.equal(h.$("mr-cloud-save").disabled,true);
+ h.user=null;assert.equal(h.data.tx[0].name,"Fictional Local");assert.equal(Object.hasOwn(h.data.tx[0],"manualId"),false);
+ h.user="accountA";await h.tick();assert.deepEqual(h.data.tx.map(r=>r.manualId),ids);
+});
+test("an existing stable identity survives edits, row reorder, deletion, reload and new identical manual entries",async()=>{
+ const h=harness([["accountA",{revision:3,payload:{...empty(),tx:[tx("Original",10,knownId),tx("Other",20,"00000000-0000-4000-8000-000000000112")]}}]]);
+ await h.tick();assert.equal(h.$("mr-cloud-save").disabled,true);
+ h.data.tx[0]={...h.data.tx[0],name:"Edited",amount:11};h.data.tx.reverse();h.window.moneyRebootCloud.markDirty();
+ await h.$("mr-cloud-save").click();await h.tick();assert.equal(h.files.get("accountA").payload.tx[1].manualId,knownId);
+ h.data.tx.shift();h.data.tx.push(tx("Edited",11));h.window.moneyRebootCloud.markDirty();
+ await h.$("mr-cloud-save").click();await h.tick();
+ const ids=h.files.get("accountA").payload.tx.map(r=>r.manualId);
+ assert.equal(ids[0],knownId);assert.match(ids[1],manualIdPattern);assert.notEqual(ids[0],ids[1]);
+ await h.$("mr-cloud-reload").click();await h.tick();assert.deepEqual(h.data.tx.map(r=>r.manualId),ids);
+});
+test("failed save retains newly minted draft IDs; an edit during saving is not overwritten",async()=>{
+ const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+ h.edit("Draft first");h.fail=true;await h.$("mr-cloud-save").click();await h.tick();
+ const originalId=h.data.tx[0].manualId;assert.match(originalId,manualIdPattern);
+ assert.equal(h.files.get("accountA").payload.tx.length,0);assert.equal(h.unload().prevented,true);
+ h.fail=false;const release=h.delaySave();await h.$("mr-cloud-save").click();await h.tick();
+ h.edit("Draft later");release();await h.tick();
+ assert.equal(h.data.tx[0].manualId,originalId);assert.equal(h.data.tx.length,2);assert.equal(h.files.get("accountA").payload.tx.length,1);
+ assert.equal(h.files.get("accountA").payload.tx[0].manualId,originalId);assert.match(h.$("mr-cloud-pill").textContent,/Not saved/);
+ await h.$("mr-cloud-save").click();await h.tick();assert.equal(h.files.get("accountA").payload.tx.length,2);
+ assert.notEqual(h.files.get("accountA").payload.tx[1].manualId,originalId);
+});
+test("copy or restore never adopts transaction IDs from another document or backup, and never changes prior saved data before save",async()=>{
+ const h=harness();await h.tick();h.data.tx[0].manualId=knownId;
+ h.$("mr-cloud-consent").checked=true;await h.$("mr-cloud-copy").click();await h.tick();
+ const initial=h.files.get("accountA").payload.tx[0].manualId;
+ assert.match(initial,manualIdPattern);assert.notEqual(initial,knownId);
+ const backup={...empty(),tx:[tx("Restored",40,initial),tx("Other import",50,knownId)]};
+ await h.restore(backup);
+ const ids=h.data.tx.map(r=>r.manualId);assert.ok(ids.every(id=>id!==initial&&id!==knownId&&manualIdPattern.test(id)));
+ assert.equal(new Set(ids).size,2);assert.equal(h.files.get("accountA").payload.tx[0].manualId,initial);
+ await h.$("mr-cloud-save").click();await h.tick();
+ assert.deepEqual(h.files.get("accountA").payload.tx.map(r=>r.manualId),ids);
+ h.user=null;assert.equal(h.data.tx[0].manualId,knownId);assert.equal(h.data.tx[0].name,"Fictional Local");
+});
+test("duplicate or malformed transaction identities fail cloud load and backup validation without altering saved records",async()=>{
+ for(const rows of [[tx("Invalid",12,"not-an-id")],[tx("One",12,knownId),tx("Two",13,knownId)]]){
+  const payload={...empty(),tx:rows};
+  const h=harness([["accountA",{revision:7,payload:clone(payload)}]]);await h.tick();
+  assert.equal(h.window.moneyRebootCloud.isActive(),false);
+  assert.deepEqual(h.files.get("accountA"),{revision:7,payload});
+  assert.equal(h.data.tx[0].name,"Fictional Local");
+ }
+ const h=harness();await h.tick();await h.$("mr-cloud-start").click();await h.tick();
+ h.edit("Keep this");const before=clone(h.data);
+ await h.restore({...empty(),tx:[tx("Bad",20,knownId),tx("Duplicate",30,knownId)]});
+ assert.deepEqual(h.data,before);assert.equal(h.files.get("accountA").payload.tx.length,0);
 });

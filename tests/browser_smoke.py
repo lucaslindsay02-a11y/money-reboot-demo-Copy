@@ -1349,6 +1349,38 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         self.assert_no_errors()
 
 
+    def test_40_stable_manual_transaction_identity_and_editor(self):
+        # Local fictional-only contract: actual browser crypto, public module,
+        # backup validator and transaction editor. No network account writes.
+        result=self.page.evaluate("""async () => {
+          const {prepareManualTransactionIds,needsManualTransactionIds}=await import('/cloud/supabase_document_store.mjs?v=20261217-manual-ids1');
+          const original=window.moneyRebootApp.snapshot();
+          const legacy={...original,tx:[{name:"Identity QA groceries",amount:12.34,date:"2026-12-13",type:"Expense",category:"Food"},
+            {name:"Identity QA groceries",amount:12.34,date:"2026-12-13",type:"Expense",category:"Food"}]};
+          const before=JSON.stringify(legacy);
+          const next=prepareManualTransactionIds(legacy).document;
+          const clean=window.moneyRebootValidateBackup(next);
+          let duplicateRejected=false;
+          try{window.moneyRebootValidateBackup({...next,tx:[next.tx[0],next.tx[0]]});}catch{duplicateRejected=true;}
+          window.moneyRebootApp.replaceDocument(clean);
+          return {legacyUnchanged:before===JSON.stringify(legacy),needsUpgrade:needsManualTransactionIds(legacy),
+            ids:clean.tx.map(t=>t.manualId),duplicateRejected};
+        }""")
+        self.assertTrue(result["legacyUnchanged"] and result["needsUpgrade"] and result["duplicateRejected"])
+        self.assertNotEqual(result["ids"][0],result["ids"][1])
+        self.assertRegex(result["ids"][0],r"^[0-9a-f-]{36}$")
+        self.open_group("tracking")
+        self.page.locator('#nav button[onclick*="transactions"]').click()
+        self.page.locator("#month").fill("2026-12")
+        self.page.get_by_role("button",name="Edit Identity QA groceries").first.click()
+        self.page.locator("#mr-edit-amount").fill("13.45")
+        self.page.get_by_role("button",name="Save changes",exact=True).click()
+        current=self.page.evaluate("window.moneyRebootApp.snapshot().tx")
+        self.assertEqual(result["ids"],[r["manualId"] for r in current])
+        self.assertAlmostEqual(current[0]["amount"],13.45)
+        self.assertAlmostEqual(current[1]["amount"],12.34)
+        self.assert_no_errors()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-

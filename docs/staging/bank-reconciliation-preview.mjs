@@ -6,6 +6,7 @@ import {validReviewRow} from "../../supabase/functions/_shared/bank_lifecycle_st
 
 const fail=code=>Object.assign(Error(code),{code});
 const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const manualId=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
 const revision=v=>Number.isSafeInteger(v)&&v>=1;
 const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 const types=new Set(["Income","Expense"]);
@@ -26,9 +27,10 @@ const cents=v=>{
 };
 function canonicalManual(r,index){
  if(!r||!date(r.date)||!safeText(r.name)||!types.has(r.type)||!categories.has(r.category))throw fail("invalid_manual_snapshot");
+ if(!manualId(r.manualId))throw fail("manual_identity_upgrade_required");
  const amount=cents(r.amount);
  if(amount===null||amount<=0)throw fail("invalid_manual_snapshot");
- return {index,date:r.date,name:r.name,type:r.type,category:r.category,cents:amount};
+ return {manualId:r.manualId,index,date:r.date,name:r.name,type:r.type,category:r.category,cents:amount};
 }
 function eligible(r){
  return r.decision==="approved"&&!r.pending&&r.reason===null&&r.currency==="USD"&&
@@ -68,8 +70,8 @@ function compareCandidates(map,r,{excludeId=null,manual=false}={}){
 }
 function build({actor,manual,bank}){
  assertScope(actor,manual,bank);
- const existing=manual.tx.map(canonicalManual),manualMap=new Map(),bankMap=new Map(),seen=new Set();
- for(const row of existing)bucket(manualMap,row);
+ const existing=manual.tx.map(canonicalManual),manualMap=new Map(),bankMap=new Map(),seen=new Set(),manualSeen=new Set();
+ for(const row of existing){if(manualSeen.has(row.manualId))throw fail("invalid_manual_snapshot");manualSeen.add(row.manualId);bucket(manualMap,row);}
  for(const row of bank.rows){
   if(!validReviewRow(row)||seen.has(row.reviewId))throw fail("invalid_bank_snapshot");
   seen.add(row.reviewId);if(eligible(row))bucket(bankMap,row);
@@ -113,13 +115,13 @@ export function prepareBankReconciliationIntent({actor,manual,bank,request}){
   const fields=Object.keys(c).sort().join(",");
   const base={reviewId:r.reviewId,version:r.version};
   if(c.action==="link_existing"){
-   if(fields!=="action,manualIndex,reviewId,version"||!Number.isSafeInteger(c.manualIndex)||manualTargets.has(c.manualIndex))throw fail("invalid_manual_link");
-   const target=r.manualCandidates.find(x=>x.index===c.manualIndex);
+   if(fields!=="action,manualId,reviewId,version"||!manualId(c.manualId)||manualTargets.has(c.manualId))throw fail("invalid_manual_link");
+   const target=r.manualCandidates.find(x=>x.manualId===c.manualId);
    if(!target)throw fail("invalid_manual_link");
-   manualTargets.add(c.manualIndex);
-   // Exact existing record snapshot, bound to the original document generation;
-   // manual array positions are NOT a durable source identifier.
-   const {daysApart,sameName,...manualTarget}=target;
+   manualTargets.add(c.manualId);
+   // Bind the exact existing row identity and content to the saved plan
+   // generation. Array positions are only for display, never persistence.
+   const {daysApart,sameName,index,...manualTarget}=target;
    intents.push({...base,action:"link_existing",manualTarget});
   }else if(c.action==="include_separate"){
    if(fields!=="acknowledgePotentialDuplicate,action,reviewId,version"||

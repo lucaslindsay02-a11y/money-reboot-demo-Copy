@@ -8,7 +8,7 @@ const bankRow=(n,patch={})=>({reviewId:uid(n+100),version:uid(n+200),date:"2026-
  direction:"outflow",pending:false,type:"Expense",category:"Food",reason:null,decision:"approved",...patch});
 const source=(txs=[],rows=[])=>({
  actor:{owner,session,sandboxAllowed:true,closing:false},
- manual:{owner,session,saved:true,revision:14,createdAt:"2026-12-01T00:00:00Z",tx:txs},
+ manual:{owner,session,saved:true,revision:14,createdAt:"2026-12-01T00:00:00Z",tx:txs.map((r,i)=>({manualId:uid(1000+i),...r}))},
  bank:{owner,session,connectionId,state:"active",complete:true,revision:21,rows}
 });
 const choice=(r,extras)=>({reviewId:r.reviewId,version:r.version,...extras});
@@ -25,8 +25,8 @@ test("exact match and nearby equal-cents manual entries are suggestions only; da
 });
 test("explicit link to existing candidate adds no budget amount and is anchored to saved document and exact row version",()=>{
  const s=source([tx()],[bankRow(1)]),r=s.bank.rows[0],before=structuredClone(s);
- const p=intent(s,[choice(r,{action:"link_existing",manualIndex:0})]);
- assert.deepEqual(p.intents[0],{reviewId:r.reviewId,version:r.version,action:"link_existing",manualTarget:{index:0,date:"2026-12-14",name:"Corner store",type:"Expense",category:"Food",cents:1234}});
+ const p=intent(s,[choice(r,{action:"link_existing",manualId:uid(1000)})]);
+ assert.deepEqual(p.intents[0],{reviewId:r.reviewId,version:r.version,action:"link_existing",manualTarget:{manualId:uid(1000),date:"2026-12-14",name:"Corner store",type:"Expense",category:"Food",cents:1234}});
  assert.equal(p.proposedAdditionalExpenseCents,0);assert.equal(p.requiresTransactionalCommit,true);
  assert.equal(p.committed,false);assert.deepEqual(s,before);
 });
@@ -41,9 +41,9 @@ test("same-value bank rows are possible duplicates even without a manual match; 
 });
 test("one manual transaction cannot be linked to two bank rows or reused by duplicate choices",()=>{
  const a=bankRow(1),b=bankRow(2),s=source([tx()],[a,b]);
- assert.throws(()=>intent(s,[choice(a,{action:"link_existing",manualIndex:0}),choice(b,{action:"link_existing",manualIndex:0})]),{code:"invalid_manual_link"});
+ assert.throws(()=>intent(s,[choice(a,{action:"link_existing",manualId:uid(1000)}),choice(b,{action:"link_existing",manualId:uid(1000)})]),{code:"invalid_manual_link"});
  assert.throws(()=>intent(s,[choice(a,{action:"skip"}),choice(a,{action:"skip"})]),{code:"invalid_reconciliation_choice"});
- assert.throws(()=>intent(s,[choice(a,{action:"link_existing",manualIndex:5})]),{code:"invalid_manual_link"});
+ assert.throws(()=>intent(s,[choice(a,{action:"link_existing",manualId:uid(1005)})]),{code:"invalid_manual_link"});
 });
 test("unreviewed, ignored, pending, foreign-currency, debt/transfer and inconsistent direction never become importable",()=>{
  const rows=[bankRow(1,{decision:"unreviewed"}),bankRow(2,{decision:"ignored"}),
@@ -94,4 +94,19 @@ test("candidate output is capped while full ambiguity count stays accurate; no r
 test("oversized or partial snapshots are not silently truncated for reconciliation",()=>{
  assert.throws(()=>buildBankReconciliationPreview(source(Array.from({length:10001},()=>tx()),[])),{code:"reconciliation_unavailable"});
  assert.throws(()=>buildBankReconciliationPreview(source([],Array.from({length:5001},(_,i)=>bankRow(i+1)))),{code:"reconciliation_unavailable"});
+});
+
+
+test("legacy missing identities and duplicate stable IDs cannot create a bank reconciliation intent",()=>{
+ const r=bankRow(1),s=source([tx(),tx()],[r]);
+ delete s.manual.tx[0].manualId;
+ assert.throws(()=>buildBankReconciliationPreview(s),{code:"manual_identity_upgrade_required"});
+ const duplicate=source([tx(),tx({manualId:uid(1000)})],[r]);
+ assert.throws(()=>buildBankReconciliationPreview(duplicate),{code:"invalid_manual_snapshot"});
+ const valid=source([tx(),tx({name:"Different grocery store"})],[r]),p=buildBankReconciliationPreview(valid);
+ const target=p.rows[0].manualCandidates[1];
+ const result=intent(valid,[choice(r,{action:"link_existing",manualId:target.manualId})]);
+ assert.equal(result.intents[0].manualTarget.manualId,target.manualId);
+ assert.equal(Object.hasOwn(result.intents[0].manualTarget,"index"),false);
+ assert.throws(()=>intent(valid,[choice(r,{action:"link_existing",manualIndex:target.index})]),{code:"invalid_manual_link"});
 });

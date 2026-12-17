@@ -24,6 +24,44 @@ function validateDocument(payload) {
   if(new TextEncoder().encode(json).byteLength>MAX_BYTES)throw new RangeError("Document exceeds the safe 1 MB limit. Export it before continuing.");
   return JSON.parse(json);
 }
+// A manual ID names a row within one saved account document. It is never
+// authorization or a provider transaction identifier. Legacy rows without
+// IDs remain readable; assigning IDs is an explicit save/copy/restore step.
+const validManualId=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
+function manualIds(tx){
+  const seen=new Set();
+  for(const row of tx){
+    if(!row||typeof row!=="object"||Array.isArray(row))throw new TypeError("Invalid manual transaction.");
+    if(!Object.hasOwn(row,"manualId"))continue;
+    if(!validManualId(row.manualId)||seen.has(row.manualId))throw new TypeError("Invalid or duplicate manual transaction ID.");
+    seen.add(row.manualId);
+  }
+  return seen;
+}
+export function needsManualTransactionIds(document){
+  if(!Array.isArray(document?.tx))throw new TypeError("Transaction list required.");
+  const seen=manualIds(document.tx);
+  return seen.size!==document.tx.length;
+}
+export function prepareManualTransactionIds(document,{rekey=false,exclude=[],idFactory=()=>globalThis.crypto.randomUUID()}={}){
+  if(typeof rekey!=="boolean"||!Array.isArray(exclude)||typeof idFactory!=="function")throw new TypeError("Invalid manual identity options.");
+  const clean=validateDocument(document);
+  const used=manualIds(clean.tx);
+  for(const id of exclude){if(!validManualId(id))throw new TypeError("Invalid excluded manual ID.");used.add(id);}
+  let changed=false;
+  clean.tx=clean.tx.map(row=>{
+    if(!rekey&&Object.hasOwn(row,"manualId"))return row;
+    for(let attempt=0;attempt<8;attempt++){
+      const manualId=idFactory();
+      if(!validManualId(manualId))throw new Error("Secure transaction identifier unavailable.");
+      if(used.has(manualId))continue;
+      used.add(manualId);changed=true;return {...row,manualId};
+    }
+    throw new Error("Could not generate a unique manual transaction ID.");
+  });
+  // Recheck byte limit after IDs are assigned. Never truncate entries.
+  return {document:validateDocument(clean),changed};
+}
 const validRevision=value=>Number.isSafeInteger(value)&&value>=1;
 const validCreation=value=>typeof value==="string"&&value.length<=64&&Number.isFinite(Date.parse(value));
 

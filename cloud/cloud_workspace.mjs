@@ -4,7 +4,7 @@
  * The initial cloud document is created ONLY by explicit user action.
  * Changes to an active workspace are in-memory drafts until Save to Cloud.
  */
-import { createCloudDocumentStore, emptyCloudDocument } from "./supabase_document_store.mjs?v=20261215-owner-session-v2";
+import { createCloudDocumentStore, emptyCloudDocument, needsManualTransactionIds, prepareManualTransactionIds } from "./supabase_document_store.mjs?v=20261217-manual-ids1";
 
 const app = window.moneyRebootApp;
 const $ = selector => document.querySelector(selector);
@@ -69,6 +69,7 @@ let ready = false;
 let exists = false;
 let active = false;
 let dirty = false;
+let needsIdentityUpgrade = false;
 let busy = false;
 let localSnapshot = null;
 let version = 0;
@@ -127,7 +128,7 @@ function renderState() {
   $("#mr-cloud-workspace").hidden = !active;
   $("#mr-cloud-saved").hidden = !ready || !exists || active;
   $("#mr-cloud-delete-wrap").hidden = !ready || !exists;
-  $("#mr-cloud-save").disabled = busy || !dirty;
+  $("#mr-cloud-save").disabled = busy || (!dirty && !needsIdentityUpgrade);
   $("#mr-cloud-reload").disabled = busy;
   $("#mr-cloud-local").disabled = busy;
   $("#mr-cloud-restore").disabled = busy || !active;
@@ -159,6 +160,7 @@ function restoreLocal() {
   const old = localSnapshot;
   active = false;
   dirty = false;
+  needsIdentityUpgrade = false;
   version = 0;
   localSnapshot = null;
   if (old) app.replaceDocument(old);
@@ -167,6 +169,7 @@ function restoreLocal() {
 function enterCloud(documentData) {
   contextVersion++;restoreIntent=null;
   const clean = validatedPlan(documentData);
+  const identityUpgrade=needsManualTransactionIds(clean);
   const prior = app.snapshot(), wasActive = active;
   // replaceDocument mutates the app before rendering. Restore the previous
   // snapshot if a renderer rejects even a validated document.
@@ -176,9 +179,10 @@ function enterCloud(documentData) {
   if (!wasActive) localSnapshot = prior;
   exists = true;
   dirty = false;
+  needsIdentityUpgrade=identityUpgrade;
   version = 0;
   updateDemoNotices();
-  status("Future Planner opened. Edits need a manual Save to Cloud.");
+  status(identityUpgrade?"Older saved plan. Select Save to Cloud to prepare transaction matching; amounts will not change.":"Future Planner opened. Edits need a manual Save to Cloud.");
 }
 function changeIdentity(id) {
   if(window.moneyRebootRecoveryPending?.())id=null;
@@ -225,7 +229,7 @@ async function createWorkspace(copyDemo) {
   if (copyDemo && !consent.checked) return;
   if (copyDemo && !window.confirm("Upload a copy of your fictional browser demo records to Future Planner? Real financial information is not permitted in this beta.")) return;
   let candidate;
-  try { candidate = copyDemo ? validatedPlan(app.snapshot()) : emptyCloudDocument(); }
+  try { candidate = copyDemo ? prepareManualTransactionIds(validatedPlan(app.snapshot()),{rekey:true}).document : emptyCloudDocument(); }
   catch (_) {status("The browser demo contains invalid entries. Export a backup or correct them before copying.");return;}
   const attempt=epoch;
   busy=true;status("Creating your saved plan…");
@@ -239,15 +243,28 @@ async function createWorkspace(copyDemo) {
   } finally {if (attempt===epoch){busy=false;renderState();}}
 }
 async function saveCloud() {
-  if (!active || !store || busy || !dirty) return;
-  const attempt=epoch, editedVersion=version;
+  if (!active || !store || busy || (!dirty&&!needsIdentityUpgrade)) return;
+  const attempt=epoch;
   let payload;
-  try {payload=validatedPlan(app.snapshot());}
-  catch (_) {status("Current data is invalid. Export a backup and correct it before saving.");return;}
+  try {
+    const original=app.snapshot();
+    const prepared=prepareManualTransactionIds(validatedPlan(original));
+    payload=prepared.document;
+    if(prepared.changed){
+      // Reserve new IDs in the live draft before asynchronous save. Later
+      // edits keep them, and a failed/ambiguous save cannot mint new IDs on
+      // retry. Do not overwrite or normalize any of the draft's money fields.
+      const identified={...original,tx:original.tx.map((row,i)=>({...row,manualId:payload.tx[i].manualId}))};
+      try{app.replaceDocument(identified);}catch(error){app.replaceDocument(original);throw error;}
+      dirty=true;version++;
+    }
+  } catch (_) {status("Current data cannot be prepared safely. Export a backup and correct it before saving.");return;}
+  const editedVersion=version;
   busy=true;status("Saving your private draft to Supabase…");
   try {
     await store.save(payload);
     if (attempt!==epoch) return;
+    needsIdentityUpgrade=false;
     dirty=version!==editedVersion;
     status(dirty ? "An edit happened during saving. Select Save to Cloud again." :
       "Your future-planning changes are saved to your account.");
@@ -275,7 +292,7 @@ async function reloadCloud() {
     if (!result.document) throw new Error("Cloud document missing");
     enterCloud(result.document);
     store=reader;reader=null;priorStore.dispose();
-    status("Reloaded your last saved plan.");
+    status(needsIdentityUpgrade?"Reloaded your older plan. Select Save to Cloud to prepare transaction matching; amounts will not change.":"Reloaded your last saved plan.");
   } catch (_) {
     if (attempt===epoch) status("Cloud reload failed. Your current draft is unchanged.");
   } finally {reader?.dispose();if(attempt===epoch){busy=false;renderState();}}
@@ -352,7 +369,12 @@ async function restoreBackup(event) {
       status("Backup restore canceled. Your draft and saved copy are unchanged.");return;
     }
     if(!current())return;
-    app.replaceDocument(clean);
+    // A backup can originate from a different account, older document or
+    // arbitrary edited file. Never reuse transaction identities from it.
+    const prior=app.snapshot();
+    const excluded=prior.tx.filter(r=>Object.hasOwn(r,"manualId")).map(r=>r.manualId);
+    const restored=prepareManualTransactionIds(clean,{rekey:true,exclude:excluded}).document;
+    try{app.replaceDocument(restored);}catch(error){app.replaceDocument(prior);throw error;}
     dirty=true;version++;
     status("Backup restored into your private draft. Select Save to Cloud to replace the saved copy.");
   } catch(_) {
