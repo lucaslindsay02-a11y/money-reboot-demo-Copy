@@ -89,6 +89,7 @@ class PublicTour(unittest.TestCase):
         self.p.add_init_script('window.fixtureSource='+json.dumps(json.loads(payload)['source'])+';')
 
         p=self.p
+        p.route("**/functions/v1/money-reboot-live-billing",lambda r:r.fulfill(json={"state":"closed","manage":False},headers={"Access-Control-Allow-Origin":"*"}))
         # Replace only the SDK with a deterministic fake. A local session alone cannot unlock the beta.
         p.route("**/beta-assets/supabase-2.117.1.js",lambda r:r.fulfill(content_type="text/javascript",body="""
           const events=[], user={id:'test',email_confirmed_at:'2026-12-01',email:'test@example.org'};
@@ -110,6 +111,55 @@ class PublicTour(unittest.TestCase):
           }}})};
           window.verifyFixture=(tier='beta')=>{window.fixtureTier=tier;session={user,access_token:'fixture'};verified=true;events.forEach(fn=>fn('SIGNED_IN',session))};
         """))
+    def test_member_checkout(self):
+        # Supply the exact built site at its production origin. Block all egress.
+        from pathlib import Path
+        from urllib.parse import urlsplit
+        dist=(Path.cwd()/"dist").resolve()
+        p=self.p
+        p.set_viewport_size({"width":375,"height":820})
+        self.fixture()
+        calls=[]
+        state={"state":"new","manage":False}
+        def route(req):
+            url=urlsplit(req.request.url)
+            if url.path=="/functions/v1/money-reboot-live-billing":
+                headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type","Access-Control-Allow-Methods":"POST"}
+                if req.request.method=="OPTIONS":
+                    req.fulfill(status=204,headers=headers)
+                    return
+                payload=req.request.post_data_json
+                calls.append(payload)
+                req.fulfill(json=state if payload["action"]=="status" else {"url":"https://checkout.stripe.com.attacker.invalid/c/pay/cs_live_bad"},headers=headers)
+            elif url.path.endswith('supabase-2.117.1.js'):
+                req.fallback()
+            elif url.hostname=="mymoneyreboot.com":
+                file=(dist/url.path.lstrip("/")).resolve()
+                if file.is_relative_to(dist) and file.is_file():
+                    req.fulfill(path=file)
+                else:
+                    req.abort()
+            else:
+                req.abort()
+        p.route('**/*',route)
+        p.goto('https://mymoneyreboot.com/app.html?billing=success')
+        p.evaluate("verifyFixture(null)")
+        expect(p.locator('#metrics')).to_have_count(0)
+        expect(p.locator('#member-billing')).to_contain_text('Basic · $6.99/month')
+        expect(p.locator('#member-billing')).to_contain_text('Plus · $11.99/month')
+        p.locator('#member-billing button').first.click()
+        expect(p.locator('#beta-access p')).to_contain_text('couldn’t open Stripe')
+        self.assertEqual(calls[-1],{"action":"checkout","plan":"basic","cents":699,"interval":"month","currency":"usd"})
+        self.assertTrue(p.url.startswith('https://mymoneyreboot.com/app.html'))
+        state.update(state="manage",manage=True)
+        p.evaluate("verifyFixture(null)")
+        expect(p.locator('#member-manage')).to_be_visible()
+        expect(p.locator('#member-billing')).not_to_contain_text('Basic')
+        p.evaluate("verifyFixture('basic')")
+        expect(p.locator('#metrics')).to_be_visible()
+        expect(p.locator('#mr-top-account-actions #member-manage')).to_be_visible()
+        self.assertTrue(p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+
     def test_paid_access(self):
         p=self.p
         self.fixture()

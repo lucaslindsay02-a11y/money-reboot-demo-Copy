@@ -17,9 +17,17 @@
   if(note)note.textContent=beta?'Use your private invitation to set a password.':'Sign in with the account linked to your subscription.';
   privacy.onclick=()=>document.getElementById('mr-account-privacy-open')?.click();
   logout.onclick=()=>document.getElementById('mr-account-logout')?.click();
+  let billing;
+  if(!beta){
+    const panel=document.createElement('div');
+    panel.id='member-billing';
+    action.after(panel);
+    billing=import('./member-billing.mjs').then(module=>module.connectBilling(client,gate,panel)).catch(()=>null);
+  }
   function message(state,signedIn=false){
+    if(state!=='denied')billing?.then(b=>b?.clear());
     const title=beta?'Private beta':'Member sign in';
-    const info=beta?'Sign in with the account from your invitation to use the workspace.':'An active Basic or Plus subscription is required. New subscriptions are not open yet.';
+    const info=beta?'Sign in with the account from your invitation to use the workspace.':'Sign in to check your Basic or Plus subscription.';
     const [heading,copy]={
       login:[title,info],
       denied:beta?['Invitation required','This account does not have private beta access. You can still explore the demo.']:
@@ -97,7 +105,10 @@
         lock();
         if(academy)return location.replace('index.html#academy');
         if(mounted)return location.reload();
-        return message('denied',true);
+        message('denied',true);
+        const deniedAt=epoch;
+        billing?.then(b=>{if(deniedAt===epoch)b?.show(session,false)});
+        return;
       }
       if(data.owner!==user.id||!(beta?data.tier==='beta':['basic','plus'].includes(data.tier))||
         !Number.isInteger(data.ttl)||data.ttl<1||data.ttl>60)throw Error('Invalid grant');
@@ -117,6 +128,7 @@
       expiry=setTimeout(()=>{lock();message('retry',true)},remaining);
       if(remaining>5000)refresh=setTimeout(check,Math.min(40000,remaining-2000));
       root.removeAttribute('data-locked');
+      billing?.then(b=>{if(version===epoch)b?.show(session,true)});
     }catch{
       if(version!==epoch)return;
       lock();

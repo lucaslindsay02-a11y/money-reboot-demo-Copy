@@ -13,4 +13,4 @@ The beta.html route uses an expiring private tester list maintained by an admini
 
 ## Billing boundary
 
-Existing checkout and webhook functions are sandbox only. Keep them isolated. Before offering paid signup, connect the merchant's live account, verify tax and pricing configuration, and deploy a separate live payment lifecycle that authenticates Stripe events, reconciles successful payment, renewal, past-due status, cancellation, disputes and refunds, and updates the server-owned membership. Test successful purchase through revocation before advertising sales. Never manually convert sandbox rows into live entitlements.
+The original billing and webhook functions remain sandbox only. The separate live service is staged with sales disabled. See [the production checklist](LIVE-BILLING.md) for merchant configuration, verification, rollout and rollback. Never convert a test membership to a live entitlement.

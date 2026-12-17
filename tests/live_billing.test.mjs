@@ -1,0 +1,163 @@
+// No real credentials, Stripe traffic, or network requests.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {events,webhookUrl,checkout,config,inspect,portal,preflight,origin,returnUrl} from '../supabase/functions/money-reboot-live-billing/checkout.mjs';
+import {reconcile} from '../supabase/functions/money-reboot-live-billing/reconcile.mjs';
+import {handler} from '../supabase/functions/money-reboot-live-billing/handler.mjs';
+import {database} from '../supabase/functions/money-reboot-live-billing/store.mjs';
+const user={id:crypto.randomUUID(),email:'example@example.invalid'};
+const cfg={endpoint:'we_test',account:'acct_qa',portal:'bpc_qa',basic:{price:'price_basic',product:'prod_basic'},
+  plus:{price:'price_plus',product:'prod_plus'},taxReviewed:true,termsReviewed:true,taxCode:'txcd_00000000',registration:'taxreg_qa'};
+const values={MONEY_REBOOT_LIVE_CONFIG:JSON.stringify(cfg),MONEY_REBOOT_LIVE_SALES:'enabled',
+ MONEY_REBOOT_LIVE_STRIPE_KEY:['rk','live','x'.repeat(24)].join('_'),
+ MONEY_REBOOT_LIVE_WEBHOOK_SECRET:['whsec','a'.repeat(20)].join('_')};
+const env=k=>values[k];
+const c=config(env);
+const list=(...data)=>({data,has_more:false});
+const live={livemode:true};
+const now=Math.floor(Date.now()/1000);
+const start=now-100,end=now+2600000;
+const event={...live,id:'evt_demo',type:'invoice.paid',data:{object:{parent:{subscription_details:{subscription:'sub_demo'}}}}};
+const price=tier=>({...live,active:true,id:cfg[tier].price,product:{...live,id:cfg[tier].product,tax_code:cfg.taxCode,active:true},
+ currency:'usd',unit_amount:tier==='basic'?699:1199,tax_behavior:'exclusive',billing_scheme:'per_unit',
+ recurring:{interval:'month',interval_count:1,usage_type:'licensed'}});
+function fixture(){
+ const row={attempt:crypto.randomUUID(),user_id:user.id,plan:'basic',version:crypto.randomUUID(),
+   session_id:'cs_live_demo',customer_id:'cus_demo',subscription_id:'sub_demo',started_at:new Date().toISOString()};
+ const metadata={mr_attempt:row.attempt,mr_plan:'basic'};
+ const session={...live,id:row.session_id,mode:'subscription',currency:'usd',client_reference_id:user.id,metadata,
+  amount_subtotal:699,customer:row.customer_id,subscription:row.subscription_id,
+  automatic_tax:{enabled:true},payment_status:'paid',status:'complete',consent:{terms_of_service:'accepted'},
+  line_items:list({quantity:1,price:'price_basic'}),success_url:returnUrl+'?billing=success',cancel_url:returnUrl+'?billing=cancel'};
+ const invoice={...live,id:'in_demo',customer:'cus_demo',parent:event.data.object.parent,status:'paid',amount_paid:754,total:754,
+  currency:'usd',amount_remaining:0,status_transitions:{paid_at:start},automatic_tax:{enabled:true,status:'complete'},
+  lines:list({amount:699,quantity:1,period:{start,end},pricing:{price_details:{price:'price_basic'}},
+    parent:{subscription_item_details:{subscription_item:'si_demo',proration:false}}})};
+ const sub={...live,id:'sub_demo',customer:'cus_demo',metadata,status:'active',collection_method:'charge_automatically',
+  items:list({id:'si_demo',quantity:1,current_period_start:start,current_period_end:end,price:price('basic')}),latest_invoice:invoice};
+ const charge={...live,id:'ch_demo',customer:'cus_demo',currency:'usd',payment_intent:'pi_demo',status:'succeeded',
+  paid:true,captured:true,amount_captured:754,amount_refunded:0};
+ const payment={...live,invoice:invoice.id,currency:'usd',amount_paid:754,status:'paid',payment:{type:'payment_intent',payment_intent:'pi_demo'}};
+ const stripe={
+  webhookEndpoints:{retrieve:async()=>({...live,id:c.endpoint,url:webhookUrl,status:'enabled',
+    api_version:'2026-11-18.endive',enabled_events:[...events]})},
+  accounts:{retrieve:async()=>({id:c.account,charges_enabled:true,payouts_enabled:true,details_submitted:true})},
+  billingPortal:{configurations:{retrieve:async()=>({...live,active:true,id:c.portal,features:{
+   subscription_cancel:{enabled:true,mode:'at_period_end'},payment_method_update:{enabled:true},subscription_update:{enabled:false}}})},
+   sessions:{create:async params=>({...live,...params,url:'https://billing.stripe.com/p/session/example'})}},
+  tax:{settings:{retrieve:async()=>({...live,status:'active'})},registrations:{retrieve:async()=>({...live,id:c.registration,status:'active'})}},
+  prices:{retrieve:async id=>price(id.slice(6))},
+  checkout:{sessions:{retrieve:async()=>session}},subscriptions:{retrieve:async()=>sub,list:async()=>list(sub)},
+  invoicePayments:{list:async()=>list(payment)},charges:{list:async()=>list(charge),retrieve:async()=>charge},
+  disputes:{list:async()=>list()},radar:{earlyFraudWarnings:{list:async()=>list()}}};
+ const writes=[];
+ const db={authenticate:async()=>user,blocked:async()=>false,find:async()=>row,load:async()=>row,
+  sync:async x=>{writes.push(x);return true}};
+ return {stripe,c,db,user,row,plan:'basic',verify:async()=>{},writes,session,sub,invoice,charge,payment};
+}
+test('live gate rejects sandbox credentials and requires explicit sales and tax approval',()=>{
+ assert.equal(config(()=>undefined),null);
+ assert.equal(config(k=>k.endsWith('KEY')?'test':env(k)),null);
+ assert.equal(config(k=>k.endsWith('SALES')?'off':env(k)).sales,false);
+ assert.equal(config(k=>k.endsWith('CONFIG')?JSON.stringify({...cfg,taxReviewed:false}):env(k)).sales,false);
+ assert.equal(c.sales,true);
+});
+test('preflight checks merchant, verified catalog, tax, payout and portal readiness',async()=>{
+ const f=fixture();await preflight(f.stripe,c);
+ for(const mutate of [
+   s=>s.webhookEndpoints.retrieve=async()=>({...live,id:c.endpoint,status:'disabled'}),
+   s=>s.accounts.retrieve=async()=>({id:'acct_other'}),
+   s=>s.prices.retrieve=async()=>({...price('basic'),unit_amount:100}),
+   s=>s.tax.settings.retrieve=async()=>({...live,status:'pending'}),
+   s=>s.tax.registrations.retrieve=async()=>({...live,id:c.registration,status:'expired'}),
+   s=>s.billingPortal.configurations.retrieve=async()=>({active:false})
+ ]){
+  const {stripe}=fixture();mutate(stripe);await assert.rejects(preflight(stripe,c));
+ }
+});
+test('first checkout ties a single reusable session to authenticated owner and approved price',async()=>{
+ const f=fixture(),hold={...f.row,customer_id:null,subscription_id:null,session_id:null};
+ f.row=null;
+ let created=0;
+ f.db.reserve=async(id,tier,version)=>{assert.equal(id,user.id);assert.equal(tier,'basic');assert.equal(version,null);return hold};
+ Object.assign(f.session,{subscription:null,customer:null,status:'open',payment_status:'unpaid',expires_at:now+1000,
+  url:'https://checkout.stripe.com/c/pay/cs_live_demo#safe'});
+ f.stripe.checkout.sessions.create=async(params,opts)=>{
+   created++;assert.equal(params.line_items[0].price,c.basic.price);
+   assert.equal(params.client_reference_id,user.id);assert.equal(params.automatic_tax.enabled,true);
+   assert.equal(params.customer_email,user.email);assert.equal(params.subscription_data.metadata.mr_attempt,hold.attempt);
+   assert.equal(params.consent_collection.terms_of_service,'required');
+   assert.equal(opts.idempotencyKey,'mr-live-'+hold.attempt);return f.session;
+ };
+ f.db.bind=async(row,id)=>{hold.session_id=id};
+ f.db.load=async()=>hold;
+ assert.equal((await checkout(f)).url,f.session.url);
+ f.row=hold;
+ assert.equal((await checkout(f)).url,f.session.url);
+ assert.equal(created,1);
+ f.session.url='https://attacker.invalid/c/pay/cs_live_demo';
+ await assert.rejects(checkout(f));
+ f.row.session_id=null;f.row.started_at=new Date(Date.now()-24*3600000).toISOString();
+ await assert.rejects(checkout(f));assert.equal(created,1);
+});
+test('delinquent customer can manage but cannot pay twice',async()=>{
+ const f=fixture();f.sub.status='past_due';
+ assert.equal((await inspect(f.stripe,f.row,c)).state,'manage');
+ await assert.rejects(checkout(f));
+ assert.match((await portal(f)).url,/billing.stripe.com/);
+ f.sub.customer='cus_other';await assert.rejects(portal(f));
+});
+test('no session replay or unrelated Stripe objects can unlock a workspace',async()=>{
+ const f=fixture();
+ assert.equal(await reconcile(f,{...event,livemode:false}),false);
+ assert.equal(await reconcile(f,{...event,account:'acct_other'}),false);
+ f.session.client_reference_id=crypto.randomUUID();
+ await assert.rejects(reconcile(f,event));assert.equal(f.writes.length,0);
+});
+test('receipt follows current payment, never an obsolete event snapshot',async()=>{
+ const f=fixture();
+ for(const type of ['invoice.payment_failed','customer.subscription.updated','checkout.session.completed','checkout.session.async_payment_succeeded','charge.refunded']){
+  const e={...event,type,data:{object:{...event.data.object,id:type.startsWith('customer')?'sub_demo':type.startsWith('checkout')?'cs_live_demo':'ch_demo'}}};
+  await reconcile(f,e);assert.equal(f.writes.at(-1).p_status,'active');
+ }
+ f.sub.cancel_at=now+7200;
+ await reconcile(f,event);assert.equal(f.writes.at(-1).p_end,new Date((now+7200)*1000).toISOString());
+});
+for(const [name,mutate,status='inactive'] of [
+ ['unpaid Checkout',f=>f.session.payment_status='unpaid'],['unconfirmed terms',f=>f.session.consent=null],
+ ['wrong period',f=>f.invoice.lines.data[0].period.start--],['proration',f=>f.invoice.lines.data[0].parent.subscription_item_details.proration=true],
+ ['wrong price',f=>f.sub.items.data[0].price.unit_amount++],['old invoice',f=>f.invoice.status='open'],
+ ['out of band',f=>f.invoice.paid_out_of_band=true],['payment not captured',f=>f.charge.captured=false],
+ ['sandbox payment',f=>f.payment.livemode=false],['full refund',f=>f.charge.amount_refunded=754],
+ ['partial refund',f=>f.charge.amount_refunded=100,'active'],
+ ['unresolved dispute',f=>f.stripe.disputes.list=async()=>list({...live,charge:'ch_demo',status:'needs_response'})],
+ ['fraud warning',f=>f.stripe.radar.earlyFraudWarnings.list=async()=>list({...live,charge:'ch_demo',actionable:true})],
+ ['failed renewal',f=>f.sub.status='past_due','past_due'],['cancellation',f=>f.sub.status='canceled','canceled'],
+ ['paused billing',f=>f.sub.pause_collection={}],['expired',f=>f.sub.items.data[0].current_period_end=now-1]
+])test('reconcile '+name,async()=>{
+ const f=fixture();mutate(f);
+ await reconcile(f,event);assert.equal(f.writes[0].p_status,status);
+ if(status!=='active')assert.equal(f.writes[0].p_end,null);
+});
+test('no write on incomplete evidence, revoked sessions or modified requests',async()=>{
+ const f=fixture();f.stripe.charges.list=async()=>({has_more:true,data:[]});
+ await assert.rejects(reconcile(f,event));assert.equal(f.writes.length,0);
+ const run=handler({env,setup:()=>f});
+ const req=(body,site=origin)=>new Request('https://example.invalid/billing',{method:'POST',headers:{origin:site},body:JSON.stringify(body)});
+ const body={action:'checkout',plan:'basic',currency:'usd',interval:'month',cents:699};
+ assert.equal((await run(req({...body,cents:399}))).status,400);
+ assert.equal((await run(req({...body,user_id:user.id}))).status,400);
+ assert.equal((await run(req(body,'https://other.invalid'))).status,403);
+ f.db.blocked=async()=>true;assert.equal((await run(req(body))).status,403);
+ f.db.authenticate=async()=>{throw Error()};assert.equal((await run(req(body))).status,401);
+ const bad=new Request('https://example.invalid/billing/webhook',{method:'POST',body:'{}'});
+ assert.equal((await run(bad)).status,400);
+});
+test('no admin credential is sent when authenticating user or checking session',async()=>{
+ const vars={SUPABASE_URL:'https://abgkkvkcslezrmbqxbht.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'server'};
+ const db=database(k=>vars[k],async(url,options)=>{
+  assert.equal(options.headers.Authorization,'Bearer client');assert.equal(options.headers.apikey,'anon');
+  return Response.json(url.endsWith('/user')?{...user,email_confirmed_at:'2026-12-01',role:'authenticated'}:false);
+ });
+ await assert.rejects(db.authenticate('Bearer client'),/Unverified/);
+});
