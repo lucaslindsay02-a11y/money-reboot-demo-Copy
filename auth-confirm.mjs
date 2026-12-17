@@ -1,12 +1,16 @@
 // Do not load an SDK, tracking pixel or analytics here. The one-time link
 // stays in the URL fragment, then memory, until a person explicitly clicks.
 const AUTH_ORIGIN = "https://abgkkvkcslezrmbqxbht.supabase.co";
-const BETA_ORIGIN = "https://money-reboot-demo.onrender.com";
+// Both exact HTTPS origins are owned by Money Reboot; keep the legacy
+// Render callback valid during the transition to the verified custom domain.
+const APP_ORIGINS = new Set([
+  "https://mymoneyreboot.com",
+  "https://money-reboot-demo.onrender.com"
+]);
 
 export function parseConfirmation(fragment, origin) {
-  // Deliberately locked to the current verified beta origin. Adding a custom
-  // domain requires a reviewed allowlist change, deployment and email re-test.
-  if (origin !== BETA_ORIGIN || typeof fragment !== "string" ||
+  // Never accept arbitrary subdomains, lookalikes, or wildcard origins.
+  if (!APP_ORIGINS.has(origin) || typeof fragment !== "string" ||
       !fragment.startsWith("#") || fragment.length > 4096) return null;
   try {
     const params = new URLSearchParams(fragment.slice(1));
@@ -25,7 +29,7 @@ export function parseConfirmation(fragment, origin) {
     const type = target.searchParams.get("type");
     if (!["signup", "email", "recovery"].includes(type)) return null;
     const callback = new URL(target.searchParams.get("redirect_to"));
-    if (callback.origin !== BETA_ORIGIN || callback.username || callback.password ||
+    if (!APP_ORIGINS.has(callback.origin) || callback.username || callback.password ||
         callback.search || callback.hash || !["/", "/index.html"].includes(callback.pathname)) return null;
     return { href: target.href, recovery: type === "recovery" };
   } catch { return null; }

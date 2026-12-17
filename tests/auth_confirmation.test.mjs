@@ -19,6 +19,22 @@ test("supports signup/email and recovery provider links, including encoded neste
   }
 });
 
+test("supports both verified app origins during migration and rejects lookalike domains", () => {
+  const custom = "https://mymoneyreboot.com";
+  for (const page of [app, custom]) {
+    for (const callback of [app, custom]) {
+      for (const path of ["/", "/index.html"]) {
+        const href = link("recovery", callback + path);
+        assert.deepEqual(parseConfirmation(fragment(href), page), {href, recovery:true});
+      }
+    }
+  }
+  for (const bad of ["https://www.mymoneyreboot.com", "https://mymoneyreboot.com.attacker.example", "http://mymoneyreboot.com", "https://notify.mymoneyreboot.com", "https://mymoneyreboot.com:444"]) {
+    assert.equal(parseConfirmation(fragment(link("signup", custom + "/")), bad), null);
+    assert.equal(parseConfirmation(fragment(link("signup", bad + "/")), custom), null);
+  }
+});
+
 test("rejects unsafe origins, incorrect paths, callbacks, extra or duplicate parameters, malformed and unexpected links", () => {
   const valid = link();
   for (const bad of [

@@ -7,6 +7,7 @@ import unittest
 from playwright.sync_api import sync_playwright, expect
 
 APP = "https://money-reboot-demo.onrender.com"
+CUSTOM_APP = "https://mymoneyreboot.com"
 AUTH = "https://abgkkvkcslezrmbqxbht.supabase.co"
 FILES = Path(__file__).resolve().parents[1]
 PAGE = APP + "/auth-confirm.html"
@@ -37,7 +38,7 @@ class ConfirmationBrowserTest(unittest.TestCase):
                 ("auth-confirm.css", "text/css"),
                 ("auth-confirm.mjs", "text/javascript"),
             ]:
-                if url == APP + "/" + path:
+                if url in [APP + "/" + path, CUSTOM_APP + "/" + path]:
                     return request_route.fulfill(status=200, content_type=mime, body=(FILES / path).read_text())
             if url.startswith(AUTH + "/auth/v1/verify?"):
                 return request_route.fulfill(status=200, content_type="text/plain", body="Synthetic verification only")
@@ -62,6 +63,21 @@ class ConfirmationBrowserTest(unittest.TestCase):
                 self.assertEqual(self.page.evaluate("localStorage.length + sessionStorage.length"),0)
                 self.page.get_by_role("button", name=button).focus()
                 self.page.keyboard.press("Enter")
+                self.page.wait_for_url(href)
+                self.assertEqual([u for u in self.requests if u.startswith(AUTH)],[href])
+                self.assertEqual(self.errors, [])
+
+    def test_custom_domain_confirmation_and_legacy_callback(self):
+        for callback in [CUSTOM_APP, APP]:
+            with self.subTest(callback=callback):
+                self.requests.clear()
+                href = AUTH + "/auth/v1/verify?" + urlencode({"token":TOKEN,"type":"email","redirect_to":callback + "/"})
+                page = CUSTOM_APP + "/auth-confirm.html"
+                self.page.goto(page+"#confirmation_url="+quote(href, safe=""))
+                expect(self.page.get_by_role("heading", name="Confirm your email")).to_be_visible()
+                self.assertEqual(self.page.url, page)
+                self.assertFalse(any(AUTH in url or TOKEN in url for url in self.requests))
+                self.page.get_by_role("button", name="Confirm email").click()
                 self.page.wait_for_url(href)
                 self.assertEqual([u for u in self.requests if u.startswith(AUTH)],[href])
                 self.assertEqual(self.errors, [])
