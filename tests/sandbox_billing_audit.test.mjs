@@ -51,3 +51,45 @@ test("eligible family row requires matching revision, item and paid total",()=>{
 test("expired ambiguous reservations highlighted; active and historical session holds counted",()=>{
  let r=report(f=>f.db.reservations.push({has_session:false,created_at:iso(start-100),expires_at:iso(start)},{has_session:true,created_at:iso(start-100),expires_at:iso(start)},{has_session:true,created_at:iso(start),expires_at:iso(now+60)}));assert.equal(r.findings.ambiguous_expired_reservation,1);assert.equal(r.observed.expiredWithSession,1);assert.equal(r.observed.openReservations,1);
 });
+
+
+function addPaidFamily(f){
+ const s=f.stripe.data[0];
+ s.items.data.push({...s.items.data[0],price:{...s.items.data[0].price,id:"price_1Un2kj3sMfEtaFyhiJTShlgf",product:"prod_Vog64tgiAwlrSA",unit_amount:299}});
+ s.latest_invoice.amount_paid=998;
+ return s;
+}
+const familyState=(s,eligible=true,revision=iso(start))=>({user_id:user,eligible,stripe_subscription_id:s.id,base_revision:revision,current_period_end:iso(end)});
+test("paid Family add-on without a local eligibility row is detected",()=>{
+ const r=report(addPaidFamily);
+ assert.equal(r.findings.paid_family_without_eligibility,1);
+ assert.equal(r.status,"review_required");
+});
+test("paid Family add-on with false or stale eligibility is detected",()=>{
+ for(const mutate of [f=>f.db.family.push(familyState(addPaidFamily(f),false)),f=>f.db.family.push(familyState(addPaidFamily(f),true,iso(start-1)))]){
+  const r=report(mutate);
+  assert.equal(r.findings.paid_family_without_eligibility,1);
+  assert.equal(r.observed.activeFamilyMatching,0);
+  assert.equal(r.status,"review_required");
+ }
+});
+test("Family item with incomplete paid total or different billing periods requires review",()=>{
+ for(const change of [s=>s.latest_invoice.amount_paid=699,s=>s.items.data[1].current_period_end=end+3600]){
+  const r=report(f=>change(addPaidFamily(f)));
+  assert.equal(r.findings.unverified_family_payment,1);
+  assert.equal(r.findings.paid_family_without_eligibility,0);
+  assert.equal(r.status,"review_required");
+ }
+});
+test("duplicate family state cannot cause duplicate aggregate access counts",()=>{
+ const r=report(f=>{const s=addPaidFamily(f);f.db.family.push(familyState(s),familyState(s));});
+ assert.equal(r.observed.activeFamilyMatching,1);
+ assert.equal(r.findings.duplicate_family_state,1);
+ assert.equal(r.status,"review_required");
+});
+test("ordinary base membership without Family add-on is not flagged",()=>{
+ const r=report();
+ assert.equal(r.findings.paid_family_without_eligibility,0);
+ assert.equal(r.findings.unverified_family_payment,0);
+ assert.equal(r.status,"no_summary_discrepancies");
+});

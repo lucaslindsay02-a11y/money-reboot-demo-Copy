@@ -26,9 +26,9 @@ export function auditSandboxBilling({stripe,db}={}){
  if(db.memberships.some(m=>m.billing_mode!=="test")||stripe.data.some(s=>s.livemode!==false))
   throw Error("Mixed or non-sandbox billing snapshot.");
  const now=Math.floor(ms(db.checked_at)/1000);
- const findings={unexpected_live_memberships:db.live_membership_count,invalid_membership:0,duplicate_membership_subscription:0,duplicate_stripe_subscription:0,duplicate_active_subscriptions:0,unlinked_active_subscription:0,invalid_linked_subscription:0,missing_stripe_subscription:0,missing_active_membership:0,identity_mismatch:0,plan_mismatch:0,period_mismatch:0,active_without_paid_summary:0,paid_without_active_membership:0,invalid_family_eligibility:0,ambiguous_expired_reservation:0,invalid_reservation:0};
+ const findings={unexpected_live_memberships:db.live_membership_count,invalid_membership:0,duplicate_membership_subscription:0,duplicate_stripe_subscription:0,duplicate_active_subscriptions:0,unlinked_active_subscription:0,invalid_linked_subscription:0,missing_stripe_subscription:0,missing_active_membership:0,identity_mismatch:0,plan_mismatch:0,period_mismatch:0,active_without_paid_summary:0,paid_without_active_membership:0,invalid_family_eligibility:0,paid_family_without_eligibility:0,unverified_family_payment:0,duplicate_family_state:0,ambiguous_expired_reservation:0,invalid_reservation:0};
  const observed={stripeSubscriptions:stripe.data.length,linkedSubscriptions:0,testMemberships:db.memberships.length,activeMatching:0,scheduledCancellations:0,activeFamilyMatching:0,openReservations:0,expiredWithSession:0,unlinkedInactiveSubscriptions:0,legacyMatching:0};
- const ids=new Map(),owners=new Map(),membershipOwners=new Set(),membershipIds=new Set(),matching=new Map();
+ const ids=new Map(),owners=new Map(),membershipOwners=new Set(),membershipIds=new Set(),matching=new Map(),familyPaidOwners=new Set(),validFamilyOwners=new Set(),seenFamilyOwners=new Set();
  for(const s of stripe.data){
   if(!sid.test(s.id)||ids.has(s.id)){findings.duplicate_stripe_subscription++;continue;}
   ids.set(s.id,s);
@@ -70,20 +70,31 @@ export function auditSandboxBilling({stripe,db}={}){
    if(item.price.id===LEGACY_SANDBOX_PRICES[plan].priceId)observed.legacyMatching++;
    if(s.cancel_at_period_end===true||Number.isSafeInteger(s.cancel_at)&&s.cancel_at>now)observed.scheduledCancellations++;
    matching.set(m.user_id,{m,s,item,family:family[0]});
+   if(family[0]){
+    if(family[0].current_period_end===item.current_period_end&&family[0].current_period_start===item.current_period_start&&
+       currentPaidSummary(s,item,item.price.unit_amount+FAMILY.cents,now))familyPaidOwners.add(m.user_id);
+    else findings.unverified_family_payment++;
+   }
   }
  }
  // Report a current Stripe subscription with no local matching row.
  for(const [owner,group] of owners)for(const id of group)
   if(!membershipIds.has(id)&&ids.get(id)?.status==="active")findings.missing_active_membership++;
  for(const f of db.family){
+  if(seenFamilyOwners.has(f.user_id)){findings.duplicate_family_state++;continue;}
+  seenFamilyOwners.add(f.user_id);
   if(f.eligible!==true)continue;
   const match=matching.get(f.user_id);
   const {m,s,item,family} = match||{};
   if(!match||!family||f.stripe_subscription_id!==s.id||f.base_revision!==m.updated_at||
      ms(f.current_period_end)!==ms(m.current_period_end)||family.current_period_end!==item.current_period_end||family.current_period_start!==item.current_period_start||
      !currentPaidSummary(s,item,item.price.unit_amount+FAMILY.cents,now)){findings.invalid_family_eligibility++;continue;}
+  validFamilyOwners.add(f.user_id);
   observed.activeFamilyMatching++;
  }
+ // Reconcile in both directions: a paid Family item must have valid local eligibility,
+ // not merely a locally eligible row that points at a paid item.
+ for(const owner of familyPaidOwners)if(!validFamilyOwners.has(owner))findings.paid_family_without_eligibility++;
  for(const r of db.reservations){
   if(typeof r.has_session!=="boolean"||!Number.isFinite(ms(r.expires_at))||!Number.isFinite(ms(r.created_at))||ms(r.expires_at)<=ms(r.created_at)){findings.invalid_reservation++;continue;}
   if(ms(r.expires_at)>now*1000)observed.openReservations++;
@@ -92,3 +103,4 @@ export function auditSandboxBilling({stripe,db}={}){
  }
  return {mode:"test",checkedAt:new Date(ms(db.checked_at)).toISOString(),status:Object.values(findings).some(n=>n>0)?"review_required":"no_summary_discrepancies",observed,findings,limitations:["Summary check only; invoice payment capture, refund, dispute and fraud evidence are not reconciled here.","Concurrent changes and subscriptions associated with separate test clocks may require an explicit second lookup.","No production revenue or paid entitlement is established."]};
 }
+

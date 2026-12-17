@@ -20,3 +20,14 @@ The tool does not evaluate captured payments, refunds, disputes or early fraud w
 ## Recorded sandbox run
 
 December 16, 2026 at 19:27 UTC: three linked active sandbox subscriptions matched the database, one scheduled cancellation and one legacy price were detected. One inactive unlinked sandbox fixture ignored. One open reservation, two expired reservations with known session IDs, zero expired ambiguous no-session reservations. Zero Family eligibility rows and zero live memberships. All aggregate discrepancy counters were zero. 14 local synthetic tests passed. No real charges or writes.
+
+
+## Bidirectional Family entitlement reconciliation
+
+The audit now detects not only an eligible local Family row lacking matching Stripe payment evidence, but also a matching active base subscription with a paid Family item that has no valid local eligibility row. A false or stale local flag is not accepted. An add-on with a mismatched billing period or insufficient paid-invoice total is flagged for review rather than assumed paid. Duplicate Family-state records are also flagged. The diagnostic remains read-only: no entitlement is granted and no subscription is modified.
+
+### December 16, 2026, 8:30 PM Central — provider/database point-in-time verification
+
+Read-only, independently retrieved Stripe Sandbox subscriptions (all pages) and Supabase billing rows. Six provider subscriptions, three active linked test memberships; all three matched owner/customer/subscription bindings, plan, current paid invoice summary, and period end. One eligible Family entitlement matched the paid monthly add-on and base period; no missing or invalid Family eligibility, duplicate active subscriptions, unlinked active subscriptions, or live memberships. The two fictional signed-in QA fixtures have separate active test memberships (Plus + Family Pack and Plus only); their database eligibility matches the provider, and each latest stored webhook timestamp matches its event ledger. No accounts, invoices, subscriptions, financial documents or entitlements were changed.
+
+This snapshot comparison is **not** a signed-in customer-session test and does not replace payment capture/risk evidence or future renewal checks. Existing QA documents were preserved. Local regression cases for the bidirectional audit passed (19 tests).
