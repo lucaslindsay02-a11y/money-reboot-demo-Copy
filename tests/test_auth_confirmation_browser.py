@@ -55,6 +55,9 @@ class ConfirmationBrowserTest(unittest.TestCase):
                 href = AUTH + "/auth/v1/verify?" + urlencode({"token":TOKEN,"type":kind,"redirect_to":APP + "/"})
                 self.page.goto(PAGE+"#confirmation_url="+quote(href, safe=""))
                 expect(self.page.get_by_role("heading", name=title)).to_be_visible()
+                if kind == "recovery":
+                    expect(self.page.locator("#action-continue")).to_be_disabled()
+                    self.page.fill("#reset-word", "reset")
                 expect(self.page.get_by_role("button", name=button)).to_be_enabled()
                 self.assertEqual(self.page.url, PAGE)
                 self.assertFalse(any(AUTH in url or TOKEN in url for url in self.requests))
@@ -74,7 +77,8 @@ class ConfirmationBrowserTest(unittest.TestCase):
         expect(self.page.get_by_role("heading", name="Reset your password")).to_be_visible()
         self.assertEqual(self.page.url, PAGE)
         self.assertFalse(any(AUTH in url or TOKEN in url for url in self.requests))
-        self.page.get_by_role("button", name="Continue to password reset").click()
+        self.page.fill("#reset-word", "RESET")
+        self.page.keyboard.press("Enter")
         self.page.wait_for_url(href)
         self.assertEqual([u for u in self.requests if u.startswith(AUTH)],[href])
 
@@ -90,6 +94,11 @@ class ConfirmationBrowserTest(unittest.TestCase):
         token = "a" * 56
         self.page.goto(PAGE + "#recovery=" + token)
         button = self.page.get_by_role("button", name="Continue to password reset")
+        expect(button).to_be_disabled()
+        button.evaluate("element => element.click()")
+        self.page.fill("#reset-word", "wrong")
+        expect(button).to_be_disabled()
+        self.page.fill("#reset-word", "Reset")
         expect(button).to_be_enabled()
         self.assertEqual(self.page.url, PAGE)
         self.assertFalse(any(AUTH in u or token in u for u in self.requests))

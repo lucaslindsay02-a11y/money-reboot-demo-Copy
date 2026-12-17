@@ -45,9 +45,25 @@ export function mountConfirmation(win, doc) {
   const title = doc.getElementById("action-title");
   const detail = doc.getElementById("action-detail");
   const button = doc.getElementById("action-continue");
+  const label = doc.getElementById("reset-label");
+  const word = doc.getElementById("reset-word");
   let pending = null;
+  // Mail previews can click buttons. This local confirmation is never sent
+  // to the server and is cleared whenever a different message is opened.
+  function resetPrompt(show) {
+    word.value = "";
+    label.hidden = word.hidden = !show;
+  }
+  function ready() {
+    return pending && (!pending.recovery || word.value.trim().toUpperCase() === "RESET");
+  }
+  word.addEventListener("input", () => { button.disabled = !ready(); });
+  word.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing && ready()) button.click();
+  });
   function unavailable() {
     pending = null;
+    resetPrompt(false);
     button.hidden = true;
     button.disabled = true;
     title.textContent = "This link is unavailable";
@@ -68,12 +84,14 @@ export function mountConfirmation(win, doc) {
       : "Continue only if you created this account. You’ll return to Money Reboot after confirming your email.";
     button.textContent = pending.recovery ? "Continue to password reset" : "Confirm email";
     button.hidden = false;
-    button.disabled = false;
+    resetPrompt(pending.recovery);
+    button.disabled = !ready();
   }
   win.addEventListener("hashchange", readNewLink);
   readNewLink();
   button.addEventListener("click", () => {
-    if (!pending) return;
+    if (!ready()) return;
+    resetPrompt(false);
     const {href} = pending;
     pending = null;
     button.disabled = true;

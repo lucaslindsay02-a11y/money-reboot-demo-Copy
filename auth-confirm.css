@@ -11,3 +11,8 @@ button[hidden] { display: none; }
 button:disabled { opacity: .55; cursor: default; }
 a { display: inline-block; color: #83e8bd; padding-block: .5rem; }
 :focus-visible { outline: 3px solid #f5fffb; outline-offset: 4px; }
+#reset-word {
+  box-sizing: border-box; width: 100%; margin-top: .5rem; padding: .8rem;
+  border: 1px solid #61766a; border-radius: 8px; background: #0c1110;
+  color: inherit; font: inherit; letter-spacing: .08em;
+}

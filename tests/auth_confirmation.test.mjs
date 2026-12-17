@@ -43,7 +43,7 @@ test("rejects unsafe origins, incorrect paths, callbacks, extra or duplicate par
 
 function fakeWindow(hash, search="", breakHistory=false) {
   const calls=[];
-  const nodes = Object.fromEntries(["action-title","action-detail","action-continue"].map(id=>[
+  const nodes = Object.fromEntries(["action-title","action-detail","action-continue","reset-label","reset-word"].map(id=>[
     id,{ hidden:true, disabled:true, handlers:{}, textContent:"",
       addEventListener(type, fn) { this.handlers[type] = fn; }
     }
@@ -56,7 +56,7 @@ function fakeWindow(hash, search="", breakHistory=false) {
   return {win,doc:{getElementById(id){return nodes[id];}},calls,nodes,events};
 }
 
-test("opening email link only scrubs it; a single deliberate click navigates to exact provider URL", () => {
+test("opening email link only scrubs it; typed confirmation and a click navigate to exact provider URL", () => {
   const href=link("recovery");
   const f=fakeWindow(fragment(href));
   mountConfirmation(f.win,f.doc);
@@ -64,6 +64,10 @@ test("opening email link only scrubs it; a single deliberate click navigates to 
   assert.equal(f.nodes["action-title"].textContent,"Reset your password");
   assert.equal(f.nodes["action-continue"].hidden,false);
   assert.ok(!JSON.stringify(f.nodes).includes(token));
+  f.nodes["action-continue"].handlers.click();
+  assert.equal(f.calls.length,1);
+  f.nodes["reset-word"].value="reset";
+  f.nodes["reset-word"].handlers.input();
   f.nodes["action-continue"].handlers.click();
   f.nodes["action-continue"].handlers.click();
   assert.deepEqual(f.calls,[["scrub","/auth-confirm.html"],["navigate",href]]);
@@ -87,12 +91,18 @@ test("invalid query links, history scrub failure, and pagehide fail closed", () 
 });
 
 test("a second email opened in the same tab replaces the old pending link", () => {
-  const f=fakeWindow(fragment(link("email")));
+  const f=fakeWindow(fragment(link("recovery")));
   mountConfirmation(f.win,f.doc);
+  f.nodes["reset-word"].value="RESET";
+  f.nodes["reset-word"].handlers.input();
   const next=link("recovery").replace(token,"b".repeat(56));
   f.win.location.hash=fragment(next);
   f.events.hashchange();
   assert.equal(f.nodes["action-title"].textContent,"Reset your password");
+  assert.equal(f.nodes["reset-word"].value,"");
+  assert.equal(f.nodes["action-continue"].disabled,true);
+  f.nodes["reset-word"].value="RESET";
+  f.nodes["reset-word"].handlers.input();
   f.nodes["action-continue"].handlers.click();
   assert.deepEqual(f.calls.filter(x=>x[0]==="navigate"),[["navigate",next]]);
   f.win.location.hash="#invalid";
@@ -129,6 +139,10 @@ test("reset hashes are restricted to one first-party destination and require a c
   const f = fakeWindow(reset);
   mountConfirmation(f.win,f.doc);
   assert.deepEqual(f.calls,[["scrub","/auth-confirm.html"]]);
+  f.nodes["action-continue"].handlers.click();
+  assert.equal(f.calls.length,1);
+  f.nodes["reset-word"].value=" RESET ";
+  f.nodes["reset-word"].handlers.input();
   f.nodes["action-continue"].handlers.click();
   assert.deepEqual(f.calls.at(-1),["navigate",link("recovery")]);
 });
