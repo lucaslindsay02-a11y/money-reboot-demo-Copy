@@ -50,6 +50,13 @@ function chooseNext(tx,income,spending,bills,m,totals){
  if(!tx.length&&!income&&!spending)return ["Record something this month","There are no transactions for the selected month yet. Add an example or select another month.","Add transaction","transactions"];
  if(income===0)return ["Add a fictional paycheck","The app needs an income entry to explain how much of your recorded income is left.","Record income","transactions"];
  const budgets=data.budget?.[m]||{};
+ if(document.documentElement.hasAttribute("data-customer-beta")){
+   const deficit=Math.round(spending*100)-Math.round(income*100);
+   if(deficit>0)return ["Review your spending",`Expenses exceed income by ${currency(deficit/100)}. Check your transactions for missing income or duplicate expenses.`,"View transactions","transactions"];
+   const gaps=Object.entries(budgets).map(([name,limit])=>[name,Math.round((totals[name]||0)*100)-Math.round(amount(limit)*100)]);
+   const largest=gaps.sort((a,b)=>b[1]-a[1])[0];
+   if(largest?.[1]>0)return [`${largest[0]} is ${currency(largest[1]/100)} over budget`,"Check the expenses in this category or adjust its limit.","Review budgets","budgets"];
+ }
  const over=Object.entries(budgets).filter(([name,limit])=>(totals[name]||0)>amount(limit)+.005);
  if(over.length)return ["Check an over-budget category",`${over.length} category limit${over.length===1?" has":"s have"} been exceeded according to your entries.`, "Review budgets","budgets"];
  const d=today(),past=bills.filter(b=>!b.isPaid&&m===d.slice(0,7)&&b.due<d);

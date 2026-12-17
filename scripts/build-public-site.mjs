@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PUBLIC_FILES = Object.freeze([
-  "beta.html", "beta-assets/customer.mjs", "beta-assets/start.mjs", "beta-assets/checking.mjs", "beta-assets/customer.css", "beta-assets/supabase-2.117.1.js", "beta-assets/LICENSE.txt", "activate.html", "beta-assets/activate.mjs",
+  "beta.html", "beta-assets/customer.mjs", "beta-assets/start.mjs", "beta-assets/overview.mjs", "beta-assets/checking.mjs", "beta-assets/customer.css", "beta-assets/supabase-2.117.1.js", "beta-assets/LICENSE.txt", "activate.html", "beta-assets/activate.mjs",
   "index.html", "budget-totals.js", "welcome.html", "payday-checklist.html", "preview-privacy.html",
   "auth-confirm.html", "auth-confirm.css", "auth-confirm.mjs",
   "family-learning.html", "academy-first-year.html", "academy-independence.html",

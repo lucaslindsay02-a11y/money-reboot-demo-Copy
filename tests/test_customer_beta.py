@@ -72,6 +72,7 @@ class CustomerBeta(unittest.TestCase):
             totals("$0.00","$0.00")
             plan(0.30, [0.10,0.20], skip)
             totals("$0.30","$0.00")
+            expect(page.locator("#month-meter")).to_have_text("All income spent")
             plan(0, [], added)
             totals("$78.50","-$78.50")
             expect(page.locator("#mr-recent")).to_contain_text("Touchstone Climbing")
@@ -128,6 +129,51 @@ class CustomerBeta(unittest.TestCase):
             expect(page.locator("#mr5-month-story")).to_contain_text("matched")
             expect(page.locator("#clarity-month-result")).to_contain_text("matched")
             self.assertEqual(errors,[])
+            browser.close()
+
+    def test_monthly_overview(self):
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+            for width in (320,390,1366):
+                with self.subTest(width=width):
+                    page = browser.new_page(viewport={"width":width,"height":844},locale="en-US")
+                    page.set_default_timeout(3500)
+                    errors = []
+                    page.on("pageerror", lambda e: errors.append(str(e)))
+                    page.goto(os.getenv("MONEY_REBOOT_BASE_URL","http://127.0.0.1:8914")+"/beta.html")
+                    page.click("#start-skip")
+                    expect(page.locator("#metrics .card")).to_have_count(3)
+                    expect(page.locator("#month-meter")).to_have_text("45% of income spent")
+                    expect(page.locator("#mr5-quick")).to_be_hidden()
+                    expect(page.locator("#month-limits>div")).to_have_count(3)
+                    expect(page.locator("#other-figures")).to_be_hidden()
+                    page.click("#month-more summary")
+                    expect(page.locator("#other-figures .card")).to_have_count(3)
+                    expect(page.locator("#clarity-bills")).to_be_visible()
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),width)
+                    page.evaluate("()=>{data.budget[document.querySelector('#month').value]={Food:0,Housing:1000,Transport:200,Other:50};save()}")
+                    expect(page.locator("#month-limits>div").first).to_contain_text("$450.00 over limit")
+                    expect(page.locator("#month-limits>div").nth(1)).to_contain_text("$420.00 over limit")
+                    expect(page.locator("#clarity-action-title")).to_have_text("Housing is $450.00 over budget")
+                    page.click("#clarity-action-button")
+                    expect(page.locator("#budget")).to_be_visible()
+                    for selector in ("#month-more","#month-activity",".mr-hero","#clarity-focus"):
+                        expect(page.locator(selector)).to_be_hidden()
+                    page.evaluate("view('all')")
+                    page.evaluate("()=>{data.tx.find(t=>t.type==='Income').amount=2000;save()}")
+                    expect(page.locator("#metrics")).to_contain_text("Monthly shortfall")
+                    expect(page.locator("#month-meter")).to_have_text("$330.00 over income")
+                    page.click("#clarity-action-button")
+                    expect(page.locator("#tx")).to_be_visible()
+                    page.evaluate("view('all')")
+                    page.evaluate("""()=>{const el=document.querySelector('#month');
+                        el.value='2035-01';el.dispatchEvent(new Event('change'))}""")
+                    expect(page.locator("#month-meter")).to_have_text("No entries yet")
+                    expect(page.locator("#month-limits>div")).to_have_count(0)
+                    page.click("#month-activity .mr-btn >> nth=0")
+                    expect(page.locator("#budget")).to_be_visible()
+                    self.assertEqual(errors,[])
+                    page.close()
             browser.close()
 
     def test_quick_start(self):

@@ -1,3 +1,4 @@
+import {mountOverview} from "./overview.mjs";
 import {mountStart} from "./start.mjs";
 import {connect,entries,separate} from './checking.mjs';
 const $=s=>document.querySelector(s);
@@ -35,6 +36,7 @@ window.moneyRebootBudget=(rows,month,limits)=>{
  return {...result,sampleExpenses:extra,bankIncome:0,bankSpending:original(extra,month).spending};
 };
 const updateStart=mountStart({cloud,period,review,plan,usd});
+const refreshOverview=mountOverview({period,usd});
 let previousContext;
 function draw(){
  const state=cloud.betaState();
@@ -131,5 +133,5 @@ window.addEventListener('moneyreboot:auth',()=>{modal.close();draw();});
 modal.addEventListener('close',()=>modal.replaceChildren());
 window.addEventListener('pagehide',()=>modal.close());
 const render=window.render;
-window.render=function(...args){const result=render(...args);draw();return result;};
+window.render=function(...args){const result=render(...args);refreshOverview();draw();return result;};
 window.moneyRebootApp.renderCurrent();

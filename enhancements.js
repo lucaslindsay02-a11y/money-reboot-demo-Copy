@@ -10,7 +10,7 @@
   if (!main || !monthEl || !window.render || !window.view) return;
 
   const pages = {
-    all: ['Your money. In focus.', 'A clear snapshot of your money, one month at a time.'],
+    all: [document.documentElement.hasAttribute('data-customer-beta')?'Monthly overview':'Your money. In focus.', 'A clear snapshot of your money, one month at a time.'],
     transactions: ['Transactions', 'Find, add, and edit the activity behind your numbers.'],
     budgets: ['Monthly budgets', 'Plan your spending before it happens.'],
     goals: ['Savings goals', 'Make progress toward what matters.'],
