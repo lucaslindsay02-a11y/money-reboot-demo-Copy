@@ -86,16 +86,21 @@ export function connectBilling(client,gate,panel){
         return;
       }
       if(!['new','resume'].includes(info.state))throw Error('Billing unavailable');
-      title.textContent=info.state==='new'?'Choose a monthly plan':'Finish checkout';
-      copy.textContent='Renews monthly until canceled. Applicable tax is shown in Stripe before you pay. You can cancel in Manage billing before renewal.';
-      for(const [plan,label,cents] of plans){
-        if(info.state==='resume'&&info.plan!==plan)continue;
+      const offered=plans.filter(([plan])=>Array.isArray(info.plans)&&info.plans.includes(plan));
+      const choices=offered.filter(([plan])=>info.state==='new'||info.plan===plan);
+      if(!choices.length)throw Error('No plan available');
+      const basicOnly=offered.length===1&&offered[0][0]==='basic';
+      title.textContent=info.state==='resume'?'Finish checkout':basicOnly?'Basic membership':'Choose a monthly plan';
+      copy.textContent=(basicOnly?'Organize transactions, budgets, bills, debts and goals. ':'')+
+        'Renews monthly until canceled. Applicable tax is shown in Stripe before you pay. You can cancel in Manage billing before renewal.';
+      for(const [plan,label,cents] of choices){
         const btn=document.createElement('button');
         btn.type='button';
         btn.textContent=(info.state==='resume'?'Resume ':'')+label+' · $'+(cents/100).toFixed(2)+'/month';
         btn.onclick=()=>open({action:'checkout',plan,cents,currency:'usd',interval:'month'});
         panel.append(btn);
       }
+      if(offered.length<2)return;
       const compare=document.createElement('a');
       compare.href='index.html#plus';compare.textContent='Compare plans';
       panel.append(compare);

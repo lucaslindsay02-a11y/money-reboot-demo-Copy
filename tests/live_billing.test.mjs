@@ -192,6 +192,37 @@ test('no write on incomplete evidence, revoked sessions or modified requests',as
  const bad=new Request('https://example.invalid/billing/webhook',{method:'POST',body:'{}'});
  assert.equal((await run(bad)).status,400);
 });
+test('Basic-only sales enforce the offered plan on the server and preserve existing billing',async()=>{
+ const f=fixture();
+ const select=k=>k==='MONEY_REBOOT_LIVE_SALES'?'basic_only':env(k);
+ const run=handler({env:select,catalog:()=>cfg,setup:()=>f});
+ const post=body=>run(new Request('https://example.invalid/billing',{
+   method:'POST',headers:{origin},body:JSON.stringify(body)}));
+ const basic={action:'checkout',plan:'basic',currency:'usd',interval:'month',cents:699};
+ const plus={...basic,plan:'plus',cents:1199};
+ const status=async()=>(await post({action:'status'})).json();
+ const load=f.db.load;
+ f.db.load=async()=>null;
+ assert.deepEqual(await status(),{state:'new',manage:false,plans:['basic']});
+ assert.equal((await post(plus)).status,403);
+ assert.equal((await post({...basic,plans:['plus']})).status,400);
+ assert.equal(config(select,{...cfg,termsReviewed:false}).sales,false);
+ assert.equal(config(select,{...cfg,taxReviewed:false}).sales,false);
+ assert.equal(config(k=>k==='MONEY_REBOOT_LIVE_SALES'?'unknown':env(k),cfg).sales,false);
+ assert.deepEqual(c.plans,['basic','plus']);
+ assert.equal(f.writes.length,0);
+ // No replacement purchase while a prior Plus attempt may still be open.
+ f.db.load=async()=>({...f.row,plan:'plus',subscription_id:null,session_id:null,customer_id:null});
+ assert.equal((await status()).state,'closed');
+ assert.equal((await post(plus)).status,403);
+ f.db.load=async()=>({...await load(),plan:'plus'});
+ assert.equal((await post({action:'portal'})).status,200);
+ f.db.load=async()=>({...f.row,subscription_id:null,customer_id:null});
+ Object.assign(f.session,{subscription:null,customer:null,status:'open',payment_status:'unpaid',expires_at:now+1000,
+  consent_collection:{terms_of_service:'required'},url:'https://checkout.stripe.com/g/pay/cs_live_demo#safe'});
+ assert.equal((await status()).state,'resume');
+ assert.equal((await post(basic)).status,200);
+});
 test('no admin credential is sent when authenticating user or checking session',async()=>{
  const vars={SUPABASE_URL:'https://abgkkvkcslezrmbqxbht.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'server'};
  const db=database(k=>vars[k],async(url,options)=>{

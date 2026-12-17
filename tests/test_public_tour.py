@@ -120,7 +120,7 @@ class PublicTour(unittest.TestCase):
         p.set_viewport_size({"width":375,"height":820})
         self.fixture()
         calls=[]
-        state={"state":"new","manage":False}
+        state={"state":"new","manage":False,"plans":["basic","plus"]}
         dest="https://checkout.stripe.com.attacker.invalid/c/pay/cs_live_bad"
         def route(req):
             url=urlsplit(req.request.url)
@@ -167,6 +167,14 @@ class PublicTour(unittest.TestCase):
             p.goto("https://mymoneyreboot.com/app.html")
             p.evaluate("verifyFixture(null)")
             expect(p.locator('#member-billing button').first).to_be_visible()
+        state.update(plans=['basic'])
+        p.evaluate("verifyFixture(null)")
+        expect(p.locator('#beta-access h1')).to_have_text('Basic membership')
+        expect(p.locator('#member-billing button')).to_have_count(1)
+        expect(p.locator('#member-billing button')).to_have_text('Basic · $6.99/month')
+        expect(p.locator('#member-billing a')).to_have_count(0)
+        expect(p.locator('#beta-access p')).to_contain_text('Renews monthly')
+        self.assertTrue(p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
         state.update(state="manage",manage=True)
         p.evaluate("verifyFixture(null)")
         expect(p.locator('#member-manage')).to_be_visible()

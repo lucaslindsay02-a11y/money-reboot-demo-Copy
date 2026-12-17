@@ -86,13 +86,14 @@ export function handler({env,setup,catalog,consume}){
         await preflight(stripe,c);
         const {state,plan}=await inspect(stripe,row,c);
         await verify();
-        return reply(200,{state,plan,manage});
+        if(state==='resume'&&!c.plans.includes(plan))return reply(200,{state:'closed',manage});
+        return reply(200,{state,plan,manage,plans:c.plans});
       }catch{return reply(200,{state:'unavailable',manage})}
     }
     if(body?.action!=='checkout'||!Object.hasOwn(amounts,body.plan)||typeof body.plan!=='string'||
       body.cents!==amounts[body.plan]||body.currency!=='usd'||body.interval!=='month'||
       Object.keys(body).sort().join(',')!=='action,cents,currency,interval,plan')return reply(400,{});
-    if(!c.sales||await db.blocked(user.id,auth))return reply(403,{});
+    if(!c.sales||!c.plans.includes(body.plan)||await db.blocked(user.id,auth))return reply(403,{});
     return reply(200,await checkout({...ctx,plan:body.plan}));
   }catch{
     // No keys, authorization headers, customer details or hosted URLs in logs.

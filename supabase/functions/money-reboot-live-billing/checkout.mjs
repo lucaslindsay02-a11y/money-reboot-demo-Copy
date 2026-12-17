@@ -34,7 +34,9 @@ export function config(env,c){
     const key=env('MONEY_REBOOT_LIVE_STRIPE_KEY'),secret=env('MONEY_REBOOT_LIVE_WEBHOOK_SECRET');
     const status=credentialStatus(env);
     if(!status.keyPresent||!status.signingSecretPresent)return null;
-    return {...c,key,secret,sales:env('MONEY_REBOOT_LIVE_SALES')==='enabled'&&c.termsReviewed===true&&
+    const mode=env('MONEY_REBOOT_LIVE_SALES');
+    const plans=mode==='enabled'?Object.keys(amounts):mode==='basic_only'?['basic']:[];
+    return {...c,key,secret,plans,sales:plans.length>0&&c.termsReviewed===true&&
       c.taxReviewed===true&&/^we_[a-zA-Z0-9]+$/.test(c.endpoint)&&/^txcd_[0-9]{8}$/.test(c.taxCode)&&/^taxreg_[a-zA-Z0-9]+$/.test(c.registration)};
   }catch{return null}
 }
@@ -61,7 +63,7 @@ export async function preflight(stripe,c){
   const [a,settings,registration,hook]=await Promise.all([
     account(stripe,c),stripe.tax.settings.retrieve(),stripe.tax.registrations.retrieve(c.registration),
     stripe.webhookEndpoints.retrieve(c.endpoint),
-    portalConfig(stripe,c),...Object.keys(amounts).map(async tier=>{
+    portalConfig(stripe,c),...c.plans.map(async tier=>{
       const p=await stripe.prices.retrieve(c[tier].price,{expand:['product']});
       ensure(priceMatches(p,c,tier)&&p.active===true&&p.product.active===true&&p.product.livemode===true&&
         ref(p.product.tax_code)===c.taxCode);
@@ -112,6 +114,7 @@ export async function inspect(stripe,row,c){
   return {state:subs.every(sub=>['canceled','incomplete_expired'].includes(sub.status))?'new':'manage'};
 }
 export async function checkout({stripe,c,db,user,row,plan,verify}){
+  ensure(c.plans.includes(plan));
   await preflight(stripe,c);
   const state=await inspect(stripe,row,c);
   ensure(state.state==='new'||(state.state==='resume'&&state.plan===plan));
