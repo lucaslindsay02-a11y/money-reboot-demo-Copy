@@ -4,6 +4,9 @@
 const URL = "https://abgkkvkcslezrmbqxbht.supabase.co";
 const KEY = "sb_publishable_S2CfoBSG7_9rk4n4CmGbNw_Y98b38FK";
 const $ = selector => document.querySelector(selector);
+// New passwords use a minimum suitable for single-factor sign-in. Never
+// apply this new-account rule to an existing account's sign-in password.
+const NEW_PASSWORD_MIN=15, PASSWORD_MAX=128;
 // Account controls live in the content area's top-right utility bar, not the left navigation.
 const utilityBar=document.createElement("div");
 utilityBar.id="mr-top-account-bar";
@@ -36,8 +39,9 @@ dialog.innerHTML='<div class="mr-account-card">'
 +'<h2 id="mr-account-title">Welcome back.</h2><p id="mr-account-description">Sign in to your account.</p>'
 +'<div id="mr-account-tabs"><button data-mode="login" type="button">Log In</button><button data-mode="signup" type="button">Create Account</button></div>'
 +'<form id="mr-account-form" novalidate><label for="mr-account-input-email">Email address</label><input type="email" id="mr-account-input-email" autocomplete="email" maxlength="254" required placeholder="you@example.com">'
-+'<label for="mr-account-input-password" id="mr-account-password-label">Password</label><div id="mr-account-password-wrap"><input type="password" id="mr-account-input-password" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="At least 8 characters"><button type="button" id="mr-account-toggle">Show</button></div>'
-+'<label for="mr-account-confirm" id="mr-account-confirm-label" hidden>Confirm password</label><input type="password" id="mr-account-confirm" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Repeat password" hidden>'
++'<label for="mr-account-input-password" id="mr-account-password-label">Password</label><div id="mr-account-password-wrap"><input type="password" id="mr-account-input-password" autocomplete="current-password" minlength="1" maxlength="128" required placeholder="Enter your password"><button type="button" id="mr-account-toggle">Show</button></div>'
++'<p id="mr-account-password-hint" class="mr-account-password-hint" hidden>Use at least 15 characters. A unique passphrase or password manager works well.</p>'
++'<label for="mr-account-confirm" id="mr-account-confirm-label" hidden>Confirm password</label><input type="password" id="mr-account-confirm" autocomplete="new-password" minlength="15" maxlength="128" placeholder="Repeat password" hidden>'
 +'<button type="submit" id="mr-account-submit" class="mr-account-primary">Log In</button>'
 +'<button type="button" id="mr-account-forgot">Forgot password?</button><button type="button" id="mr-account-back" hidden>Back to Log In</button>'
 +'<p role="status" aria-live="polite" id="mr-account-message"></p></form>'
@@ -103,6 +107,10 @@ $("#mr-account-tabs").querySelectorAll("[data-mode]").forEach(x=>x.setAttribute(
 const needsPassword=mode!=="forgot",needsConfirm=mode==="signup"||mode==="recovery";
 $("#mr-account-password-wrap").hidden=!needsPassword;$("#mr-account-password-label").hidden=!needsPassword;
 password.required=needsPassword;password.autocomplete=mode==="login"?"current-password":"new-password";
+password.minLength=needsConfirm?NEW_PASSWORD_MIN:1;
+password.placeholder=needsConfirm?"At least "+NEW_PASSWORD_MIN+" characters":"Enter your password";
+$("#mr-account-password-hint").hidden=!needsConfirm;
+password.setAttribute("aria-describedby",needsConfirm?"mr-account-password-hint":"");
 confirmation.hidden=!needsConfirm;$("#mr-account-confirm-label").hidden=!needsConfirm;confirmation.required=needsConfirm;
 email.hidden=mode==="recovery";$("#mr-account-input-email").previousElementSibling.hidden=mode==="recovery";
 email.required=mode!=="recovery";$("#mr-account-forgot").hidden=mode!=="login";$("#mr-account-back").hidden=mode==="login"||mode==="signup";
@@ -185,7 +193,10 @@ if(accountBlocked()&&mode!=="recovery"){show("recovery");return;}
 if(!client){showMessage("Account service isn't ready. Reload the page.",true);return;}
 const address=email.value.trim(),secret=password.value;
 if(mode!=="recovery"&&!email.checkValidity()){showMessage("Enter a valid email address.",true);email.focus();return;}
-if(mode!=="forgot"&&(secret.length<8||secret.length>128)){showMessage("Use a password with at least 8 characters.",true);password.focus();return;}
+if(mode==="login"&&(!secret||secret.length>PASSWORD_MAX)){showMessage("Enter your password.",true);password.focus();return;}
+if((mode==="signup"||mode==="recovery")&&([...secret].length<NEW_PASSWORD_MIN||secret.length>PASSWORD_MAX)){
+ showMessage("Use a password with at least "+NEW_PASSWORD_MIN+" characters (up to "+PASSWORD_MAX+").",true);password.focus();return;
+}
 if((mode==="signup"||mode==="recovery")&&secret!==confirmation.value){showMessage("Passwords don't match.",true);confirmation.focus();return;}
 setBusy(true);
 try{

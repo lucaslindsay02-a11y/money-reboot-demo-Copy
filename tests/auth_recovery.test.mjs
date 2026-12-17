@@ -5,22 +5,24 @@ import { runInNewContext } from "node:vm";
 
 const source = readFileSync(new URL("../auth.js",import.meta.url),"utf8");
 const tick = () => new Promise(resolve=>setImmediate(resolve));
-function fixture({recovery=true,stored=false,bound=false}={}){
+function fixture({recovery=true,stored=false,bound=false,signedIn=true}={}){
  const elements=new Map(),events={},authEvents=[],storage=new Map(), tabStorage=new Map();
  const el=()=>({hidden:false,open:false,value:"",type:"password",textContent:"",disabled:false,listeners:{},
   classList:{toggle(){}},setAttribute(){},append(){},prepend(){},focus(){},checkValidity(){return true;},
   querySelectorAll(){return[];},previousElementSibling:{hidden:false},addEventListener(k,v){this.listeners[k]=v;},
   showModal(){this.open=true;},close(){this.open=false;this.listeners.close?.();}});
  const get=q=>{if(!elements.has(q))elements.set(q,el());return elements.get(q);};
- let listener,signoutFails=false,updates=0,signouts=0,switchDuringVerify=false,switchDuringUpdate=false,lastToken=null;
+ let listener,signoutFails=false,updates=0,signouts=0,switchDuringVerify=false,switchDuringUpdate=false,lastToken=null,signups=0,logins=0,lastLoginLength=null;
  const makeSession=(owner="synthetic-user",sid="synthetic-session")=>({user:{id:owner,email:"test@example.invalid"},access_token:"header."+Buffer.from(JSON.stringify({sub:owner,session_id:sid})).toString("base64url")+".sig"});
- let session=makeSession();
+ let session=signedIn?makeSession():null;
  function swap(owner="different-user",sid="different-session",notify=true){session=makeSession(owner,sid);if(notify)listener("SIGNED_IN",session);}
  if(bound)tabStorage.set("money-reboot-recovery-binding-v2",JSON.stringify({owner:"synthetic-user",session:"synthetic-session"}));
  if(stored)storage.set("money-reboot-password-recovery-v1","pending");
  const auth={
   onAuthStateChange(fn){listener=fn;queueMicrotask(()=>fn(recovery?"PASSWORD_RECOVERY":"INITIAL_SESSION",session));},
   async getSession(){return {data:{session}};},
+  async signInWithPassword({password}){logins++;lastLoginLength=password.length;session=makeSession();return {data:{user:session.user,session}};},
+  async signUp(){signups++;return {data:{user:null,session:null}};},
   async signOut(){signouts++;if(signoutFails)return {error:{message:"fictional failure"}};session=null;listener("SIGNED_OUT",null);return {};},
   async getUser(token){const user=token===session?.access_token?session.user:null;if(switchDuringVerify)swap();return {data:{user}};}
  };
@@ -39,6 +41,7 @@ function fixture({recovery=true,stored=false,bound=false}={}){
   },
   CustomEvent:class{constructor(_name,options){this.detail=options.detail;}},console});
  return {window,get,authEvents,flags:()=>({signouts,updates}),setFail:value=>{signoutFails=value;},swap,verifySwitch:()=>{switchDuringVerify=true;},updateSwitch:()=>{switchDuringUpdate=true;},lastToken:()=>lastToken,
+  policyCalls:()=>({signups,logins,lastLoginLength}),mode:mode=>get("#mr-account-tabs").listeners.click({target:{closest:()=>({dataset:{mode}})}}),
   click:q=>get(q).listeners.click(),submit:()=>get("#mr-account-form").listeners.submit({preventDefault(){}})};
 }
 test("recovery remains isolated even if cancellation fails, then cancellation signs out",async()=>{
@@ -104,4 +107,25 @@ test("late reset response uses original bearer and never signs out replacement a
 test("legacy pending marker without tab-local proof cannot update a password",async()=>{
  const f=fixture({recovery:false,stored:true});await tick();enterPassword(f);await f.submit();
  assert.equal(f.flags().updates,0);assert.equal(f.window.moneyRebootRecoveryPending(),true);
+});
+
+test("new password policy rejects short signup and recovery secrets before any auth mutation",async()=>{
+ const f=fixture({recovery:false,signedIn:false});await tick();f.click("#mr-account-open");f.mode("signup");
+ assert.equal(f.get("#mr-account-input-password").minLength,15);
+ assert.equal(f.get("#mr-account-password-hint").hidden,false);
+ f.get("#mr-account-input-password").value="12345678901234";
+ f.get("#mr-account-confirm").value="12345678901234";
+ await f.submit();assert.equal(f.policyCalls().signups,0);assert.match(f.get("#mr-account-message").textContent,/at least 15/);
+ f.get("#mr-account-input-password").value="🦊".repeat(14);f.get("#mr-account-confirm").value="🦊".repeat(14);
+ await f.submit();assert.equal(f.policyCalls().signups,0);
+ f.get("#mr-account-input-password").value="a unique test phrase";f.get("#mr-account-confirm").value="a unique test phrase";
+ await f.submit();assert.equal(f.policyCalls().signups,1);
+ const r=fixture();await tick();r.get("#mr-account-input-password").value="short-password";r.get("#mr-account-confirm").value="short-password";
+ await r.submit();assert.equal(r.flags().updates,0);assert.equal(r.window.moneyRebootRecoveryPending(),true);assert.match(r.get("#mr-account-message").textContent,/at least 15/);
+});
+test("strengthening new passwords never rejects a previously valid shorter sign-in password locally",async()=>{
+ const f=fixture({recovery:false,signedIn:false});await tick();f.click("#mr-account-open");
+ assert.equal(f.get("#mr-account-input-password").minLength,1);assert.equal(f.get("#mr-account-password-hint").hidden,true);
+ f.get("#mr-account-input-password").value="oldpwd";await f.submit();
+ assert.deepEqual(f.policyCalls(),{signups:0,logins:1,lastLoginLength:6});assert.equal(f.get("#mr-account-email").hidden,false);
 });

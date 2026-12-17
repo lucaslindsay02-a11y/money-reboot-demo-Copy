@@ -50,3 +50,6 @@ body.mr-nav-ready header>#mr-account-menu #mr-account-email{font-size:11px;max-w
 #mr-account-privacy #mr-privacy-request{background:#3b251d;border-color:#91654b;color:#ffe0c9}
 #mr-privacy-close{position:absolute;top:12px;right:12px;min-width:36px;min-height:36px;color:inherit;background:none;border:1px solid transparent;font-size:24px}
 #mr-account-privacy button:focus-visible{outline:2px solid #76e6a6;outline-offset:3px}
+
+#mr-account-dialog .mr-account-password-hint{font-size:.78rem;line-height:1.4;color:var(--muted,#9ca3af);margin:2px 0 8px;}
+#mr-account-dialog .mr-account-password-hint[hidden]{display:none;}
