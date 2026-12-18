@@ -10,6 +10,19 @@ begin
  if public.mr_trial_mail('request',jsonb_build_object('email','qa@example.com','recipient',u::text,'network',s::text,'hash',r))<>'send' then raise exception 'reserve';end if;
  if public.mr_trial_mail('consume',jsonb_build_object('hash',r))<>'qa@example.com' or
     public.mr_trial_mail('consume',jsonb_build_object('hash',r))<>'expired' then raise exception 'replay';end if;
+ if public.mr_trial_mail('request',jsonb_build_object('email','qa@example.com','recipient',u::text,'network',s::text,'hash',repeat('b',64))) is distinct from 'duplicate'
+    then raise exception 'no resend cooldown';end if;
+ update money_reboot_private.trial_requests set issued_at=now()-interval '3 minutes' where recipient=u::text;
+ if public.mr_trial_mail('request',jsonb_build_object('email','qa@example.com','recipient',u::text,'network',s::text,'hash',repeat('b',64))) is distinct from 'send'
+    then raise exception 'second reservation';end if;
+ update money_reboot_private.trial_requests set issued_at=now()-interval '3 minutes' where recipient=u::text;
+ if public.mr_trial_mail('request',jsonb_build_object('email','qa@example.com','recipient',u::text,'network',s::text,'hash',repeat('c',64))) is distinct from 'send'
+    then raise exception 'replacement';end if;
+ if public.mr_trial_mail('consume',jsonb_build_object('hash',repeat('b',64))) is distinct from 'expired'
+    then raise exception 'superseded link';end if;
+ update money_reboot_private.trial_requests set issued_at=now()-interval '30 minutes' where recipient=u::text;
+ if public.mr_trial_mail('consume',jsonb_build_object('hash',repeat('c',64))) is distinct from 'expired'
+    then raise exception 'expired link';end if;
  insert into auth.users(id,email,created_at,invited_at,email_confirmed_at,is_anonymous) values(u,'test-'||u||'@example.com',now(),now(),null,false);
  insert into auth.sessions(id,user_id) values(s,u);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'session_id',s,'role','authenticated','exp',floor(extract(epoch from now()))+3600)::text,true);

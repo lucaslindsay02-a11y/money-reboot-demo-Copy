@@ -17,4 +17,10 @@ The accepting column on the singleton money_reboot_private.trial_clock row contr
 
 Setup emails expire in 30 minutes. New requests from one address within two minutes return the same neutral message. Repeated requests are limited to five per address in 24 hours, twelve per network per hour and 250 total in 24 hours. These limits protect against misuse and are independent of provider quotas. A replacement supersedes prior requests. A member who already verified their email can recover from [member sign in](https://mymoneyreboot.com/app.html). The help address is support@mymoneyreboot.com.
 
-The rollback-only SQL test in tests/trial_access.sql is for an isolated test database with the migrations installed. It exercises authorization, expiration, preservation and replay. Node tests cover email capabilities, payment controls and estimates. Browser tests use local fixtures only.
+## Release checks
+
+The trial database job in `.github/workflows/manual-browser-qa.yml` runs on an empty PostgreSQL database named `money_reboot_trial_fixture`. It supplies mock Auth records and applies every migration in filename order. Keep these tests on a disposable database. Never point the fixture or CI job at a hosted project.
+
+- `tests/trial_access.sql` verifies authorization, link replacement, expiry, cooldown, replay protection, trial dates and saved data.
+- `tests/trial_conversion.sql` simulates launch, a second customer's protected trial, revocation, checkout without payment, a verified Basic subscription, duplicate receipts and cancellation. It checks that a saved budget survives each change. No Stripe request or charge is made.
+- Node tests cover email capabilities, payment controls and estimates. Browser tests use local fixtures only.

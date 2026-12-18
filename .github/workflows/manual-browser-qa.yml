@@ -14,6 +14,22 @@ permissions:
   contents: read
 
 jobs:
+  trial-database:
+    name: Trial access and payment transitions on disposable PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build from migrations and run rollback-only membership tests
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql.service
+          sudo -u postgres createdb money_reboot_trial_fixture
+          for script in tests/academy_db_fixture.sql tests/trial_db_fixture.sql supabase/migrations/*.sql tests/trial_access.sql tests/trial_conversion.sql; do
+            echo "Checking $script"
+            sudo -u postgres psql -X -d money_reboot_trial_fixture -v ON_ERROR_STOP=1 < "$script"
+          done
+
   unit:
     name: Node cloud, membership, AI and Stripe contract tests
     runs-on: ubuntu-latest
