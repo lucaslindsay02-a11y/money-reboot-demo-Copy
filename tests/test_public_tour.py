@@ -28,6 +28,29 @@ class PublicTour(unittest.TestCase):
         self.p.close()
         self.assertEqual(self.errors,[])
 
+    def test_signup_logo_has_transparent_background(self):
+        self.p.goto(BASE+"/trial.html")
+        logo=self.p.locator('header img[alt="Money Reboot home"]')
+        expect(logo).to_be_visible()
+        transparent,solid=logo.evaluate("""async img => {
+            await img.decode();
+            const canvas=document.createElement('canvas');
+            const w=canvas.width=img.naturalWidth, h=canvas.height=img.naturalHeight;
+            const ctx=canvas.getContext('2d');
+            ctx.drawImage(img,0,0);
+            const pixels=ctx.getImageData(0,0,w,h).data;
+            let clear=0, opaque=0;
+            for(let i=3;i<pixels.length;i+=4){
+                if(pixels[i]===0) clear++;
+                // Allow the few levels of alpha variation in the artwork.
+                if(pixels[i]>=250) opaque++;
+            }
+            return [clear/(w*h),opaque/(w*h)];
+        }""")
+        # Catch both a flattened backdrop and a faded or blank foreground.
+        self.assertGreater(transparent,0.4)
+        self.assertGreater(solid,0.3)
+
     def test_tour(self):
         p=self.p
         p.goto(BASE+"/")
