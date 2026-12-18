@@ -205,13 +205,19 @@ class PublicTour(unittest.TestCase):
         p.click('#request button')
         expect(p.locator('#heading')).to_have_text('Check your inbox')
         self.assertEqual(len(sent),1)
-        p.goto(BASE+'/index.html')
+        # Mobile mail clients can reuse the exact same signup tab.
         p.goto(BASE+'/trial.html#activate='+'b'*64)
         expect(p.locator('#activate')).to_be_visible()
         self.assertEqual(p.url,BASE+'/trial.html')
         self.assertEqual(len(sent),1)
         p.fill('#pass','a long fictional password')
         p.fill('#confirm','a long fictional password')
+        p.check('#reveal')
+        for field in ('#pass','#confirm'):
+            expect(p.locator(field)).to_have_attribute('type','text')
+        p.uncheck('#reveal')
+        for field in ('#pass','#confirm'):
+            expect(p.locator(field)).to_have_attribute('type','password')
         p.click('#activate button')
         self.assertEqual(len(sent),1)
         p.check('#agree')
@@ -219,6 +225,25 @@ class PublicTour(unittest.TestCase):
         expect(p.locator('#heading')).to_have_text('This link has expired')
         self.assertEqual(sent[-1],{'action':'activate','token':'b'*64})
         expect(p.locator('#again')).to_be_visible()
+        expect(p.locator('#pass')).to_have_value('')
+
+    def test_setup_link_replacement(self):
+        p=self.p
+        p.goto(BASE+'/trial.html#activate='+'a'*64)
+        expect(p.locator('#activate')).to_be_visible()
+        p.fill('#pass','fictional passphrase one')
+        p.check('#agree')
+        p.check('#reveal')
+        p.goto(BASE+'/trial.html#activate='+'c'*64)
+        expect(p).to_have_url(BASE+'/trial.html')
+        expect(p.locator('#activate')).to_be_visible()
+        expect(p.locator('#pass')).to_have_value('')
+        expect(p.locator('#pass')).to_have_attribute('type','password')
+        expect(p.locator('#agree')).not_to_be_checked()
+        expect(p.locator('#reveal')).not_to_be_checked()
+        p.goto(BASE+'/trial.html#activate=broken')
+        expect(p.locator('#heading')).to_have_text('Invalid setup link')
+        expect(p).to_have_url(BASE+'/trial.html')
 
     def test_trial_grant_and_family(self):
         p=self.p

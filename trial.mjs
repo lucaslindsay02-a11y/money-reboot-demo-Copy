@@ -4,11 +4,29 @@ const pending=new URLSearchParams(location.hash.slice(1));
 const token=pending.get('activate');
 const resume=location.search==='?resume';
 if(location.hash||resume)history.replaceState(null,'',location.pathname);
+// An email app may reuse the tab where the customer requested the link.
+// Start a fresh form so the new link cannot inherit the first one's consent.
+window.addEventListener('hashchange',()=>{
+ if(!location.hash)return;
+ activate.reset();
+ location.reload();
+});
 const request=$('#request'),activate=$('#activate'),status=$('#status');
+const reveal=$('#reveal');
+function setVisibility(visible){
+ if(reveal)reveal.checked=visible;
+ for(const field of activate.querySelectorAll('#credentials input[autocomplete="new-password"]'))
+  field.type=visible?'text':'password';
+}
+reveal?.addEventListener('change',()=>setVisibility(reveal.checked));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setVisibility(false)});
+window.addEventListener('pagehide',()=>{setVisibility(false);activate.reset()});
 const publicKey='sb_publishable_S2CfoBSG7_9rk4n4CmGbNw_Y98b38FK';
 const client=window.supabase.createClient(base,publicKey,
  {auth:{storageKey:'money-reboot-auth-v1',detectSessionInUrl:false}});
 function show(title,copy,retry=false){
+ setVisibility(false);
+ activate.reset();
  $('#heading').textContent=title;
  $('#detail').textContent=copy;
  $('#again').hidden=!retry;
