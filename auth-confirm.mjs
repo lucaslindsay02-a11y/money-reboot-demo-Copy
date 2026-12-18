@@ -4,9 +4,9 @@ const AUTH_ORIGIN = "https://abgkkvkcslezrmbqxbht.supabase.co";
 const BETA_ORIGIN = "https://money-reboot-demo.onrender.com";
 
 export function parseConfirmation(fragment, origin) {
-  // Deliberately locked to the current verified beta origin. Adding a custom
-  // domain requires a reviewed allowlist change, deployment and email re-test.
-  if (origin !== BETA_ORIGIN || typeof fragment !== "string" ||
+  // Bind a link to the exact verified site. Never transfer a bearer
+  // fragment to a different host or accept a callback from the caller.
+  if (![BETA_ORIGIN,'https://mymoneyreboot.com'].includes(origin) || typeof fragment !== "string" ||
       !fragment.startsWith("#") || fragment.length > 4096) return null;
   try {
     // The reset email carries no provider URL for mail scanners to follow.
@@ -14,7 +14,7 @@ export function parseConfirmation(fragment, origin) {
     if (/^#recovery=[a-f0-9]{56}$/.test(fragment) && fragment.length === 66) {
       const target = new URL("/auth/v1/verify", AUTH_ORIGIN);
       target.search = new URLSearchParams({
-        token: fragment.slice(10), type: "recovery", redirect_to: BETA_ORIGIN + "/"
+        token: fragment.slice(10), type: "recovery", redirect_to: origin + "/"
       });
       return { href: target.href, recovery: true };
     }
@@ -35,7 +35,7 @@ export function parseConfirmation(fragment, origin) {
     const type = target.searchParams.get("type");
     if (!["signup", "email", "recovery"].includes(type)) return null;
     const callback = new URL(target.searchParams.get("redirect_to"));
-    if (callback.origin !== BETA_ORIGIN || callback.username || callback.password ||
+    if (callback.origin !== origin || callback.username || callback.password ||
         callback.search || callback.hash || !["/", "/index.html"].includes(callback.pathname)) return null;
     return { href: target.href, recovery: type === "recovery" };
   } catch { return null; }

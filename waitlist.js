@@ -51,6 +51,7 @@
     finally{busy=false;action.disabled=$('form button').disabled=false}
   }
   if(op){
+    $('#trial-invite').hidden=true;
     if(op==='confirm')show('Confirm your spot.','Join the Money Reboot waitlist to hear when early access opens.');
     else show('Leave the waitlist?','This deletes your waitlist entry and stops early access emails. Your beta account stays unchanged.');
     action.textContent=op==='remove'?'Unsubscribe and delete my entry':'Confirm my email';
@@ -69,7 +70,7 @@
     };
     request().then(status=>{
       if(status!=='ready')return paused();
-      $('#intro').textContent='Plan your bills and track spending by hand with Money Reboot Basic. Join the free waitlist to hear when it opens. No card or bank login needed.';
+      $('#intro').textContent='Join the free waitlist for one email when paid plans open. No card or bank login needed.';
       form.hidden=false;
     }).catch(paused);
   }

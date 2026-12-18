@@ -187,3 +187,20 @@ html[data-customer-beta] #start-open{order:3;margin-left:auto;background:none;bo
 html[data-mode="app"] .member-waiting>[inert]{opacity:.42}
 html[data-mode="app"] :is(#mr-pro-sidebar-card,#mr-cloud-pill,.mr-bottom-tools,#ess-example-bills,.mr-cloud-consent,#mr-cloud-restore,#mr-cloud-copy,#mr-cloud-local,.mr-cloud-divider,.pro-nav-button,#pro-command-center){display:none!important}
 html[data-mode="app"] #mr-account-privacy a{color:#7ef3bb;overflow-wrap:anywhere}
+#trial-info{flex:1 0 100%;min-width:0;border-top:1px solid #406b57;padding-top:14px}
+#trial-info>b,#trial-info a,#plus-sheet small{color:#8bf4c1}
+#trial-info .plus-row,#plus-sheet .plus-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+#trial-info a{display:inline-flex;align-items:center;padding:11px;text-decoration:underline}
+#trial-info button,#plus-sheet button{font:600 14px/1.4 system-ui;padding:11px 14px;background:#164030;border:1px solid #437860;color:#edfff6;border-radius:10px;cursor:pointer;min-height:44px}
+#plus-sheet{width:min(560px,94vw);max-height:88dvh;overflow:auto;padding:clamp(16px,4vw,29px);font:16px/1.5 system-ui;background:#0e211c;color:#f1fcf5;border:1px solid #42775f;border-radius:22px;overflow-wrap:anywhere}
+#plus-sheet::backdrop{background:#030907cc}
+#plus-sheet h2,#plus-sheet h3{margin:0;font-size:24px;color:#f1fcf5}
+#plus-sheet h3{font-size:18px;margin-top:15px}
+#plus-sheet p,#plus-sheet label{font:15px/1.5 system-ui;color:#c3dbcf;display:block;margin:10px 0}
+#plus-sheet input{display:block;width:100%;min-height:44px;box-sizing:border-box;margin:7px 0 14px;padding:11px;border-radius:10px;border:1px solid #55806b;background:#071912;color:white;font-size:16px}
+#plus-sheet .plus-row:first-child,.plus-pair{justify-content:space-between}
+#plus-sheet .plus-pair{display:flex;align-items:center;gap:12px;border-top:1px solid #315447;flex-wrap:wrap;padding:10px 0;font-size:15px}
+#plus-sheet .plus-pair b{color:#85edb6}
+#plus-sheet .plus-result:not(:empty){margin-top:15px;background:#102e23;padding:14px;border-radius:12px}
+#plus-sheet .plus-practice{margin-top:16px}
+#plus-sheet .plus-practice button{margin:0 8px 8px 0}

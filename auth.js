@@ -87,7 +87,7 @@ if(recoveryPending)markRecovery(true);else clearBinding();
 const meta={
 login:["Welcome back.","Sign in to your account.","Log In"],
 signup:["Create your account.","Invited beta testers can use their approved email address.","Create Account"],
-forgot:["Reset your password.","Request a recovery link for your beta account.","Send Reset Link"],
+forgot:["Reset your password.","Request a recovery link for your account.","Send Reset Link"],
 recovery:["Set a new password.","Enter your new password below.","Update Password"]
 };
 function showMessage(value,isError=false){message.textContent=value;message.classList.toggle("mr-account-error",isError);}
@@ -212,7 +212,7 @@ else if(mode==="signup"){
 clearSensitiveFields();
 if(result?.data?.session)userChanged(result.data.user);
 showMessage(result?.data?.session?"Account created. Financial tracking is still demo-only.":"If your beta email is approved, check your inbox for a confirmation link before logging in.");
-}else if(mode==="forgot")showMessage("If that email has an approved beta account, check your inbox for a recovery link.");
+}else if(mode==="forgot")showMessage("If you have an account, check your inbox for a recovery link.");
 else{
 clearSensitiveFields();
 const ended=await client.auth.signOut();
@@ -222,6 +222,14 @@ setBusy(false);
 setMode("login");
 userChanged(null);
 showMessage("Password updated successfully. Sign in with your new password.");
+if(document.documentElement?.dataset?.mode==="beta"){
+ const member=document.createElement("a");
+ member.href="https://mymoneyreboot.com/app.html";
+ member.textContent="Trial and paid member sign in";
+ member.style.display="block";
+ member.style.color="inherit";
+ message.append(member);
+}
 }
 }catch(error){
 const detail=String(error?.message||"Request failed");

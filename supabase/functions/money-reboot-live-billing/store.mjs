@@ -48,6 +48,12 @@ export function database(env,request=fetch){
       ensure(await call('/rest/v1/rpc/money_reboot_has_current_session',{},auth)===true);
       return u;
     },
+    async launch(){
+      ensure(await call('/rest/v1/rpc/mr_mark_checkout_open',{})===true);
+    },
+    async trial(auth){
+      return call('/rest/v1/rpc/mr_trial_state',{},auth);
+    },
     async blocked(id,auth){
       const [closure,tester,members]=await Promise.all([
         call('/rest/v1/money_reboot_deletion_requests?select=status&user_id=eq.'+id),

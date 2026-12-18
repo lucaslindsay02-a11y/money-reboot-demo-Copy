@@ -146,3 +146,11 @@ test("reset hashes are restricted to one first-party destination and require a c
   f.nodes["action-continue"].handlers.click();
   assert.deepEqual(f.calls.at(-1),["navigate",link("recovery")]);
 });
+
+test('member recovery only returns to the exact initiating site',()=>{
+ const site='https://mymoneyreboot.com';
+ const recovery=parseConfirmation('#recovery='+token,site);
+ assert.equal(new URL(recovery.href).searchParams.get('redirect_to'),site+'/');
+ assert.equal(parseConfirmation(fragment(link('email',app+'/')),site),null);
+ assert.equal(parseConfirmation('#recovery='+token,site+'.example'),null);
+});

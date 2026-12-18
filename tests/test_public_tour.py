@@ -35,7 +35,7 @@ class PublicTour(unittest.TestCase):
         for width in (320,390,1366):
             p.set_viewport_size({"width":width,"height":820})
             p.goto(BASE+"/?utm_source=instagram")
-            expect(p.locator("header [data-waitlist]")).to_have_attribute("href","waitlist.html?utm_source=instagram")
+            expect(p.locator(".invite [data-waitlist]")).to_have_attribute("href","waitlist.html?utm_source=instagram")
             expect(p.locator("#screens a")).to_have_count(9)
             for i in range(9):
                 p.locator("#screens a").nth(i).click()
@@ -116,7 +116,7 @@ class PublicTour(unittest.TestCase):
         expect(p.locator(".meter").filter(has_text="Food")).to_contain_text("$180 left")
 
     def test_share_links(self):
-        for route in ("/","/waitlist.html","/welcome.html","/payday-checklist.html"):
+        for route in ("/","/waitlist.html","/welcome.html","/payday-checklist.html","/trial.html"):
             self.p.goto(BASE+route)
             canonical="https://mymoneyreboot.com"+route
             expect(self.p.locator('link[rel="canonical"]')).to_have_attribute("href",canonical)
@@ -136,7 +136,7 @@ class PublicTour(unittest.TestCase):
         expect(p.locator("[data-waitlist]").first).to_have_attribute("href","waitlist.html?utm_source=facebook")
         p.get_by_text("Explore the free demo",exact=True).click()
         expect(p.locator("#screens")).to_be_visible()
-        expect(p.locator("header [data-waitlist]")).to_have_attribute("href","waitlist.html?utm_source=facebook")
+        expect(p.locator(".invite [data-waitlist]")).to_have_attribute("href","waitlist.html?utm_source=facebook")
 
     def test_recovery_route(self):
         p=self.p
@@ -174,10 +174,11 @@ class PublicTour(unittest.TestCase):
             async getUser(){return {data:{user:verified?user:null}}},
             async signOut(){session=null;events.forEach(fn=>fn('SIGNED_OUT',null));return {}}
           },async rpc(name,args){
+            if(name==='mr_trial_state')return {data:window.trialStatus?{state:window.trialStatus}:null};
             if(name!=='money_reboot_workspace_access')return {error:true};
             if(window.fixtureTier==='error')throw Error('unavailable');
             if(!window.fixtureTier)return {data:null};
-            return {data:{tier:window.fixtureTier,owner:user.id,ttl:window.fixtureTtl||60,source:window.fixtureSource}};
+            return {data:{tier:window.fixtureTier,owner:user.id,trial:window.fixtureTier==='trial'?{state:window.trialStatus||'trial',ends_at:'2030-01-01T00:00:00Z',checkout_open:false}:null,ttl:window.fixtureTtl||60,source:window.fixtureSource}};
           },from(table){if(window.planStore&&table==='money_reboot_documents')return window.planStore(user.id);return {
             select(){return this},eq(){return this},setHeader(){return this},
             async maybeSingle(){return {data:null}},insert(row){this.row=row;return this},
@@ -185,6 +186,73 @@ class PublicTour(unittest.TestCase):
           }}})};
           window.verifyFixture=(tier='beta',id='test')=>{user.id=id;window.fixtureTier=tier;session={user,access_token:'fixture'};verified=true;events.forEach(fn=>fn('SIGNED_IN',session))};
         """))
+    def test_trial_link_and_setup(self):
+        p=self.p
+        sent=[]
+        def capture(r):
+            sent.append(r.request.post_data_json)
+            r.fulfill(json={"status":"requested" if sent[-1]['action']=='request' else 'expired'},
+                      headers={"Access-Control-Allow-Origin":"*"})
+        p.route('**/functions/v1/money-reboot-trial',capture)
+        p.set_viewport_size({"width":320,"height":820})
+        p.goto(BASE+'/trial.html')
+        expect(p.locator('#request')).to_be_visible()
+        self.assertTrue(p.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+        p.fill('#email','member@example.org')
+        p.click('#request button')
+        self.assertFalse(sent)
+        p.check('#age')
+        p.click('#request button')
+        expect(p.locator('#heading')).to_have_text('Check your inbox')
+        self.assertEqual(len(sent),1)
+        p.goto(BASE+'/index.html')
+        p.goto(BASE+'/trial.html#activate='+'b'*64)
+        expect(p.locator('#activate')).to_be_visible()
+        self.assertEqual(p.url,BASE+'/trial.html')
+        self.assertEqual(len(sent),1)
+        p.fill('#pass','a long fictional password')
+        p.fill('#confirm','a long fictional password')
+        p.click('#activate button')
+        self.assertEqual(len(sent),1)
+        p.check('#agree')
+        p.click('#activate button')
+        expect(p.locator('#heading')).to_have_text('This link has expired')
+        self.assertEqual(sent[-1],{'action':'activate','token':'b'*64})
+        expect(p.locator('#again')).to_be_visible()
+
+    def test_trial_grant_and_family(self):
+        p=self.p
+        self.fixture()
+        p.goto(BASE+'/app.html')
+        p.evaluate("verifyFixture('trial')")
+        expect(p.locator('#trial-info')).to_contain_text('Plus + Family')
+        expect(p.locator('#trial-info')).to_contain_text('Free until')
+        expect(p.locator('#family-trial')).to_have_attribute("href","family-learning.html?access=trial")
+        p.get_by_text('Practice bank review',exact=True).click()
+        p.get_by_text('Match to existing purchase').click()
+        expect(p.locator('#plus-sheet')).to_contain_text("Matched once")
+        p.keyboard.press('Escape')
+        self.assertEqual(p.evaluate("window.moneyRebootApp.snapshot().tx"),[])
+        expect(p.locator('#beta-plan')).to_be_enabled()
+        p.click('#beta-plan')
+        p.get_by_text("What if?",exact=True).click()
+        p.locator('#plus-sheet input').first.fill('100')
+        expect(p.locator('#plus-sheet')).to_contain_text('$600')
+        p.keyboard.press("Escape")
+        p.evaluate("window.trialStatus='extended';verifyFixture('trial')")
+        expect(p.locator('#trial-info')).to_contain_text("extended until checkout opens")
+        p.evaluate("window.trialStatus='ended';verifyFixture(null)")
+        expect(p.locator('#trial-info')).to_have_count(0)
+        expect(p.locator('#beta-access')).to_be_visible()
+        p.evaluate("window.trialStatus='ended';verifyFixture(null)")
+        expect(p.locator('#beta-access h1')).to_have_text('Your free trial has ended')
+        expect(p.locator('#beta-access')).to_contain_text("Your saved plan is still here")
+        expect(p.locator('#metrics')).to_have_count(0)
+        p.evaluate("verifyFixture('basic')")
+        expect(p.locator('#metrics')).to_be_visible()
+        expect(p.locator('#trial-info')).to_have_count(0)
+        expect(p.locator('#family-trial')).to_have_count(0)
+
     def test_member_checkout(self):
         # Supply the exact built site at its production origin. Block all egress.
         from pathlib import Path
@@ -272,9 +340,18 @@ class PublicTour(unittest.TestCase):
         self.fixture()
         p.goto(BASE+'/app.html')
         for tier in [None,'beta','error','basic','plus']:
+            if tier=='plus':
+                # A tier change clears every previously mounted tool. The fake SDK
+                # loses its in-memory session on reload. Re-authenticate explicitly.
+                with p.expect_navigation():
+                    p.evaluate("verifyFixture('plus')")
+                expect(p.locator('#beta-access h1')).to_have_text('Member sign in')
+                expect(p.locator('#metrics')).to_have_count(0)
             p.evaluate('tier=>verifyFixture(tier)',tier)
             if tier in ('basic','plus'):
                 expect(p.locator('#metrics')).to_be_visible()
+                expect(p.locator('#trial-info')).to_have_count(1 if tier=='plus' else 0)
+                expect(p.locator('#family-trial')).to_have_count(0)
             else:
                 expect(p.locator('#beta-access h1')).to_have_text('Subscription required' if tier is None else 'Access check unavailable')
                 self.assertFalse(p.evaluate('!!window.moneyRebootApp'))

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'self'; connect-src https://abgkkvkcslezrmbqxbht.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Try Plus and Family free | Money Reboot</title>
+<meta name="description" content="Try the full manual budget, Plus planning tools and parent-guided Academy free for 14 days. No card or bank login needed.">
+<link rel="canonical" href="https://mymoneyreboot.com/trial.html">
+<meta property="og:title" content="Your first 14 days of Money Reboot are free">
+<meta property="og:description" content="Plan your next paycheck, try a debt payoff strategy and explore family lessons. No card required.">
+<meta property="og:url" content="https://mymoneyreboot.com/trial.html">
+<meta property="og:image" content="https://mymoneyreboot.com/brand/social-preview.jpg">
+<link rel="stylesheet" href="trial.css">
+<script defer src="beta-assets/supabase-2.117.1.js"></script>
+<script type="module" src="trial.mjs"></script>
+</head>
+<body>
+<header><a href="welcome.html"><img width="118" height="77" src="brand/money-reboot-logo.webp" alt="Money Reboot home"></a><a href="app.html">Member sign in →</a></header>
+<main>
+<section>
+<div class="label">Plus + Family</div>
+<h1>Try it free for <br>14 days.</h1>
+<p class="lead">Make a plan for payday, compare debt payoff dates and work through money decisions as a family.</p>
+<ul><li>Build your own budget with manual entries</li><li>Explore forecasts and savings goals</li><li>Teach with fictional examples in Family Academy</li></ul>
+<p class="small">Bank connections are off. You can practice reviewing a sample statement without sharing bank details.</p>
+</section>
+<section class="card">
+<h2 id="heading" tabindex="-1">Start with your email</h2>
+<p id="detail">We’ll send a private link to set your password. No card required. Bank connections are off.</p>
+<noscript>Turn on JavaScript to start your trial.</noscript>
+<form id="request" hidden method="post">
+<label for="email">Email address</label><input id="email" maxlength="254" autocomplete="email" required type="email" placeholder="you@example.com">
+<label class="trap" aria-hidden="true">Website<input id="website" tabindex="-1" autocomplete="off"></label>
+<label class="check"><input id="age" type="checkbox" required><span>I’m 18 or older and want an account setup email.</span></label>
+<button>Send my setup link</button>
+</form>
+<form id="activate" hidden method="post">
+<div id="credentials">
+<label for="pass">Password</label><input type="password" autocomplete="new-password" id="pass" minlength="15" maxlength="128" required aria-describedby="hint">
+<small id="hint">Use 15 or more characters. A unique passphrase works well.</small>
+<label for="confirm">Repeat password</label><input type="password" autocomplete="new-password" id="confirm" required maxlength="128">
+</div>
+<label class="check"><input type="checkbox" id="agree" required><span>I’m 18 or older and agree to the <a href="terms.html#terms-trial" target="_blank" rel="noopener noreferrer">trial terms</a>. I’ve read the <a href="privacy.html" target="_blank" rel="noopener noreferrer">privacy notice</a>.</span></label>
+<button>Start my free trial</button>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+<a href="trial.html" id="again" hidden>Request a new link</a>
+<p class="small policy"><strong>No automatic charges.</strong> You get 14 days from activation. If paid plans are still closed then, your trial continues free until checkout opens. After that you’ll need to choose a paid plan to keep editing. Your saved plan stays in your account.</p>
+<a href="terms.html#terms-trial">Trial terms</a> · <a href="privacy.html">Privacy</a>
+</section>
+</main>
+<footer><a href="index.html">Explore the demo</a><a href="mailto:support@mymoneyreboot.com">support@mymoneyreboot.com</a></footer>
+</body>
+</html>

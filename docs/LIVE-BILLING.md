@@ -2,7 +2,7 @@
 
 ## Current status
 
-Production billing is staged with sales off. No sandbox charge creates real access. The signed-in customer route is /app.html on https://mymoneyreboot.com. Beta testers continue to use /beta.html. Neither the waitlist nor sign-in creates consent to charge a customer. Initial sales are for verified invited accounts only. Test accounts remain isolated and require separate migration or a fresh customer identity.
+Production billing is staged with sales off. No sandbox charge creates real access. The signed-in customer route is /app.html on https://mymoneyreboot.com. Beta testers continue to use /beta.html. Neither the waitlist nor sign-in creates consent to charge a customer. Eligible adults can [activate a free trial](FREE-TRIAL.md) without a card. A paid plan requires a separate checkout after free access ends. Test accounts remain isolated and require separate migration or a fresh customer identity.
 
 The initial offer uses USD 6.99 per month for Basic and USD 11.99 per month for Plus, plus applicable taxes. Family Pack and plan changes are outside this release. Both base tiers unlock the workspace. Verify and deliver any separately advertised Plus features, replace preview-only language and approve final disclosures before selling. This service does not make a feature ready for sale by itself.
 
@@ -20,7 +20,7 @@ Keep MONEY_REBOOT_LIVE_SALES unset during setup. Never put API keys, signing sec
 
 ## Checkout consent check
 
-Before marking terms reviewed, publish the approved customer terms and privacy notice. In [Stripe Public details](https://dashboard.stripe.com/settings/public), check both links separately in the sandbox and the live account. Confirm they open the approved pages without signing in. A preview notice is insufficient.
+The [terms](https://mymoneyreboot.com/terms.html) and [privacy notice](https://mymoneyreboot.com/privacy.html) are public. Confirm the published version before marking terms reviewed. In [Stripe Public details](https://dashboard.stripe.com/settings/public), check both links separately in the sandbox and the live account. Confirm they open the approved pages without signing in. A preview notice is insufficient.
 
 Exercise a sandbox subscription Checkout Session with the launch settings, including required billing address, automatic tax, flexible billing mode and `consent_collection.terms_of_service=required`. Stripe rejects creation if the account has no Terms of Service URL. Verify the checkbox and the linked document before paying with a test card, then verify `consent.terms_of_service=accepted` on the completed session. A successful payment in the legacy sandbox flow alone does not cover this check. Keep the production requirement in place during testing.
 

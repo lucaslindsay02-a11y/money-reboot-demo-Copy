@@ -16,3 +16,7 @@ verify_jwt = false
 # path verifies Stripe's raw-body signature and live account objects separately.
 [functions.money-reboot-live-billing]
 verify_jwt = false
+
+# Public trial requests are throttled. Activation requires a one-time email token.
+[functions.money-reboot-trial]
+verify_jwt = false

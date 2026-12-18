@@ -52,7 +52,7 @@ function fixture(){
   invoicePayments:{list:async()=>list(payment)},charges:{list:async()=>list(charge),retrieve:async()=>charge},
   disputes:{list:async()=>list()},radar:{earlyFraudWarnings:{list:async()=>list()}}};
  const writes=[];
- const db={authenticate:async()=>user,blocked:async()=>false,find:async()=>row,load:async()=>row,
+ const db={authenticate:async()=>user,blocked:async()=>false,launch:async()=>{},trial:async()=>null,find:async()=>row,load:async()=>row,
   sync:async x=>{writes.push(x);return true}};
  return {stripe,c,db,user,row,plan:'basic',verify:async()=>{},writes,session,sub,invoice,charge,payment};
 }
@@ -269,4 +269,28 @@ test('operator check never queries customer or catalog resources on an account m
   const run=handler({env,catalog:async()=>cfg,consume:async()=>true,setup:()=>({stripe})});
   const res=await run(new Request('https://example.invalid/verify-key',{method:'POST',headers:{authorization:'Bearer '+crypto.randomUUID()}}));
   assert.deepEqual((await res.json()).checks,{merchant:'mismatch'});
+});
+
+test('trials have no early checkout and launch is recorded only after a successful preflight',async()=>{
+ const f=fixture();f.db.load=async()=>null;
+ const run=handler({env,catalog:()=>cfg,setup:()=>f});
+ const post=body=>run(new Request('https://example.invalid/billing',{method:'POST',headers:{origin},body:JSON.stringify(body)}));
+ const status=async()=>(await post({action:'status'})).json();
+ const buy={action:'checkout',plan:'basic',currency:'usd',interval:'month',cents:699};
+ let launches=0;
+ f.db.launch=async()=>{launches++};
+ for(const state of ['eligible','trial','extended']){
+   f.db.trial=async()=>({state});
+   assert.equal((await post(buy)).status,403);
+ }
+ assert.equal(launches,0);
+ assert.equal((await status()).state,'closed');
+ assert.equal(launches,1);
+ f.db.trial=async()=>({state:'ended'});
+ assert.equal((await status()).state,'new');
+ assert.equal(launches,2);
+ f.stripe.tax.registrations.retrieve=async()=>({...registration,status:'expired'});
+ assert.equal((await status()).state,'unavailable');
+ assert.equal(launches,2);
+ assert.equal(f.writes.length,0);
 });

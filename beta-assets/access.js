@@ -3,7 +3,18 @@
 (()=>{
   const root=document.documentElement;
   const academy=!root.hasAttribute('data-customer-beta');
-  const beta=academy||root.dataset.mode==='beta';
+  const family=academy&&new URLSearchParams(location.search).get('access')==='trial';
+  const beta=academy?!family:root.dataset.mode==='beta';
+  if(family){
+    for(const a of document.querySelectorAll('a[href]')){
+      const url=new URL(a.href);
+      if(url.origin!==location.origin)continue;
+      if(url.pathname==='/beta.html')a.href='app.html';
+      else if(/^\/(family-learning|academy-first-year|academy-independence)\.html$/.test(url.pathname)){
+        url.searchParams.set('access','trial');a.href=url.href;
+      }
+    }
+  }
   const gate=document.createElement('section');
   gate.id='beta-access';
   gate.innerHTML='<img src="brand/money-reboot-logo.webp" width="124" alt="Money Reboot"><h1></h1><p role="status"></p><button type="button">Sign in</button><button type="button" hidden>Data &amp; privacy</button><button type="button" hidden>Sign out</button><a href="index.html">Browse the view-only demo</a><a href="waitlist.html">Join the waitlist</a>';
@@ -14,11 +25,15 @@
   const signup=document.querySelector('#mr-account-tabs [data-mode="signup"]');
   if(signup)signup.hidden=true;
   const note=document.querySelector('.mr-account-note');
-  if(note)note.textContent=beta?'Use your private invitation to set a password.':'Sign in with the account linked to your subscription.';
+  if(note)note.textContent=beta?'Use your private invitation to set a password.':'Use the email you verified for your trial or subscription.';
   privacy.onclick=()=>document.getElementById('mr-account-privacy-open')?.click();
   logout.onclick=()=>document.getElementById('mr-account-logout')?.click();
   let billing;
-  if(!beta){
+  const enroll=document.createElement('a');
+  enroll.href='trial.html';
+  enroll.textContent='Try Plus + Family free for 14 days';
+  if(!beta&&!academy){
+    gate.querySelector('a[href="waitlist.html"]').replaceWith(enroll);
     const panel=document.createElement('div');
     panel.id='member-billing';
     const policies=document.createElement('div');
@@ -30,14 +45,16 @@
   function message(state,signedIn=false){
     if(state!=='denied')billing?.then(b=>b?.clear());
     const title=beta?'Private beta':'Member sign in';
-    const info=beta?'Sign in with the account from your invitation to use the workspace.':'Sign in to check your Basic or Plus subscription.';
+    const info=beta?'Sign in with the account from your invitation to use the workspace.':'Sign in to open your trial or paid plan.';
     const [heading,copy]={
       login:[title,info],
       denied:beta?['Invitation required','This account does not have private beta access. You can still explore the demo.']:
-        ['Subscription required','We couldn’t find an active Basic or Plus subscription on this account. Join the waitlist to hear when subscriptions open.'],
+        ['Subscription required','This account has no active membership. You can still request help with your data.'],
       retry:['Access check unavailable','Your workspace is locked. Check your connection and try again.'],
       loading:['Opening your workspace','Checking your access…']
     }[state];
+    enroll.hidden=state!=='login';
+    if(!signedIn){enroll.href='trial.html';enroll.textContent='Try Plus + Family free for 14 days'}
     gate.querySelector('h1').textContent=heading;
     gate.querySelector('p').textContent=copy;
     action.hidden=state==='loading';
@@ -45,7 +62,7 @@
     action.onclick=state==='login'?()=>document.getElementById('mr-account-open')?.click():check;
     privacy.hidden=logout.hidden=!signedIn||academy;
   }
-  let epoch=0, owner=null, mounted=null, refresh, expiry;
+  let epoch=0, owner=null, mounted=null, refresh, expiry, tools, tier;
   function lock(){
     epoch++;
     clearTimeout(refresh);clearTimeout(expiry);
@@ -88,7 +105,7 @@
       const {data:{session},error}=await client.auth.getSession();
       if(version!==epoch)return;
       if(error||!session?.access_token||session.user?.is_anonymous||recovery()){
-        if(academy)return location.replace('index.html#academy');
+        if(academy)return location.replace(family?'app.html':'index.html#academy');
         return reset();
       }
       signedIn=true;
@@ -106,15 +123,35 @@
       if(denied||latest.error||latest.data?.session?.access_token!==session.access_token||recovery())throw Error('Session changed');
       if(!data){
         lock();
-        if(academy)return location.replace('index.html#academy');
+        if(academy)return location.replace(family?'app.html':'index.html#academy');
         if(mounted)return location.reload();
         message('denied',true);
         const deniedAt=epoch;
-        billing?.then(b=>{if(deniedAt===epoch)b?.show(session,false)});
+        if(billing){
+          const result=await client.rpc('mr_trial_state',{});
+          if(deniedAt!==epoch)return;
+          if(!result.error&&result.data?.state==='eligible'){
+            gate.querySelector('h1').textContent='Finish your setup';
+            gate.querySelector('p').textContent='Confirm the trial terms to open your account.';
+            enroll.href='trial.html?resume';
+            enroll.textContent='Finish starting my free trial';
+            enroll.hidden=false;
+            return;
+          }
+          if(result.data?.state==='ended'){
+            gate.querySelector('h1').textContent='Your free trial has ended';
+            gate.querySelector('p').textContent='Your saved plan is still here. Choose a paid plan to edit it again. You haven’t been charged.';
+          }
+          billing.then(b=>{if(deniedAt===epoch)b?.show(session,false)});
+        }
         return;
       }
-      if(data.owner!==user.id||!(beta?data.tier==='beta':['basic','plus'].includes(data.tier))||
+      if(family&&data.tier!=='trial')return location.replace('app.html');
+      if(data.owner!==user.id||!(beta?data.tier==='beta':['basic','plus','trial'].includes(data.tier))||
+        (data.tier==='trial'&&(!['trial','extended'].includes(data.trial?.state)||!Number.isFinite(Date.parse(data.trial.ends_at))))||
         !Number.isInteger(data.ttl)||data.ttl<1||data.ttl>60)throw Error('Invalid grant');
+      if(tier&&tier!==data.tier){lock();return location.reload()}
+      tier=data.tier;
       if(!academy&&!mounted){
         const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data.source));
         if(version!==epoch)return;
@@ -125,13 +162,24 @@
       }
       if(!academy)await mounted;
       if(version!==epoch)return;
+      if(!academy&&(data.tier==='trial'||data.tier==='plus')){
+        tools??=import('./trial-tools.mjs').then(m=>m.mountTools(data.tier));
+        const update=await tools;
+        if(version!==epoch)return;
+        update(data.trial);
+      }
       const remaining=data.ttl*1000-(performance.now()-start);
       if(remaining<=0||recovery())throw Error('Expired');
       clearTimeout(refresh);clearTimeout(expiry);
-      expiry=setTimeout(()=>{lock();message('retry',true)},remaining);
+      expiry=setTimeout(()=>{lock();message('retry',true);if(tier==='trial'&&remaining<=5000)setTimeout(check,1100)},remaining);
       if(remaining>5000)refresh=setTimeout(check,Math.min(40000,remaining-2000));
       root.removeAttribute('data-locked');
-      billing?.then(b=>{if(version===epoch)b?.show(session,true)});
+      billing?.then(async b=>{
+        if(version!==epoch||!b)return;
+        if(tier==='trial'){
+          if(data.trial.checkout_open===false)await b.show(session,true);
+        }else b.show(session,true);
+      });
     }catch{
       if(version!==epoch)return;
       lock();

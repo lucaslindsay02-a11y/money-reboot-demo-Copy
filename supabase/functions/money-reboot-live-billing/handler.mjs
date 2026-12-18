@@ -75,7 +75,13 @@ export function handler({env,setup,catalog,consume}){
     const verify=async()=>{
       const current=await db.authenticate(auth);
       ensure(current.id===user.id&&current.email===user.email);
-      if(body?.action==='checkout')ensure(!await db.blocked(user.id,auth));
+      if(body?.action==='checkout'){
+        ensure(!await db.blocked(user.id,auth));
+        // Only a verified, sale-ready service may end the prelaunch extension.
+        await db.launch();
+        const trial=await db.trial(auth);
+        ensure(!trial||trial.state==='ended');
+      }
     };
     const ctx={stripe,db,c,user,row,verify};
     if(body?.action==='portal')return reply(200,await portal(ctx));
@@ -86,6 +92,9 @@ export function handler({env,setup,catalog,consume}){
         await preflight(stripe,c);
         const {state,plan}=await inspect(stripe,row,c);
         await verify();
+        await db.launch();
+        const trial=await db.trial(auth);
+        if(trial&&trial.state!=='ended')return reply(200,{state:'closed',manage});
         if(state==='resume'&&!c.plans.includes(plan))return reply(200,{state:'closed',manage});
         return reply(200,{state,plan,manage,plans:c.plans});
       }catch{return reply(200,{state:'unavailable',manage})}
@@ -94,6 +103,8 @@ export function handler({env,setup,catalog,consume}){
       body.cents!==amounts[body.plan]||body.currency!=='usd'||body.interval!=='month'||
       Object.keys(body).sort().join(',')!=='action,cents,currency,interval,plan')return reply(400,{});
     if(!c.sales||!c.plans.includes(body.plan)||await db.blocked(user.id,auth))return reply(403,{});
+    const trial=await db.trial(auth);
+    if(trial&&trial.state!=='ended')return reply(403,{});
     return reply(200,await checkout({...ctx,plan:body.plan}));
   }catch{
     // No keys, authorization headers, customer details or hosted URLs in logs.

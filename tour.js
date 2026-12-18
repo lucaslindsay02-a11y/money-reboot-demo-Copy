@@ -38,9 +38,9 @@
     ['academy','Academy','Family learning','A sample lesson from the parent-guided Money Reboot Academy.',
       hero('The $20 decision','$20','A child has $20, wants a $12 book and is saving for a $30 game. What could they do?')+
       duo(box('Compare two choices',detail('Buy the book today','The book costs $12, leaving $8 for the game. Another $22 would cover it.')+detail('Save all $20','Only $10 more is needed for the game. The book can wait.')),box('Talk it through','<p>Which would you rather have this weekend? What would change if you could borrow the book from the library?</p>'+link('plus','Explore planned membership')))],
-    ['plus','Membership','Planned membership','Basic is planned first. Joining the waitlist is free. No subscriptions or payments are available yet.',
-      duo(box('Basic · $6.99/month','<p>Enter your own transactions, set budgets and track bills, debts and savings goals. Basic uses manual entry.</p><p>Renews monthly plus applicable tax until canceled.</p><a class="link" href="terms.html">Read subscription terms →</a>'),box('Plus · $11.99/month','<p>Planned for later. Bank syncing and transaction review would let you compare purchases with your own entries. Bank access is off.</p><a class="link" href="#review">Explore a sample match →</a>'))+
-      '<p>Family Pack is a planned $2.99 monthly add-on.</p>'+link('academy','See a sample Academy lesson')]
+    ['plus','Membership','Planned membership','Try Plus and Family for 14 days without a card. No paid subscriptions are available yet.',
+      duo(box('Basic · $6.99/month','<p>Enter your own transactions, set budgets and track bills, debts and savings goals. Basic uses manual entry.</p><p>Renews monthly plus applicable tax until canceled.</p><a class="link" href="terms.html">Read subscription terms →</a>'),box('Plus · $11.99/month','<p>Try guided insights, payoff comparisons and forecasts free for 14 days. Bank access is off. Practice with a sample statement.</p><a class="link" href="#review">Explore a sample match →</a>'))+
+      '<p>Family Academy is included in the free trial. The planned Family Pack add-on is $2.99 a month.</p>'+link('academy','See a sample Academy lesson')]
   ];
   const nav=$('#screens');
   nav.innerHTML=screens.map(([id,label],i)=>`<a href="#${id}"><span aria-hidden="true">0${i+1}</span>${label}</a>`).join('');

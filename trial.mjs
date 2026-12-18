@@ -1,0 +1,83 @@
+const base='https://abgkkvkcslezrmbqxbht.supabase.co';
+const $=selector=>document.querySelector(selector);
+const pending=new URLSearchParams(location.hash.slice(1));
+const token=pending.get('activate');
+const resume=location.search==='?resume';
+if(location.hash||resume)history.replaceState(null,'',location.pathname);
+const request=$('#request'),activate=$('#activate'),status=$('#status');
+const publicKey='sb_publishable_S2CfoBSG7_9rk4n4CmGbNw_Y98b38FK';
+const client=window.supabase.createClient(base,publicKey,
+ {auth:{storageKey:'money-reboot-auth-v1',detectSessionInUrl:false}});
+function show(title,copy,retry=false){
+ $('#heading').textContent=title;
+ $('#detail').textContent=copy;
+ $('#again').hidden=!retry;
+ request.hidden=activate.hidden=true;
+ status.textContent='';
+ $('#heading').focus({preventScroll:true});
+}
+async function call(body){
+ const r=await fetch(base+'/functions/v1/money-reboot-trial',{
+  method:'POST',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
+  headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(22000)});
+ return r.json();
+}
+function submit(form,action){
+ let busy=false;
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(busy||form.hidden||!form.reportValidity())return;
+  const button=form.querySelector('button');
+  busy=button.disabled=true;
+  status.textContent='One moment…';
+  try{await action()}catch{
+   status.textContent='We couldn’t finish. Check your connection and try again, or request a new link.';
+   $('#again').hidden=false;
+  }finally{busy=button.disabled=false}
+ };
+}
+submit(request,async()=>{
+ const reply=await call({action:'request',email:$('#email').value.trim(),website:$('#website').value,adult:$('#age').checked});
+ if(reply.status==='requested'){
+  request.reset();
+  show('Check your inbox','Open the Money Reboot email within 30 minutes. Use the newest link. If you’ve just requested one, allow a few minutes and check your junk folder.',true);
+ }else if(reply.status==='invalid')status.textContent='Check your email address.';
+ else if(reply.status==='limited')status.textContent='Too many requests. Please try again later.';
+ else throw Error();
+});
+let bound;
+submit(activate,async()=>{
+ if(!$('#agree').checked)return;
+ if(!resume){
+  const password=$('#pass').value;
+  if([...password].length<15||password!==$('#confirm').value){status.textContent='Use matching passwords of 15 characters or more.';return}
+  if(!bound){
+   if((await client.auth.getSession()).data.session)return show('Already signed in','Sign out of the other account, then reopen the email link.');
+   const reply=await call({action:'activate',token});
+   if(reply.status==='existing')return show('You have an account','Open Member sign in to log in or reset your password.');
+   if(reply.status==='expired')return show('This link has expired','Request a fresh setup email. Each link works once.',true);
+   if(reply.status!=='verify'||!reply.verification)throw Error();
+   const verify=await client.auth.verifyOtp({type:'invite',token_hash:reply.verification});
+   if(verify.error||!verify.data?.session||!verify.data.user?.email_confirmed_at)throw Error();
+   bound=verify.data.user.id;
+  }
+  const session=(await client.auth.getSession()).data.session;
+  if(!session||session.user.id!==bound)throw Error();
+  const result=await fetch(base+'/auth/v1/user',{method:'PUT',credentials:'omit',redirect:'error',cache:'no-store',
+    headers:{'content-type':'application/json',apikey:publicKey,Authorization:'Bearer '+session.access_token},
+    body:JSON.stringify({password}),signal:AbortSignal.timeout(15000)});
+  if(!result.ok||(await result.json()).id!==bound){status.textContent='Could not save this password. Try another unique passphrase or use Forgot password from Member sign in.';return}
+  $('#pass').value=$('#confirm').value='';
+ }
+ const {data,error}=await client.rpc('mr_start_trial',{terms:'trial-2026-12-17'});
+ if(error||!['trial','extended'].includes(data?.state))return show('Check your account','Open Member sign in to check your access. If needed, contact support.');
+ location.replace('app.html');
+});
+if(pending.size||resume){
+ if(!resume&&(pending.size!==1||!/^[a-f0-9]{64}$/.test(token||'')))show('Invalid setup link','Request a new email to continue.',true);
+ else{
+  show(resume?'Finish setup':'Choose your password','Your trial starts when you confirm below. No card required.');
+  activate.hidden=false;
+  if(resume)$('#credentials').remove();
+ }
+}else request.hidden=false;
