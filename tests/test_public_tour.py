@@ -82,6 +82,47 @@ class PublicTour(unittest.TestCase):
             expect(link).to_be_visible()
             expect(link).to_have_attribute("rel","noopener noreferrer")
 
+    def test_early_access_preview(self):
+        p=self.p
+        p.route("**/functions/v1/money-reboot-waitlist",lambda r:r.fulfill(json={"status":"ready"},headers={"Access-Control-Allow-Origin":"*"}))
+        for width in (320,390,1366):
+            p.set_viewport_size({"width":width,"height":810})
+            p.goto(BASE+"/waitlist.html?utm_source=instagram&utm_campaign=private")
+            expect(p.locator("form")).to_be_visible()
+            p.locator('header a[href^="index.html"]').click()
+            self.assertEqual(p.url,BASE+"/index.html?preview=paycheck&utm_source=instagram")
+            expect(p.locator(".hero")).to_contain_text("$200")
+            p.locator(".pricing-link").click()
+            self.assertEqual(p.url,BASE+"/welcome.html?utm_source=instagram#pricing")
+            expect(p.locator("#pricing")).to_contain_text("First release",ignore_case=True)
+            expect(p.locator("#pricing")).to_contain_text("Bank connections are off.")
+            self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+            p.get_by_text("Compare Plus features",exact=True).click()
+            expect(p.locator("#content")).to_contain_text("manual entry")
+            p.locator('#content a[href="#review"]').click()
+            expect(p.locator("#guide")).to_contain_text("Planned for Plus")
+            expect(p.locator("#guide")).to_contain_text("Bank connections are off")
+            expect(p.locator("form,button,input,textarea,[contenteditable]")).to_have_count(0)
+            p.locator(".invite [data-waitlist]").click()
+            self.assertEqual(p.url,BASE+"/waitlist.html?utm_source=instagram")
+            expect(p.locator("#email")).to_be_empty()
+            expect(p.locator("#consent")).not_to_be_checked()
+        p.goto(BASE+"/waitlist.html?utm_source=unlisted#confirm=private")
+        expect(p.locator("#act")).to_be_visible()
+        expect(p.locator('header a[href^="index.html"]')).to_have_attribute("href","index.html?preview=paycheck")
+        p.goto(BASE+"/index.html?utm_source=unlisted#transactions")
+        expect(p.locator('.plans')).to_have_attribute('href','welcome.html?utm_source=other#pricing')
+        p.locator('#content a[href="#budget"]').click()
+        expect(p.locator(".meter").filter(has_text="Food")).to_contain_text("$180 left")
+
+    def test_share_links(self):
+        for route in ("/","/waitlist.html","/welcome.html","/payday-checklist.html"):
+            self.p.goto(BASE+route)
+            canonical="https://mymoneyreboot.com"+route
+            expect(self.p.locator('link[rel="canonical"]')).to_have_attribute("href",canonical)
+            expect(self.p.locator('meta[property="og:url"]')).to_have_attribute("content",canonical)
+            expect(self.p.locator('meta[property="og:image"]')).to_have_attribute("content","https://mymoneyreboot.com/brand/social-preview.jpg")
+
     def test_direct_routes(self):
         p=self.p
         for route,text in [('budget','Monthly limits'),('paycheck','A plan for payday'),('plus','Planned membership'),('unknown','Monthly overview')]:

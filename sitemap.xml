@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://money-reboot-demo.onrender.com/welcome.html</loc></url>
-  <url><loc>https://money-reboot-demo.onrender.com/payday-checklist.html</loc></url>
+  <url><loc>https://mymoneyreboot.com/welcome.html</loc></url>
+  <url><loc>https://mymoneyreboot.com/payday-checklist.html</loc></url>
+  <url><loc>https://mymoneyreboot.com/</loc></url>
+  <url><loc>https://mymoneyreboot.com/waitlist.html</loc></url>
+  <url><loc>https://mymoneyreboot.com/terms.html</loc></url>
+  <url><loc>https://mymoneyreboot.com/privacy.html</loc></url>
 </urlset>

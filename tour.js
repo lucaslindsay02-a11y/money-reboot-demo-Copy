@@ -21,9 +21,9 @@
     ['overview','Overview','Monthly overview','Click through a sample month. Editing and saving are off in this demo.',
       `<section class="hero"><div class="pair"><div><small>Remaining this month</small><b>$2,870</b></div><div>Income<strong>$5,200</strong></div><div>Spending<strong>$2,330</strong></div></div><div class="track"><i style="width:44.81%"></i></div><div class="line"><span>45% of income spent</span><span>55% remaining</span></div></section>`+
       duo(box('Budget progress',limits+link('budget','See the full budget')),box('Recent transactions',activity+link('transactions','See all transactions')))],
-    ['transactions','Transactions','Where the money went','Each purchase appears once, even when a matching bank entry comes in.',
-      box('December activity',activity+row('Paycheck','Dec 1 · Income','+$5,200',true)+link('review','See a sample match'))],
-    ['review','Bank review','One purchase, one entry','This fictional checking account shows what a completed review looks like.',
+    ['transactions','Transactions','Where the money went','These are sample entries. In Basic, you’ll enter purchases by hand. See how the $420 grocery expense fits into a $600 food budget.',
+      box('December activity',activity+row('Paycheck','Dec 1 · Income','+$5,200',true)+link('budget','See the $180 left for food'))],
+    ['review','Bank review','One purchase, one entry','Planned for Plus. This fictional match shows how a future bank connection could work. Bank connections are off.',
       hero('Groceries · Dec 14','$420','The purchase was already in the ledger. Matching the bank record kept December spending at $2,330.')+
       duo(box('Bank statement',row('Green Market','Dec 14 · Checking','−$420')+detail('How matching works','A matching date and amount point to an existing expense. A customer can review the suggestion before accepting.')),box('Manual entry',row('Groceries','Dec 14 · Food','−$420')+link('budget','See the food budget')))],
     ['budget','Budgets','Monthly limits','Compare what you planned with what you’ve spent so far.',
@@ -38,8 +38,8 @@
     ['academy','Academy','Family learning','A sample lesson from the parent-guided Money Reboot Academy.',
       hero('The $20 decision','$20','A child has $20, wants a $12 book and is saving for a $30 game. What could they do?')+
       duo(box('Compare two choices',detail('Buy the book today','The book costs $12, leaving $8 for the game. Another $22 would cover it.')+detail('Save all $20','Only $10 more is needed for the game. The book can wait.')),box('Talk it through','<p>Which would you rather have this weekend? What would change if you could borrow the book from the library?</p>'+link('plus','Explore planned membership')))],
-    ['plus','Membership','Planned membership','Preview pricing may change. No subscriptions or payments are available yet.',
-      duo(box('Basic · $6.99/month','<p>Organize transactions, budgets, bills, debts and goals in one place.</p>'),box('Plus · $11.99/month','<p>Everything in Basic, with advanced planning tools and Reboot AI planned.</p>'))+
+    ['plus','Membership','Planned membership','Basic is planned first. Joining the waitlist is free. No subscriptions or payments are available yet.',
+      duo(box('Basic · $6.99/month','<p>Enter your own transactions, set budgets and track bills, debts and savings goals. Basic uses manual entry.</p><p>Renews monthly plus applicable tax until canceled.</p><a class="link" href="terms.html">Read subscription terms →</a>'),box('Plus · $11.99/month','<p>Planned for later. Bank syncing and transaction review would let you compare purchases with your own entries. Bank access is off.</p><a class="link" href="#review">Explore a sample match →</a>'))+
       '<p>Family Pack is a planned $2.99 monthly add-on.</p>'+link('academy','See a sample Academy lesson')]
   ];
   const nav=$('#screens');

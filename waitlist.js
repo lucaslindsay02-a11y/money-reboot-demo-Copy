@@ -69,7 +69,7 @@
     };
     request().then(status=>{
       if(status!=='ready')return paused();
-      $('#intro').textContent='Track bills and see what’s left to spend. Join the free waitlist and we’ll email you when early access opens.';
+      $('#intro').textContent='Plan your bills and track spending by hand with Money Reboot Basic. Join the free waitlist to hear when it opens. No card or bank login needed.';
       form.hidden=false;
     }).catch(paused);
   }
