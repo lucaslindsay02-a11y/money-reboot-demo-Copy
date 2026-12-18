@@ -19,7 +19,7 @@
     flow: ['Spending analysis', 'See where your money goes each month.'],
     worth: ['Net worth', 'Track what you own against what you owe.'],
     payoff: ['Debt payoff planner', 'Compare payment strategies before you commit.'],
-    insights: ['Money insights', 'Understand patterns from your recorded demo entries.']
+    insights: ['Money insights', 'Understand patterns from your recorded entries.']
   };
   let activePage = 'all';
   let toastTimer = null;
@@ -41,7 +41,7 @@
 
   const dashboard = document.createElement('div');
   dashboard.className = 'mr-subgrid overview-only';
-  dashboard.innerHTML = `<section class="mr-panel"><h3>Your monthly check-in</h3><p class="mr-hint">Useful signals from your sample entries</p><div id="mr-health"></div></section>
+  dashboard.innerHTML = `<section class="mr-panel"><h3>Your monthly check-in</h3><p class="mr-hint">Useful signals from your entries</p><div id="mr-health"></div></section>
     <section class="mr-panel"><h3>Six-month cash flow</h3><p class="mr-hint">Compare income and spending over time</p><div id="mr-history" role="img" aria-label="Six-month income and expense chart"></div><div class="mr-chart-key"><span><i></i> Income</span><span class="expense"><i></i> Spending</span></div></section>
     <section class="mr-panel"><h3>Recent transactions</h3><p class="mr-hint">Latest entries in the selected month</p><div id="mr-recent"></div><button type="button" class="mr-btn" id="mr-see-tx" style="margin-top:16px">View all transactions</button></section>
     <section class="mr-panel"><h3>Your savings momentum</h3><p class="mr-hint">Track progress toward each goal</p><div id="mr-savings"></div><button type="button" class="mr-btn" id="mr-see-goals" style="margin-top:16px">Open savings goals</button></section>`;
@@ -226,7 +226,7 @@
     const limits = data.budget[m]||{};
     const over = Object.entries(limits).filter(([cat,limit])=>(spentByCat[cat]||0)>Number(limit));
     const alerts = [];
-    if (income===0 && spend===0) alerts.push({kind:'',title:'Build your first monthly snapshot',desc:'Add sample income and expenses to see useful insights.'});
+    if (income===0 && spend===0) alerts.push({kind:'',title:'Build your first monthly snapshot',desc:'Add income and expenses to see useful insights.'});
     else {
       if (income>0 && spend>income) alerts.push({kind:'warning',title:'Spending is higher than income',desc:`You recorded ${money(spend-income)} more spending than income this month.`});
       else if (income>0) alerts.push({kind:'',title:`${money(income-spend)} left after spending`,desc:`You've recorded ${Math.round(spend/income*100)}% of this month's income as expenses.`});
@@ -249,7 +249,7 @@
     const recent=data.tx.filter(t=>String(t.date).startsWith(m)).concat(sampleExpenses).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4);
     $q('#mr-recent').innerHTML=recent.length?recent.map(t=>`<div class="mr-recent-row"><div><b>${esc(t.name)}</b><br><span>${esc(t.date)} · ${esc(t.category)}${sampleExpenses.includes(t)?' · Sample checking':''}</span></div><strong class="${t.type==='Income'?'green':'danger'}">${t.type==='Income'?'+':'−'}${money(t.amount)}</strong></div>`).join(''):'<div class="mr-empty">No entries this month yet. Use “Add transaction” to get started.</div>';
     const goals=data.goal.slice(0,4);
-    $q('#mr-savings').innerHTML=goals.length?goals.map(g=>`<div style="margin:12px 0"><div class="mr-recent-row" style="padding:4px 0;border:0"><b>${esc(g.name)}</b><span>${money(g.saved)} / ${money(g.target)}</span></div>${bar(Number(g.saved)/Math.max(Number(g.target),.01)*100)}</div>`).join(''):'<div class="mr-empty">No savings goals yet. Add a sample goal to track your progress.</div>';
+    $q('#mr-savings').innerHTML=goals.length?goals.map(g=>`<div style="margin:12px 0"><div class="mr-recent-row" style="padding:4px 0;border:0"><b>${esc(g.name)}</b><span>${money(g.saved)} / ${money(g.target)}</span></div>${bar(Number(g.saved)/Math.max(Number(g.target),.01)*100)}</div>`).join(''):'<div class="mr-empty">No savings goals yet. Add a goal to track your progress.</div>';
   }
 
   const v3Render = window.render;

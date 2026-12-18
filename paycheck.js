@@ -65,7 +65,7 @@
   page.innerHTML=`
    <section class="mr-paycheck-head">
      <div><small class="mr-paycheck-kicker">PAYCHECK PLANNER · SIMPLE MONEY DECISIONS</small><h2>Give your next paycheck a job.</h2><p>See what's due before payday comes around again. Then decide how to allocate the rest—without moving any money.</p></div>
-     <span class="mr-paycheck-demo">Demo planner · No transfers</span>
+     <span class="mr-paycheck-demo">Planner · No transfers</span>
    </section>
    <div class="mr-paycheck-columns">
     <section class="mr-paycheck-panel">
@@ -106,7 +106,7 @@
       <div class="mrp-meter" id="mrp-meter" aria-label="Paycheck allocation diagram"></div>
       <div id="mrp-breakdown" class="mrp-breakdown"></div>
       <div id="mrp-shortfall" class="mrp-shortfall" hidden></div>
-      <div class="mrp-actions-row"><button type="button" id="mrp-save-plan" class="mrp-button-primary">Save this demo plan</button><button type="button" id="mrp-copy" class="mrp-button-secondary">Copy summary</button></div>
+      <div class="mrp-actions-row"><button type="button" id="mrp-save-plan" class="mrp-button-primary">Save this plan</button><button type="button" id="mrp-copy" class="mrp-button-secondary">Copy summary</button></div>
       <p class="mrp-fine">This is a hypothetical allocation—not a safe-to-spend balance or a bank-account forecast.</p>
     </section>
    </div>
@@ -230,9 +230,9 @@
     if(!id)return;
     const existing=(data.paycheckPlans||[]).find(p=>p.id===id);
     if(!existing)return;
-    if(button.dataset.load){populate(existing);text("#mrp-status","Saved demo plan loaded.");page.scrollIntoView({block:"start",behavior:"smooth"});}
+    if(button.dataset.load){populate(existing);text("#mrp-status","Saved plan loaded.");page.scrollIntoView({block:"start",behavior:"smooth"});}
     else{
-      if(!window.confirm("Delete this saved demo paycheck plan?"))return;
+      if(!window.confirm("Delete this saved paycheck plan?"))return;
       data.paycheckPlans=data.paycheckPlans.filter(p=>p.id!==id);
       save();
       text("#mrp-status","Saved plan deleted.");
@@ -241,13 +241,13 @@
   $("#mrp-copy").addEventListener("click",async()=>{
     if(!lastResult)return;
     const r=lastResult;
-    const summary=`Money Reboot — Demo Paycheck Plan\nPaycheck: ${fmt(r.pay)} (${r.from})\nNext paycheck: ${r.to}\nListed unpaid bills: ${fmt(r.billTotal)}\nEveryday spending: ${fmt(r.spend)}\nSavings: ${fmt(r.savings)}\nExtra debt payments: ${fmt(r.debt)}\nUnassigned: ${fmt(r.left)}\nIllustrative only. No money was transferred.`;
+    const summary=`Money Reboot — Paycheck Plan\nPaycheck: ${fmt(r.pay)} (${r.from})\nNext paycheck: ${r.to}\nListed unpaid bills: ${fmt(r.billTotal)}\nEveryday spending: ${fmt(r.spend)}\nSavings: ${fmt(r.savings)}\nExtra debt payments: ${fmt(r.debt)}\nUnassigned: ${fmt(r.left)}\nIllustrative only. No money was transferred.`;
     try{
       if(!navigator.clipboard?.writeText)throw Error("Clipboard not supported");
       await navigator.clipboard.writeText(summary);
       text("#mrp-status","Plan summary copied.");
     }catch(_){
-      text("#mrp-status","Clipboard copy unavailable in this browser. You can still save the demo plan above.");
+      text("#mrp-status","Clipboard copy unavailable in this browser. You can still save the plan above.");
     }
   });
   const oldView=window.view,firstNav=$("#nav button");

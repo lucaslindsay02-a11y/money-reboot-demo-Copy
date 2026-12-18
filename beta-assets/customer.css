@@ -182,3 +182,8 @@ html[data-customer-beta] #start-open{order:3;margin-left:auto;background:none;bo
  #mr5-expense-form .mr5-form-buttons{align-items:stretch}
  #mr5-expense-form .mr5-dialog-head h2{margin:2px 0;font-size:23px}
 }
+
+/* Keep account, privacy and billing controls usable while loading a plan. */
+html[data-mode="app"] .member-waiting>[inert]{opacity:.42}
+html[data-mode="app"] :is(#mr-pro-sidebar-card,#mr-cloud-pill,.mr-bottom-tools,#ess-example-bills,.mr-cloud-consent,#mr-cloud-restore,#mr-cloud-copy,#mr-cloud-local,.mr-cloud-divider,.pro-nav-button,#pro-command-center){display:none!important}
+html[data-mode="app"] #mr-account-privacy a{color:#7ef3bb;overflow-wrap:anywhere}

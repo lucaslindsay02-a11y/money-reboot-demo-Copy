@@ -22,7 +22,7 @@ export function mountOverview({period,usd}) {
   const explanation=$('.clarity-explain');
   explanation.querySelector('div').innerHTML=`
     <p>Monthly cash flow is income minus expenses for the selected month. It can differ from your bank balance.</p>
-    <p>Spending includes manual expenses and sample purchases added separately. A matched purchase counts once. A skipped purchase adds nothing.</p>
+    <p>${document.documentElement.dataset.mode==='app'?'Spending includes the expenses you record for this month. There is no automatic bank import.':'Spending includes manual expenses and sample purchases added separately. A matched purchase counts once. A skipped purchase adds nothing.'}</p>
     <p>Budgets are limits. Bills, subscriptions and savings goals are tracked separately until you record a transaction.</p>`;
   explanation.querySelector('div').prepend($('.clarity-readout'));
   more.append($('#clarity-bills'),panels,explanation);

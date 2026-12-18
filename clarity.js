@@ -14,7 +14,7 @@ const dueDay=(m,day)=>{const [y,mo]=m.split("-").map(Number);const last=new Date
 const focus=document.createElement("section");
 focus.className="clarity-panel clarity-focus overview-only";
 focus.id="clarity-focus";
-focus.innerHTML='<div><small class="clarity-eyebrow">ONE GOOD NEXT STEP</small><h2 id="clarity-action-title">Your next move</h2><p id="clarity-action-detail">A suggestion based on your recorded demo entries.</p><button id="clarity-action-button" class="clarity-primary" type="button">Get started</button></div><div class="clarity-readout"><small class="clarity-eyebrow">THIS MONTH, EXPLAINED</small><p id="clarity-month-result"></p><small id="clarity-transaction-count"></small></div>';
+focus.innerHTML='<div><small class="clarity-eyebrow">ONE GOOD NEXT STEP</small><h2 id="clarity-action-title">Your next move</h2><p id="clarity-action-detail">A suggestion based on your recorded entries.</p><button id="clarity-action-button" class="clarity-primary" type="button">Get started</button></div><div class="clarity-readout"><small class="clarity-eyebrow">THIS MONTH, EXPLAINED</small><p id="clarity-month-result"></p><small id="clarity-transaction-count"></small></div>';
 metrics.after(focus);
 const billsPanel=document.createElement("section");
 billsPanel.id="clarity-bills";
@@ -46,9 +46,10 @@ function getBills(m){
 }
 function chooseNext(tx,income,spending,bills,m,totals){
  const all=Array.isArray(data.tx)?data.tx:[];
+ if(document.documentElement.dataset?.mode==='app'&&!income)return ["Record your income","Add a paycheck or another source of income to see how much is available for this month.","Add income","transactions"];
  if(!all.length&&!income&&!spending)return ["Create your sample budget","Use a simple three-step guide to explore the app with fictional numbers.","Start guided setup","setup"];
- if(!tx.length&&!income&&!spending)return ["Record something this month","There are no transactions for the selected month yet. Add an example or select another month.","Add transaction","transactions"];
- if(income===0)return ["Add a fictional paycheck","The app needs an income entry to explain how much of your recorded income is left.","Record income","transactions"];
+ if(!tx.length&&!income&&!spending)return ["Record something this month","There are no transactions for the selected month yet. Add an entry or select another month.","Add transaction","transactions"];
+ if(income===0)return ["Add a paycheck","The app needs an income entry to explain how much of your recorded income is left.","Record income","transactions"];
  const budgets=data.budget?.[m]||{};
  if(document.documentElement.hasAttribute("data-customer-beta")){
    const deficit=Math.round(spending*100)-Math.round(income*100);
@@ -69,7 +70,7 @@ function chooseNext(tx,income,spending,bills,m,totals){
 }
 function showBills(bills,m){
  const node=$("#clarity-bill-items"),open=bills.filter(b=>!b.isPaid);
- if(!bills.length){node.innerHTML='<p class="clarity-empty">No bills scheduled for this month. Add a sample bill to see it here.</p>';return;}
+ if(!bills.length){node.innerHTML='<p class="clarity-empty">No bills scheduled for this month. Add a bill to see it here.</p>';return;}
  if(!open.length){node.innerHTML='<p class="clarity-empty">All scheduled bills this month are marked paid. ✓</p>';return;}
  const now=today(),current=m===now.slice(0,7);
  node.innerHTML=open.slice(0,3).map(b=>{
@@ -85,7 +86,7 @@ function updateClarity(){
  $("#clarity-action-detail").textContent=action[1];
  $("#clarity-action-button").textContent=action[2];
  nextDestination=action[3];
- $("#clarity-month-result").textContent=!tx.length&&!income&&!spending?"No entries for this month yet. Add fictional income and expenses to see your monthly picture.":income===0?`You recorded ${currency(spending)} in expenses but no income yet.`:difference===0?`Income and spending matched at ${currency(income)} this month.`:difference>0?`You recorded ${currency(income)} in income and ${currency(spending)} in spending. That's ${currency(difference)} more income than expenses.`:`You recorded ${currency(income)} in income and ${currency(spending)} in spending. Expenses are ${currency(-difference)} higher than income.`;
+ $("#clarity-month-result").textContent=!tx.length&&!income&&!spending?"No entries for this month yet. Add income and expenses to see your monthly picture.":income===0?`You recorded ${currency(spending)} in expenses but no income yet.`:difference===0?`Income and spending matched at ${currency(income)} this month.`:difference>0?`You recorded ${currency(income)} in income and ${currency(spending)} in spending. That's ${currency(difference)} more income than expenses.`:`You recorded ${currency(income)} in income and ${currency(spending)} in spending. Expenses are ${currency(-difference)} higher than income.`;
  $("#clarity-transaction-count").textContent=bankIncome||bankSpending?"Includes saved Sandbox entries · Not your bank balance":`Based on ${tx.length} manually entered ${tx.length===1?"transaction":"transactions"} · Not your bank balance`;
  showBills(bills,m);
  const naming={"Cash remaining":["Income minus expenses","From entered transactions, not bank balance"],"Total savings":["Saved toward goals","Based on manually updated goals"],"Monthly subscriptions":["Subscriptions tracked","Monthly list total, not deducted automatically"]};
@@ -99,13 +100,13 @@ function updateClarity(){
 const help={
  "#transactions":["What counts as a transaction?","An income entry adds to the recorded monthly income. An expense entry adds to recorded spending. Bills and subscriptions are planning lists until you record their expenses here. Nothing connects to a bank."],
  "#budget":["What does a budget do?","A budget is a spending limit you choose. It doesn't move money. This page compares limits with transactions entered for the month."],
- "#goal":["Does this actually move my savings?","No. The amount saved is a progress number that you enter. This demo does not transfer money."],
+ "#goal":["Does this actually move my savings?","No. The amount saved is a progress number that you enter. Money Reboot does not transfer money."],
  "#debt":["How are debt balances used?","Enter balances and interest rates manually. Debt payoff results are estimates, not lender statements."],
  "#sub":["Does adding a subscription deduct it?","No. Subscriptions here are reminders. Record a matching expense transaction to include the charge in monthly spending."],
  "#asset":["What counts toward net worth?","Net worth is manually entered assets minus debt balances. Savings goals are separate so they aren't accidentally counted twice."],
  "#planner":["Why is the payoff date an estimate?","It assumes a fixed interest rate, no new charges, and a consistent monthly payment. Actual creditor terms can differ."],
  "#flow":["What is cash flow?","Cash flow here means recorded income minus recorded expenses for the selected month, not your account balance."],
- "#insights":["Where do the suggestions come from?","These are rules and simple calculations from your fictional demo entries. There is no external AI or bank service."]
+ "#insights":["Where do the suggestions come from?","These are rules and simple calculations from your entries. There is no external AI or bank service."]
 };
 for(const [selector,[title,description]] of Object.entries(help)){
  const child=$(selector),section=child?.closest("section");

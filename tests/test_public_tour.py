@@ -103,13 +103,13 @@ class PublicTour(unittest.TestCase):
             if(name!=='money_reboot_workspace_access')return {error:true};
             if(window.fixtureTier==='error')throw Error('unavailable');
             if(!window.fixtureTier)return {data:null};
-            return {data:{tier:window.fixtureTier,owner:'test',ttl:window.fixtureTtl||60,source:window.fixtureSource}};
-          },from(){return {
+            return {data:{tier:window.fixtureTier,owner:user.id,ttl:window.fixtureTtl||60,source:window.fixtureSource}};
+          },from(table){if(window.planStore&&table==='money_reboot_documents')return window.planStore(user.id);return {
             select(){return this},eq(){return this},setHeader(){return this},
             async maybeSingle(){return {data:null}},insert(row){this.row=row;return this},
             async single(){return {data:{...this.row,revision:1,created_at:'2026-12-01T00:00:00Z'}}}
           }}})};
-          window.verifyFixture=(tier='beta')=>{window.fixtureTier=tier;session={user,access_token:'fixture'};verified=true;events.forEach(fn=>fn('SIGNED_IN',session))};
+          window.verifyFixture=(tier='beta',id='test')=>{user.id=id;window.fixtureTier=tier;session={user,access_token:'fixture'};verified=true;events.forEach(fn=>fn('SIGNED_IN',session))};
         """))
     def test_member_checkout(self):
         # Supply the exact built site at its production origin. Block all egress.
@@ -206,6 +206,88 @@ class PublicTour(unittest.TestCase):
         p.evaluate('verifyFixture(null)')
         expect(p.locator('#beta-access')).to_be_visible()
         expect(p.locator('#metrics')).to_have_count(0)
+
+    def test_manual_plan_isolated_from_beta_and_device(self):
+        p=self.p
+        self.fixture()
+        accounts={}
+        def read(owner):
+            return accounts.get(owner)
+        def write(owner,row):
+            accounts[owner]=row
+            return row
+        p.expose_function("readPlan",read)
+        p.expose_function("writePlan",write)
+        p.add_init_script("""
+          window.planStore=id=>({
+            filters:{},select(){return this},setHeader(){return this},
+            eq(k,v){this.filters[k]=v;return this},
+            insert(row){this.row=row;return this},
+            update(row){this.patch=row;return this},
+            async single(){
+              if(this.row.user_id!==id||await readPlan(id))throw Error('Insert refused');
+              return {data:await writePlan(id,{...this.row,revision:1,created_at:'2026-12-01T00:00:00Z'})}
+            },
+            async maybeSingle(){
+              const stored=await readPlan(id);
+              if(this.filters.user_id!==id)throw Error('Owner mismatch');
+              if(!this.patch)return {data:stored};
+              if(!stored||stored.revision!==this.filters.revision||stored.created_at!==this.filters.created_at)
+                return {error:true};
+              return {data:await writePlan(id,{...stored,...this.patch,revision:stored.revision+1})}
+            }
+          });
+        """)
+        requests=[]
+        p.on("request",lambda r:requests.append(r.url))
+        p.goto(BASE+'/app.html')
+        p.evaluate("localStorage.setItem('mr-customer-demo-v1',JSON.stringify({tx:[{name:'Private demo marker'}]}))")
+        def login(owner):
+            p.goto(BASE+'/app.html?preview=budget')
+            p.evaluate("owner=>verifyFixture('basic',owner)",owner)
+            expect(p.locator('#beta-home')).to_be_visible()
+            expect(p.locator('#beta-review,.mr-plus-offer:visible,#start-guide')).to_have_count(0)
+            expect(p.locator('#ess-example-bills')).to_be_hidden()
+        login("alice")
+        expect(p.locator("#beta-plan")).to_be_enabled()
+        self.assertEqual(accounts,{})
+        self.assertEqual(p.evaluate("data.tx.length"),0)
+        p.click("#beta-plan")
+        expect(p.locator("#clarity-action-button")).to_have_text("Add income")
+        p.click("#clarity-action-button")
+        expect(p.locator('#tx [name=type]')).to_have_value("Income")
+        month=p.locator('#month').input_value()
+        p.fill('#tx [name=date]',month+'-01')
+        p.fill('#tx [name=name]','Fictional Payroll')
+        p.fill('#tx [name=amount]','4000')
+        p.click('#tx button')
+        p.locator('.mr-edit-tx').first.click()
+        p.fill('#mr-edit-amount','4100')
+        p.click('#mr-edit-form button[type=submit]')
+        p.click('#nav button[onclick*="budgets"]')
+        p.select_option('#budget [name=category]','Housing')
+        p.fill('#budget [name=amount]','1230')
+        p.click('#budget button')
+        expect(p.locator('#budget-allocation')).to_contain_text("30%")
+        self.assertEqual(accounts['alice']['payload']['tx'],[])
+        p.click('#beta-plan')
+        expect(p.locator('#beta-plan')).to_be_hidden()
+        self.assertEqual(accounts['alice']['payload']['tx'][0]['amount'],4100)
+        self.assertNotIn('sampleChecking',accounts['alice']['payload'])
+        self.assertNotIn('Fictional Payroll',p.evaluate('JSON.stringify(localStorage)'))
+        self.assertIn('Private demo marker',p.evaluate("localStorage.getItem('mr-customer-demo-v1')"))
+        login("alice")
+        expect(p.locator('#metrics')).to_contain_text('$4,100')
+        self.assertEqual(p.evaluate("data.budget[document.querySelector('#month').value].Housing"),1230)
+        p.set_viewport_size({"width":375,"height":820})
+        login("bob")
+        expect(p.locator("#beta-plan")).to_be_enabled()
+        p.click('#beta-plan')
+        expect(p.locator('#beta-plan')).to_be_hidden()
+        self.assertEqual(p.evaluate("data.tx.length"),0)
+        self.assertEqual(p.evaluate("data.budget"),{})
+        self.assertTrue(p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+        self.assertFalse(any('plaid' in u or 'money-reboot-bank' in u for u in requests))
 
     def test_privacy_after_access_ends(self):
         p=self.p

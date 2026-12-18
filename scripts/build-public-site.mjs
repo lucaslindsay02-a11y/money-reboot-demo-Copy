@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 export const PUBLIC_FILES = Object.freeze([
   "app.html", "beta-assets/member-billing.mjs", "income-shares.js", "income-shares.css", "tour.css", "tour.js", "beta-assets/access.css", "beta-assets/access.js",
-  "beta.html", "beta-assets/customer.mjs", "beta-assets/start.mjs", "beta-assets/overview.mjs", "beta-assets/expense.mjs", "beta-assets/checking.mjs", "beta-assets/customer.css", "beta-assets/supabase-2.117.1.js", "beta-assets/LICENSE.txt", "activate.html", "beta-assets/activate.mjs",
+  "beta.html", "beta-assets/customer.mjs", "beta-assets/manual.mjs", "beta-assets/start.mjs", "beta-assets/overview.mjs", "beta-assets/expense.mjs", "beta-assets/checking.mjs", "beta-assets/customer.css", "beta-assets/supabase-2.117.1.js", "beta-assets/LICENSE.txt", "activate.html", "beta-assets/activate.mjs",
   "waitlist.html", "waitlist.js", "waitlist-link.js", "index.html", "budget-totals.js", "welcome.html", "payday-checklist.html", "preview-privacy.html",
   "auth-confirm.html", "auth-confirm.css", "auth-confirm.mjs",
   "family-learning.html", "academy-first-year.html", "academy-independence.html",

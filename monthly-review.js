@@ -25,7 +25,7 @@ const review=document.createElement("div");review.id="mr5-review";review.classNa
 review.innerHTML=`
 <div class="mr5-intro">
  <div><small class="mr5-eyebrow">YOUR TWO-MINUTE MONTHLY CHECK-IN</small><h2 id="mr5-review-title">Your monthly money review</h2><p id="mr5-review-summary">A straightforward picture of your recorded income and expenses.</p></div>
- <span class="mr5-chip">Fictional data · Manual entries</span>
+ <span class="mr5-chip">Monthly totals · Manual entries</span>
 </div>
 <div class="mr5-stats">
  <div><small>Income recorded</small><strong id="mr5-income">—</strong><span>Transactions marked Income</span></div>
@@ -34,7 +34,7 @@ review.innerHTML=`
 </div>
 <div class="mr5-dual">
  <section class="mr5-panel">
-  <div class="mr5-heading"><div><small class="mr5-eyebrow">WORTH A LOOK</small><h3>Spending alerts</h3><p>Only clear, explainable signals from your demo entries. No fraud detection.</p></div><span id="mr5-alert-count" class="mr5-count"></span></div>
+  <div class="mr5-heading"><div><small class="mr5-eyebrow">WORTH A LOOK</small><h3>Spending alerts</h3><p>Only clear, explainable signals from your entries. No fraud detection.</p></div><span id="mr5-alert-count" class="mr5-count"></span></div>
   <div id="mr5-alerts" class="mr5-alerts" aria-live="polite"></div>
  </section>
  <section class="mr5-panel">
@@ -55,7 +55,7 @@ review.innerHTML=`
   <button id="mr5-next-btn" class="mr5-secondary" type="button">Open Savings Coach</button>
  </section>
 </div>
-<p class="mr5-disclaimer">This is an educational planning report based on manually entered demo transactions. Scheduled bills and subscriptions do not automatically appear as expenses, and goal balances do not move real money.</p>`;
+<p class="mr5-disclaimer">This is an educational planning report based on manually entered transactions. Scheduled bills and subscriptions do not automatically appear as expenses, and goal balances do not move real money.</p>`;
 $("#metrics").before(review);
 
 const quick=document.createElement("button");quick.id="mr5-quick";quick.type="button";
@@ -193,7 +193,7 @@ function alertItems({categories:exp, spending:sum, income},m){
   alerts.push({kind:"note",title:"A large share is categorized as Other",detail:`${usd(other)} of ${usd(sum)} is in Other. Giving these expenses better categories could improve your reports.`,page:"transactions",action:"Review entries"});
  }
  if(income===0&&sum>0){
-  alerts.unshift({kind:"high",title:"Income is missing for this month",detail:"Expenses are recorded, but no income is entered. Add a fictional paycheck for a useful comparison.",page:"transactions",action:"Add income"});
+  alerts.unshift({kind:"high",title:"Income is missing for this month",detail:"Expenses are recorded, but no income is entered. Add a paycheck for a useful comparison.",page:"transactions",action:"Add income"});
  }
  alerts.sort((a,b)=>({high:0,near:1,note:2}[a.kind])-({high:0,near:1,note:2}[b.kind]));
  return alerts.slice(0,4);
@@ -203,7 +203,7 @@ function renderReview(){
  const m=currentMonth(),t=txFor(m),totals=window.moneyRebootBudget(t,m);
  const {income:inc, spending:out, remaining:difference}=totals, alerts=alertItems(totals,m);
  $("#mr5-review-title").textContent=monthLabel(m)+" money check-in";
- $("#mr5-review-summary").textContent="See what your demo entries tell you, then focus on one useful change.";
+ $("#mr5-review-summary").textContent="See what your entries tell you, then focus on one useful change.";
  $("#mr5-income").textContent=usd(inc);$("#mr5-expenses").textContent=usd(out);$("#mr5-difference").textContent=usd(difference);
  $("#mr5-difference").classList.toggle("mr5-negative",difference<0);
  $("#mr5-alert-count").textContent=alerts.length?`${alerts.length} to review`:"No alerts";
@@ -224,8 +224,8 @@ function renderReview(){
  $("#mr5-checked").textContent=count+" / 3 complete";
  $("#mr5-checklist").innerHTML=steps.map(s=>`<div class="mr5-check-row"><label><input type="checkbox" data-check="${s.key}" ${checks[s.key]===true?"checked":""}><span><strong>${esc(s.title)}</strong><small>${esc(s.detail)}</small></span></label><button type="button" data-page="${s.page}">${esc(s.cta)}</button></div>`).join("");
  if(!t.length&&!inc&&!out){
-  $("#mr5-month-story").textContent="There are no transactions for this month yet. Add sample income and expenses to see a useful monthly review.";
-  $("#mr5-next-summary").textContent="Start by recording one sample expense. You'll immediately see how the dashboard changes.";
+  $("#mr5-month-story").textContent="There are no transactions for this month yet. Add income and expenses to see a useful monthly review.";
+  $("#mr5-next-summary").textContent="Start by recording one expense. You'll immediately see how the dashboard changes.";
   nextPage="transactions";$("#mr5-next-btn").textContent="Go to Transactions";
  }else{
   $("#mr5-month-story").textContent=inc===0?

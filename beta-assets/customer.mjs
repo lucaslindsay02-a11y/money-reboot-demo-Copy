@@ -2,6 +2,14 @@ import {mountExpense} from "./expense.mjs";
 import {mountOverview} from "./overview.mjs?v=allocation1";
 import {mountStart} from "./start.mjs";
 import {connect,entries,separate} from './checking.mjs';
+import {mountManual} from './manual.mjs';
+if(document.documentElement.dataset.mode==='app'){
+ mountManual();
+}else{
+ mountPractice();
+}
+
+function mountPractice(){
 const $=s=>document.querySelector(s);
 const cloud=window.moneyRebootCloud;
 const usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'});
@@ -21,12 +29,6 @@ const login=$('#mr-account-open');
 login.textContent='Log in';
 $('#mr-account-tabs [data-mode="signup"]').hidden=true;
 $('.mr-account-note').textContent='Invitation only. Open your personal invitation to set a password. Use fictional financial information only.';
-if(document.documentElement.dataset.mode==='app'){
- panel.querySelector('b').textContent='Member workspace';
- panel.querySelector('small').textContent='Preview period · Use fictional data only';
- $('.mr-account-note').textContent='Sign in with the account linked to your subscription.';
- $('#mr-family-learning-link')?.remove();
-}
 const demoKey='mr-beta-sample-month-v1';
 function account(){
  if(cloud.isActive())return data.sampleChecking;
@@ -150,3 +152,4 @@ window.addEventListener('pagehide',()=>modal.close());
 const render=window.render;
 window.render=function(...args){const result=render(...args);refreshOverview();draw();return result;};
 window.moneyRebootApp.renderCurrent();
+}

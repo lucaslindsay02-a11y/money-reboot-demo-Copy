@@ -7,6 +7,7 @@
 import { createCloudDocumentStore, emptyCloudDocument, needsManualTransactionIds, prepareManualTransactionIds } from "./supabase_document_store.mjs?v=20261217-manual-ids1";
 
 const app = window.moneyRebootApp;
+const manual = document.documentElement?.dataset?.mode === 'app';
 const $ = selector => document.querySelector(selector);
 if (!app?.snapshot || !app?.replaceDocument || !$("#mr-account-menu")) {
   throw new Error("Money Reboot application or account interface is missing");
@@ -60,6 +61,26 @@ dialog.innerHTML =
   '<p class="mr-cloud-small">Beta limitation: This is not yet approved for real financial information. No bank access or money movement. Keep an exported copy of any demo test work.</p>' +
   '</div>';
 document.body.append(dialog);
+if(manual){
+  const manage=$("#mr-cloud-manage");
+  manage.textContent=manage.title="Saved plan";
+  manage.setAttribute("aria-label","Saved plan options");
+  $("#mr-cloud-close").setAttribute("aria-label","Close saved plan options");
+  $(".mr-cloud-eyebrow").textContent="Money Reboot";
+  $("#mr-cloud-heading").textContent="Your saved plan";
+  $(".mr-cloud-lead").textContent="Enter amounts manually. Do not enter bank details, card numbers, passwords or identifying information about other people.";
+  $("#mr-cloud-create h3").textContent="Start with an empty plan";
+  $("#mr-cloud-create p").textContent="Create an empty plan in your account. Nothing from another browser session will be copied.";
+  $("#mr-cloud-start").textContent="Create my plan";
+  $("#mr-cloud-workspace h3").textContent="Manage changes";
+  $(".mr-cloud-explain").textContent="Select Save to Cloud to keep your edits. Reloading discards unsaved changes.";
+  $("#mr-cloud-saved p").textContent="Continue with the plan saved to your account.";
+  $("#mr-cloud-open").textContent="Open saved plan";
+  $(".mr-cloud-small").textContent="Your plan is separate from your membership. Deleting it does not stop billing.";
+  for(const sel of [".mr-cloud-divider",".mr-cloud-consent","#mr-cloud-copy","#mr-cloud-local","#mr-cloud-restore"]){
+    const el=$(sel);el.hidden=true;el.inert=true;
+  }
+}
 
 const stateNode = $("#mr-cloud-state");
 const consent = $("#mr-cloud-consent");
@@ -102,6 +123,8 @@ function normalized(value) {
 // same canonical validation that protects explicit backup restoration.
 function validatedPlan(value) {
   const complete=normalized(value);
+  // A beta plan must never be silently mixed into a member's manual ledger.
+  if(manual&&Object.hasOwn(complete,"sampleChecking"))throw Error("Practice plan unavailable");
   if(typeof window.moneyRebootValidateBackup!=="function")throw Error("Plan validation unavailable");
   return normalized(window.moneyRebootValidateBackup(complete));
 }
@@ -121,10 +144,11 @@ function renderState() {
   $("#mr-cloud-manage").disabled = busy;
   if (!accountId) return;
   const pill = $("#mr-cloud-pill");
-  pill.textContent = active ? (dirty ? "Cloud draft · Not saved" : "Future Planner · Saved") :
+  pill.textContent = manual ? (active ? (dirty?"Unsaved draft":"Plan saved") : ready?"Manual entry":"Checking plan…") : active ? (dirty ? "Cloud draft · Not saved" : "Future Planner · Saved") :
     ready ? (exists ? "Cloud ready · Local demo" : "Cloud not started") : "Checking cloud…";
   pill.classList.toggle("mr-cloud-pill-warning", active && dirty);
-  const headline = currentMessage || (busy ? "Working on your saved plan…" : "") || (active ? dirty ?
+  const headline = currentMessage || (manual ? (active ? dirty?"Select Save to Cloud to keep your changes.":"Your plan is saved.":
+    !ready?"Checking your account…":exists?"Your plan is ready to open.":"You have no saved plan yet.") : "") || (busy ? "Working on your saved plan…" : "") || (active ? dirty ?
       "Unsaved changes. Select Save to Cloud before switching accounts or leaving." :
       "Future Planner is open. Changes are saved only after you select Save to Cloud." :
       !ready ? "Checking your account storage…" :
@@ -146,6 +170,11 @@ function renderState() {
   $("#mr-cloud-export").disabled = busy;
 }
 function updateDemoNotices() {
+  if(manual){
+    if(footerWarning)footerWarning.textContent="Manual entry only · No bank connection";
+    if(quickExpenseNote)quickExpenseNote.textContent="Select Save to Cloud to keep changes in your account.";
+    return;
+  }
   if (banner) {
     if (active) {
       banner.innerHTML = '<strong>Future Planner beta · fictional test data only.</strong> ' +
@@ -232,7 +261,7 @@ async function loadForAccount(id,attempt) {
   }
 }
 async function createWorkspace(copyDemo, sample=false) {
-  if (!ready || !store || exists || active || busy) return;
+  if ((manual && (copyDemo || sample)) || !ready || !store || exists || active || busy) return;
   if (copyDemo && !consent.checked) return;
   if (copyDemo && !window.confirm("Upload a copy of your fictional browser demo records to Future Planner? Real financial information is not permitted in this beta.")) return;
   let candidate;
@@ -251,7 +280,7 @@ async function createWorkspace(copyDemo, sample=false) {
     await store.save(candidate);
     if (attempt!==epoch) return;
     enterCloud(candidate);
-    status(sample?"Fictional starter plan saved.":copyDemo ? "Fictional demo copied to Future Planner.":"Blank saved plan created. Your local demo is preserved.");
+    status(manual?"Your empty plan is ready.":sample?"Fictional starter plan saved.":copyDemo ? "Fictional demo copied to Future Planner.":"Blank saved plan created. Your local demo is preserved.");
   } catch(_) {
     if (attempt===epoch) status("Could not confirm workspace creation. Reload to check whether it was saved before trying again.");
   } finally {if (attempt===epoch){busy=false;renderState();}}
@@ -281,7 +310,7 @@ async function saveCloud() {
     needsIdentityUpgrade=false;
     dirty=version!==editedVersion;
     status(dirty ? "An edit happened during saving. Select Save to Cloud again." :
-      "Your future-planning changes are saved to your account.");
+      "Changes saved to your account.");
   } catch (_) {
     if (attempt===epoch) status("Cloud save failed or conflicted with another device. Your unsaved draft is still here. Export a backup before leaving.");
   } finally {if(attempt===epoch){busy=false;renderState();}}
@@ -325,6 +354,7 @@ async function openCloud() {
   } finally{if(attempt===epoch){busy=false;renderState();}}
 }
 function leaveCloud() {
+  if(manual)return;
   if (!active || busy) return;
   if (dirty && !window.confirm("Your cloud draft has unsaved edits. Switch to local demo and discard those edits?")) return;
   restoreLocal();
@@ -361,6 +391,7 @@ async function exportCloud() {
   }
 }
 function chooseBackup() {
+  if(manual)return;
   if(!active||!ready||!store||busy||!accountId||window.moneyRebootRecoveryPending?.())return;
   restoreIntent={epoch,owner:accountId,version,contextVersion};
   $("#mr-cloud-restore-file").click();
@@ -399,7 +430,7 @@ async function restoreBackup(event) {
 }
 async function deleteCloud() {
   if (!ready || !store || !exists || busy) return;
-  if (!window.confirm("Permanently delete your saved Future Planner plan? This cannot be undone. Your browser demo remains unchanged.")) return;
+  if (!window.confirm(manual?"Permanently delete the saved plan? Your membership will stay active.":"Permanently delete your saved Future Planner plan? This cannot be undone. Your browser demo remains unchanged.")) return;
   if (dirty && !window.confirm("Your current draft has unsaved changes that will be lost. Delete the saved plan anyway?")) return;
   const attempt=epoch;
   busy=true;status("Deleting your saved plan…");
@@ -408,7 +439,7 @@ async function deleteCloud() {
     if(attempt!==epoch)return;
     restoreLocal();
     exists=false;
-    status("Saved plan deleted. Your account and local browser demo are unchanged.");
+    status(manual?"Saved plan deleted. Your membership remains active.":"Saved plan deleted. Your account and local browser demo are unchanged.");
   } catch(_) {
     if(attempt===epoch)status("Could not delete saved plan. It may have changed on another device. Whether it was deleted could not be confirmed. Reload before trying again.");
   } finally{if(attempt===epoch){busy=false;renderState();}}
@@ -431,6 +462,7 @@ $("#mr-cloud-export").addEventListener("click",()=>{void exportCloud();});
 window.moneyRebootCloud = {
   savedPlan,
   betaState:()=>({ready,active,exists,busy,dirty,needsIdentityUpgrade,signedIn:!!accountId}),
+  startBlank:()=>createWorkspace(false),
   startSample:()=>createWorkspace(false,true),
   saveDraft:saveCloud,
   openSaved:openCloud,
@@ -447,10 +479,10 @@ window.moneyRebootCloud = {
     renderState();
     return true;
   },
-  markDirty() {if(!active)return;dirty=true;version++;status("Unsaved changes. Open Future Planner and select Save to Cloud.");},
+  markDirty() {if(!active)return;dirty=true;version++;status("Unsaved changes. Select Save to Cloud.");},
   beforeSignOut() {
     if (busy) {window.alert("A cloud operation is in progress. Complete it before signing out.");return false;}
-    if (dirty && !window.confirm("Future Planner has unsaved edits. Sign out and discard those edits?"))return false;
+    if (dirty && !window.confirm("You have unsaved edits. Sign out and discard those edits?"))return false;
     return true;
   }
 };

@@ -16,6 +16,12 @@ dialog.innerHTML='<div class="mr-account-card"><button id="mr-privacy-close" typ
  '<button id="mr-privacy-request" class="mr-account-primary" type="button" hidden>Request account deletion</button>'+
  '<button id="mr-privacy-cancel" type="button" hidden>Cancel pending request</button>'+
  '<button id="mr-privacy-refresh" type="button">Refresh request status</button></div>';
+if(document.documentElement?.dataset?.mode==="app"){
+  dialog.querySelector("#mr-privacy-title+p").textContent="Download or delete your saved plan while your membership is active.";
+  const help=document.createElement("p");
+  help.innerHTML='For help after access ends, email <a href="mailto:support@mymoneyreboot.com">support@mymoneyreboot.com</a>. Never send account numbers or card details.';
+  dialog.querySelector(".mr-account-card").append(help);
+}
 document.body.append(dialog);
 const $=id=>document.querySelector("#"+id);
 const state=$("mr-privacy-state"),requestButton=$("mr-privacy-request"),cancelButton=$("mr-privacy-cancel"),refreshButton=$("mr-privacy-refresh");
@@ -91,7 +97,7 @@ $("mr-privacy-plan-tools").addEventListener("click",async()=>{
   await authorize(id,attempt);assertCurrent(id,attempt);
   if(window.moneyRebootCloud?.openPrivacyTools?.(id)!==true)throw Error("Plan tools unavailable");
   dialog.close();
- }catch{if(sequence===attempt)render("Could not open your saved plan tools. Refresh or use Future Planner.");}
+ }catch{if(sequence===attempt)render("Could not open your saved plan tools. Refresh and try again.");}
  finally{if(sequence===attempt){busy=false;render(state.textContent);}}
 });
 requestButton.addEventListener("click",()=>{void operate("request");});

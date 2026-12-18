@@ -24,14 +24,16 @@
   const billNav=mkNav("◷ Bills Calendar",6);
   const savingsNav=mkNav("✧ Savings Coach",8);
   const setupNav=mkNav("✓ Get Started",12);
+  const manual=document.documentElement?.dataset?.mode==="app";
+  if(manual)setupNav.remove();
   const root=document.createElement("div");root.id="mr-essentials";root.className="ess-root";root.hidden=true;
   root.innerHTML=`
     <section id="ess-bills-page" class="ess-page" hidden>
-      <div class="ess-hero"><div><span class="ess-kicker">SMART BILL ORGANIZER</span><h2>Know what's due before it's due.</h2><p>Put your fictional monthly bills on a calendar, mark them paid, and spot upcoming costs.</p></div><span class="ess-demo-chip">In-app demo · No automatic reminders</span></div>
+      <div class="ess-hero"><div><span class="ess-kicker">SMART BILL ORGANIZER</span><h2>Know what's due before it's due.</h2><p>Put your monthly bills on a calendar, mark them paid, and spot upcoming costs.</p></div><span class="ess-demo-chip">Manual reminders</span></div>
       <div class="ess-figures"><div><small>Bills this month</small><strong id="ess-total">—</strong></div><div><small>Not marked paid</small><strong id="ess-unpaid">—</strong></div><div><small>Bills still open</small><strong id="ess-count">—</strong></div></div>
       <div class="ess-cols">
         <div class="ess-box"><div class="ess-box-head"><div><h3>Bill calendar</h3><p>Use the month selector above to switch months.</p></div><span id="ess-calendar-month"></span></div><div id="ess-calendar" class="ess-calendar"></div><p class="ess-help">Select a date to highlight its bills. A checked bill is only a tracking marker—not a payment.</p></div>
-        <div class="ess-box"><div class="ess-box-head"><div><h3 id="ess-bill-form-title">Add a bill</h3><p>Try sample values only. Nothing is charged.</p></div></div>
+        <div class="ess-box"><div class="ess-box-head"><div><h3 id="ess-bill-form-title">Add a bill</h3><p>Tracking a bill does not pay it.</p></div></div>
           <form id="ess-bill-form" class="ess-form">
             <label>Bill name<input name="name" maxlength="80" placeholder="e.g. Internet" required></label>
             <label>Amount ($)<input name="amount" type="number" min="0.01" max="10000000" step=".01" placeholder="e.g. 75" required></label>
@@ -45,11 +47,11 @@
       <div class="ess-box"><div class="ess-box-head"><div><h3>Bills for this month</h3><p>Marking a bill paid will not change your transaction records or cash balance.</p></div><button type="button" class="ess-secondary" id="ess-example-bills">Load example bills</button></div><div id="ess-bill-list" class="ess-bill-list"></div></div>
     </section>
     <section id="ess-savings-page" class="ess-page" hidden>
-      <div class="ess-hero"><div><span class="ess-kicker">PERSONALIZED SAVINGS GUIDE</span><h2>Small changes. Real momentum.</h2><p>Simple, explainable suggestions calculated from the fictional transactions and goals you've recorded.</p></div><span class="ess-demo-chip">Rules-based · No AI service</span></div>
+      <div class="ess-hero"><div><span class="ess-kicker">PERSONALIZED SAVINGS GUIDE</span><h2>Small changes. Real momentum.</h2><p>Simple, explainable suggestions calculated from the transactions and goals you've recorded.</p></div><span class="ess-demo-chip">Rules-based · No AI service</span></div>
       <div class="ess-figures"><div><small>Monthly recorded income</small><strong id="ess-save-income">—</strong></div><div><small>Monthly spending</small><strong id="ess-save-spent">—</strong></div><div><small>Money left this month</small><strong id="ess-save-buffer">—</strong></div></div>
-      <div class="ess-box"><div class="ess-box-head"><div><h3>Your next three smart moves</h3><p>Recommendations update as you change your demo entries.</p></div><button type="button" class="ess-secondary" data-go="transactions">Edit transactions</button></div><div id="ess-recommendations" class="ess-recommendations"></div></div>
+      <div class="ess-box"><div class="ess-box-head"><div><h3>Your next three smart moves</h3><p>Recommendations update as you change your entries.</p></div><button type="button" class="ess-secondary" data-go="transactions">Edit transactions</button></div><div id="ess-recommendations" class="ess-recommendations"></div></div>
       <div class="ess-cols"><div class="ess-box"><h3>Where your spending goes</h3><p class="ess-help">Based only on expenses entered for the selected month.</p><div id="ess-categories"></div></div><div class="ess-box"><h3>Your savings goals</h3><p class="ess-help">Suggested monthly contribution to reach each target in 12 months.</p><div id="ess-goals"></div><button type="button" class="ess-secondary" data-go="goals">Manage goals</button></div></div>
-      <p class="ess-disclaimer">Suggestions are educational estimates, not guaranteed savings. This demo does not monitor bank accounts or execute transfers.</p>
+      <p class="ess-disclaimer">Suggestions are educational estimates, not guaranteed savings. Money Reboot does not monitor bank accounts or execute transfers.</p>
     </section>
     <section id="ess-setup-page" class="ess-page" hidden>
       <div class="ess-hero"><div><span class="ess-kicker">GET STARTED · THREE SIMPLE STEPS</span><h2>Build your first money dashboard.</h2><p>Explore the app with pretend finances. These examples will replace existing demo entries only if you confirm.</p></div><span class="ess-demo-chip">Demo figures only</span></div>
@@ -146,7 +148,7 @@
     $("#ess-bill-list").innerHTML=bills.length?bills.map(b=>{
       const paid=!!data.billPaid[paidKey(b,m)],day=Number(b.due.slice(-2));
       return `<div class="ess-bill-row ${paid?"is-paid":""} ${highlightDay===day?"is-highlighted":""}"><div class="ess-bill-date"><strong>${day}</strong><small>${new Date(year,mon-1,day).toLocaleDateString("en-US",{weekday:"short"})}</small></div><div class="ess-bill-info"><strong>${esc(b.name)}</strong><small>${b.recurrence==="monthly"?"Repeats monthly":"One-time"} · ${paid?"Marked paid":"Not marked paid"}</small></div><div class="ess-bill-amount">${fmt(n(b.amount))}</div><div class="ess-bill-actions"><button type="button" class="${paid?"ess-secondary":"ess-primary"}" data-paid="${esc(b.id)}">${paid?"Undo paid":"Mark paid"}</button><button type="button" class="ess-secondary" data-edit="${esc(b.id)}">Edit</button><button type="button" class="ess-secondary" data-delete="${esc(b.id)}">Remove</button></div></div>`;
-    }).join(""):'<div class="ess-empty">Nothing due in this month yet. Add a fictional bill using the form above.</div>';
+    }).join(""):'<div class="ess-empty">Nothing due in this month yet. Add a bill using the form above.</div>';
     const oldDate=billForm.elements.date; if(!oldDate.value)oldDate.value=`${m}-15`;
   }
   $("#ess-calendar").addEventListener("click",event=>{
@@ -169,7 +171,7 @@
       toggleRecurrence();$("#ess-bill-form-title").textContent="Edit bill";$("#ess-save-bill").textContent="Save changes";$("#ess-cancel-edit").hidden=false;
       billForm.scrollIntoView({behavior:"smooth",block:"center"});billForm.elements.name.focus();
     }else if(btn.dataset.delete){
-      if(!confirm(`Remove the fictional bill "${match.name}" and its paid markers?`))return;
+      if(!confirm(`Remove the bill "${match.name}" and its paid markers?`))return;
       data.bills=data.bills.filter(b=>b.id!==id);
       for(const key of Object.keys(data.billPaid))if(key.startsWith(id+"@"))delete data.billPaid[key];
       if(editingId===id)resetBillForm();save();
@@ -200,6 +202,7 @@
     resetBillForm();save();
   });
   $("#ess-example-bills").addEventListener("click",()=>{
+    if(manual)return;
     if(!confirm("Add three fictional sample bills to your calendar? Existing bills will stay."))return;
     const defaults=[["Rent (sample)",1450,1],["Internet (sample)",75,12],["Electricity (sample)",120,20]];
     ensureBills();
@@ -218,9 +221,9 @@
     const categories=Object.entries(cat).sort((a,b)=>b[1]-a[1]);
     const suggestions=[];
     if(!tx.length&&!income&&!spend){
-      suggestions.push({title:"Record a sample paycheck and a few expenses",amount:"Start here",detail:"Once you enter fictional transactions, we'll calculate specific actions from them.",go:"transactions",cta:"Add transactions"});
+      suggestions.push({title:"Record a paycheck and a few expenses",amount:"Start here",detail:"Once you enter transactions, we'll calculate specific actions from them.",go:"transactions",cta:"Add transactions"});
     } else {
-      if(income<=0)suggestions.push({title:"Add a sample income transaction",amount:"Needs income",detail:"Without income, we can't calculate your leftover monthly money.",go:"transactions",cta:"Record income"});
+      if(income<=0)suggestions.push({title:"Add an income transaction",amount:"Needs income",detail:"Without income, we can't calculate your leftover monthly money.",go:"transactions",cta:"Record income"});
       if(income>0&&diff>0) {
         const target=Math.floor(Math.min(diff*.2,diff)/5)*5;
         if(target>=5)suggestions.push({title:"Turn some leftover cash into a savings habit",amount:`${fmt(target)}/month`,detail:`You recorded ${fmt(diff)} left over. Setting aside 20% of it would be roughly ${fmt(target)} monthly, or ${fmt(target*12)} in one year.`,go:"goals",cta:"See savings goals"});
@@ -242,9 +245,9 @@
     }
     while(suggestions.length<3){
       const pool=[
-        {title:"Pick one achievable savings target",amount:"Start small",detail:"A clear goal can make saving feel more manageable. Set a fictional target amount and track progress.",go:"goals",cta:"Add a goal"},
+        {title:"Pick one achievable savings target",amount:"Start small",detail:"A clear goal can make saving feel more manageable. Set a target amount and track progress.",go:"goals",cta:"Add a goal"},
         {title:"Create category spending limits",amount:"Plan ahead",detail:"Budgets help flag categories that need attention before the month is over.",go:"budgets",cta:"Set budgets"},
-        {title:"Check for upcoming bills",amount:"Avoid surprises",detail:"Enter your fictional recurring bills on the calendar to see what's due.",go:"bills",cta:"Open calendar"}
+        {title:"Check for upcoming bills",amount:"Avoid surprises",detail:"Enter your recurring bills on the calendar to see what's due.",go:"bills",cta:"Open calendar"}
       ];
       const x=pool.find(x=>!suggestions.some(y=>y.title===x.title))||pool[0];suggestions.push(x);
     }
@@ -258,7 +261,7 @@
   }
   let step=0;
   const setup=$("#ess-onboarding-form"),steps=$$(".ess-step"),indicators=$$("[data-step-indicator]");
-  function demoSetupBlocked(){return !!(window.moneyRebootCloud?.isActive?.() || window.moneyRebootRecoveryPending?.());}
+  function demoSetupBlocked(){return manual||!!(window.moneyRebootCloud?.isActive?.() || window.moneyRebootRecoveryPending?.());}
   function setupStatus(message){const el=$("#ess-setup-status");el.textContent=message;el.hidden=!message;}
   function reviewSetup(){const f=setup.elements;const expenses=["housing","food","transport","utilities"].reduce((sum,key)=>sum+Math.round(n(f[key].value)*100),0)/100;const remaining=(Math.round(n(f.income.value)*100)-Math.round(expenses*100))/100;$("#ess-setup-review").textContent=`Example income: ${fmt(n(f.income.value))} · Listed expenses: ${fmt(expenses)} · ${remaining<0?"Shortfall":"Unassigned after listed expenses"}: ${fmt(Math.abs(remaining))}. Other expenses may not be listed.`;}
   function renderStep(){
