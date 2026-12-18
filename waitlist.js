@@ -24,7 +24,7 @@
     return status;
   }
   function paused(){
-    show('A plan for your next paycheck.','Waitlist signups are paused. You can still try the free demo or start with the printable worksheet.');
+    show('A plan for your next paycheck.','Waitlist signups are paused. You can still view the fictional tour or use the free printable worksheet.');
   }
   async function submit(payload){
     if(busy)return;
@@ -59,11 +59,15 @@
     action.onclick=()=>submit({action:op,token});
   }else{
     // Preserve the script-free printable guide. Only accept its same-site channel tag.
-    const previous=document.referrer?new URL(document.referrer):null;
+    let previous=null;
+    try{if(document.referrer)previous=new URL(document.referrer)}catch{/* Ignore malformed referrers. */}
     const guide=previous?.origin===location.origin && previous.pathname==='/payday-checklist.html';
     const src=(new URLSearchParams(location.search).get('utm_source')||
       (guide && previous.searchParams.get('utm_source'))||'direct').toLowerCase();
     const source=['instagram','ig','facebook','fb','direct'].includes(src)?src:'other';
+    // Resending a confirmation must preserve its allowlisted acquisition channel.
+    // Never carry arbitrary campaign strings, email addresses, or link capabilities.
+    if(source!=='direct')again.href='waitlist.html?utm_source='+encodeURIComponent(source);
     form.onsubmit=e=>{
       e.preventDefault();
       submit({action:'join',email:$('#email').value,consent:$('#consent').checked,website:$('#website').value,source});
