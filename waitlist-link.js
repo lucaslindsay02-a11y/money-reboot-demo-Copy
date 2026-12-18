@@ -1,7 +1,7 @@
 // Keep campaign attribution limited to the source channel.
 (()=>{
   const source=(new URLSearchParams(location.search).get('utm_source')||'direct').toLowerCase();
-  for(const link of document.querySelectorAll('[data-waitlist],a[href^="index.html"],a[href^="welcome.html"],a[href^="payday-checklist.html"]')){
+  for(const link of document.querySelectorAll('a[href="trial.html"],a[href^="index.html"],a[href^="welcome.html"],a[href^="payday-checklist.html"]')){
     if(source==='direct')continue;
     const url=new URL(link.href);
     if(url.origin!==location.origin)continue;

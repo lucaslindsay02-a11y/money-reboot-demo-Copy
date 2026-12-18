@@ -17,7 +17,7 @@
   }
   const gate=document.createElement('section');
   gate.id='beta-access';
-  gate.innerHTML='<img src="brand/money-reboot-logo.webp" width="124" alt="Money Reboot"><h1></h1><p role="status"></p><button type="button">Sign in</button><button type="button" hidden>Data &amp; privacy</button><button type="button" hidden>Sign out</button><a href="index.html">Browse the view-only demo</a><a href="waitlist.html">Join the waitlist</a>';
+  gate.innerHTML='<img src="brand/money-reboot-logo.webp" width="124" alt="Money Reboot"><h1></h1><p role="status"></p><button type="button">Sign in</button><button type="button" hidden>Data &amp; privacy</button><button type="button" hidden>Sign out</button><a href="index.html">Browse the view-only demo</a><a href="trial.html">Try Plus + Family free for 14 days</a>';
   document.body.append(gate);
   const [action,privacy,logout]=gate.querySelectorAll('button');
   const client=academy?window.supabase?.createClient('https://abgkkvkcslezrmbqxbht.supabase.co','sb_publishable_S2CfoBSG7_9rk4n4CmGbNw_Y98b38FK',
@@ -29,11 +29,8 @@
   privacy.onclick=()=>document.getElementById('mr-account-privacy-open')?.click();
   logout.onclick=()=>document.getElementById('mr-account-logout')?.click();
   let billing;
-  const enroll=document.createElement('a');
-  enroll.href='trial.html';
-  enroll.textContent='Try Plus + Family free for 14 days';
+  const enroll=gate.querySelector('a[href="trial.html"]');
   if(!beta&&!academy){
-    gate.querySelector('a[href="waitlist.html"]').replaceWith(enroll);
     const panel=document.createElement('div');
     panel.id='member-billing';
     const policies=document.createElement('div');

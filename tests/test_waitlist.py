@@ -5,6 +5,31 @@ from playwright.sync_api import sync_playwright, expect
 
 
 class Waitlist(unittest.TestCase):
+    def test_signup_links(self):
+        base = os.environ.get("MONEY_REBOOT_BASE_URL", "http://127.0.0.1:8974")
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+            page = browser.new_page()
+            calls = []
+            page.on("request", lambda r: calls.append(r.method) if "/functions/v1/" in r.url else None)
+            for query,expected in [
+                ("",""), ("?utm_source=Facebook&fbclid=private","?utm_source=facebook"),
+                ("?utm_source=instagram&utm_campaign=private#activate=bogus","?utm_source=instagram"),
+                ("?utm_source=unknown&email=private","?utm_source=other")
+            ]:
+                page.goto(base+"/waitlist.html"+query,wait_until="commit")
+                expect(page).to_have_url(base+"/trial.html"+expected)
+                expect(page.locator("#request")).to_be_visible()
+                expect(page.locator("#email")).to_be_empty()
+                expect(page.locator("#age")).not_to_be_checked()
+            for name in ("index","welcome","payday-checklist"):
+                page.goto(base+"/"+name+".html")
+                expect(page.locator('a[href^="waitlist.html"]')).to_have_count(0)
+                page.locator('a[href="trial.html"]').first.click()
+                expect(page.locator("#request")).to_be_visible()
+            self.assertEqual(calls, [])
+            browser.close()
+
     def test_opt_in(self):
         base = os.environ.get("MONEY_REBOOT_BASE_URL", "http://127.0.0.1:8974")
         with sync_playwright() as runtime:
@@ -27,12 +52,14 @@ class Waitlist(unittest.TestCase):
                         route.fulfill(json={"status":status}, headers={"Access-Control-Allow-Origin":"*"})
 
                     page.route("**/functions/v1/money-reboot-waitlist", intercept)
-                    page.goto(base+"/welcome.html?utm_source=instagram&utm_campaign=private")
-                    page.click("[data-waitlist]")
+                    page.goto(base+"/preview-privacy.html#waitlist")
+                    page.click('a[href="waitlist.html?manage=1"]')
+                    expect(page.locator("#intro")).to_contain_text("paused")
+                    page.goto(base+"/waitlist.html?manage=1&utm_source=instagram")
                     expect(page.locator("#intro")).to_contain_text("paused")
                     expect(page.locator("form")).to_be_hidden()
                     expect(page.locator("aside a")).to_be_visible()
-                    self.assertEqual(page.url,base+"/waitlist.html?utm_source=instagram")
+                    self.assertEqual(page.url,base+"/waitlist.html?manage=1&utm_source=instagram")
                     ready = True
                     page.reload()
                     page.fill("#email","tester@example.org")
@@ -44,9 +71,9 @@ class Waitlist(unittest.TestCase):
                     self.assertEqual(len(calls),1)
                     self.assertEqual(calls[0]["source"],"instagram")
                     self.assertTrue(calls[0]["consent"])
-                    expect(page.locator("#again")).to_have_attribute("href","waitlist.html?utm_source=instagram")
+                    expect(page.locator("#again")).to_have_attribute("href","waitlist.html?manage=1&utm_source=instagram")
                     page.click("#again")
-                    self.assertEqual(page.url,base+"/waitlist.html?utm_source=instagram")
+                    self.assertEqual(page.url,base+"/waitlist.html?manage=1&utm_source=instagram")
                     page.fill("#email","tester@example.org")
                     page.check("#consent")
                     page.click("form button")
@@ -60,21 +87,20 @@ class Waitlist(unittest.TestCase):
                         page.click("#act")
                         expect(page.locator("h1")).to_have_text(expected)
                         self.assertEqual(calls[-1],{"action":op,"token":"dummy"})
-                    page.goto(base+"/payday-checklist.html?utm_source=facebook")
-                    page.click("[data-waitlist]")
+                    page.goto(base+"/waitlist.html?manage=1&utm_source=facebook")
                     page.fill("#email","tester@example.org")
                     page.check("#consent")
                     page.click("form button")
                     expect(page.locator("h1")).to_have_text("Check your inbox.")
                     self.assertEqual(calls[-1]["source"],"facebook")
-                    expect(page.locator("#again")).to_have_attribute("href","waitlist.html?utm_source=facebook")
-                    page.goto(base+"/waitlist.html?utm_source=untrusted&utm_campaign=private")
+                    expect(page.locator("#again")).to_have_attribute("href","waitlist.html?manage=1&utm_source=facebook")
+                    page.goto(base+"/waitlist.html?manage=1&utm_source=untrusted&utm_campaign=private")
                     page.fill("#email","tester@example.org")
                     page.check("#consent")
                     page.click("form button")
                     expect(page.locator("h1")).to_have_text("Check your inbox.")
                     self.assertEqual(calls[-1]["source"],"other")
-                    expect(page.locator("#again")).to_have_attribute("href","waitlist.html?utm_source=other")
+                    expect(page.locator("#again")).to_have_attribute("href","waitlist.html?manage=1&utm_source=other")
                     self.assertEqual(errors,[])
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                     page.close()

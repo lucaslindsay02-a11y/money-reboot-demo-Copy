@@ -58,7 +58,7 @@ class PublicTour(unittest.TestCase):
         for width in (320,390,1366):
             p.set_viewport_size({"width":width,"height":820})
             p.goto(BASE+"/?utm_source=instagram")
-            expect(p.locator(".invite [data-waitlist]")).to_have_attribute("href","waitlist.html?utm_source=instagram")
+            expect(p.locator(".invite .cta")).to_have_attribute("href","trial.html?utm_source=instagram")
             expect(p.locator("#screens a")).to_have_count(9)
             for i in range(9):
                 p.locator("#screens a").nth(i).click()
@@ -110,7 +110,7 @@ class PublicTour(unittest.TestCase):
         p.route("**/functions/v1/money-reboot-waitlist",lambda r:r.fulfill(json={"status":"ready"},headers={"Access-Control-Allow-Origin":"*"}))
         for width in (320,390,1366):
             p.set_viewport_size({"width":width,"height":810})
-            p.goto(BASE+"/waitlist.html?utm_source=instagram&utm_campaign=private")
+            p.goto(BASE+"/waitlist.html?manage=1&utm_source=instagram&utm_campaign=private")
             expect(p.locator("form")).to_be_visible()
             p.locator('header a[href^="index.html"]').click()
             self.assertEqual(p.url,BASE+"/index.html?preview=paycheck&utm_source=instagram")
@@ -126,10 +126,10 @@ class PublicTour(unittest.TestCase):
             expect(p.locator("#guide")).to_contain_text("Planned for Plus")
             expect(p.locator("#guide")).to_contain_text("Bank connections are off")
             expect(p.locator("form,button,input,textarea,[contenteditable]")).to_have_count(0)
-            p.locator(".invite [data-waitlist]").click()
-            self.assertEqual(p.url,BASE+"/waitlist.html?utm_source=instagram")
+            p.locator(".invite .cta").click()
+            self.assertEqual(p.url,BASE+"/trial.html?utm_source=instagram")
             expect(p.locator("#email")).to_be_empty()
-            expect(p.locator("#consent")).not_to_be_checked()
+            expect(p.locator("#age")).not_to_be_checked()
         p.goto(BASE+"/waitlist.html?utm_source=unlisted#confirm=private")
         expect(p.locator("#act")).to_be_visible()
         expect(p.locator('header a[href^="index.html"]')).to_have_attribute("href","index.html?preview=paycheck")
@@ -139,7 +139,7 @@ class PublicTour(unittest.TestCase):
         expect(p.locator(".meter").filter(has_text="Food")).to_contain_text("$180 left")
 
     def test_share_links(self):
-        for route in ("/","/waitlist.html","/welcome.html","/payday-checklist.html","/trial.html"):
+        for route in ("/","/welcome.html","/payday-checklist.html","/trial.html"):
             self.p.goto(BASE+route)
             canonical="https://mymoneyreboot.com"+route
             expect(self.p.locator('link[rel="canonical"]')).to_have_attribute("href",canonical)
@@ -156,10 +156,10 @@ class PublicTour(unittest.TestCase):
             expect(p.locator("#screens")).to_be_visible()
             expect(p.locator("h1")).to_have_text("Family learning")
         p.goto(BASE+"/welcome.html?utm_source=facebook")
-        expect(p.locator("[data-waitlist]").first).to_have_attribute("href","waitlist.html?utm_source=facebook")
+        expect(p.locator('a[href^="trial.html"]').first).to_have_attribute("href","trial.html?utm_source=facebook")
         p.get_by_text("Explore the free demo",exact=True).click()
         expect(p.locator("#screens")).to_be_visible()
-        expect(p.locator(".invite [data-waitlist]")).to_have_attribute("href","waitlist.html?utm_source=facebook")
+        expect(p.locator(".invite .cta")).to_have_attribute("href","trial.html?utm_source=facebook")
 
     def test_recovery_route(self):
         p=self.p

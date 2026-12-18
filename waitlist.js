@@ -7,6 +7,15 @@
   const params=new URLSearchParams(location.hash.slice(1));
   const op=params.has('remove')?'remove':params.has('confirm')?'confirm':null;
   const token=params.get(op);
+  const query=new URLSearchParams(location.search);
+  const src=(query.get('utm_source')||'direct').toLowerCase();
+  const source=['instagram','ig','facebook','fb','direct'].includes(src)?src:'other';
+  // Old social posts and profile links still point here. Never forward an
+  // email capability, an arbitrary query string or a visitor identifier.
+  if(!op && query.get('manage')!=='1'){
+    location.replace('trial.html'+(source==='direct'?'':'?utm_source='+source));
+    return;
+  }
   if(location.hash)history.replaceState(null,'',location.pathname);
   let busy=false;
   function show(title,copy){
@@ -58,16 +67,9 @@
     action.hidden=false;
     action.onclick=()=>submit({action:op,token});
   }else{
-    // Preserve the script-free printable guide. Only accept its same-site channel tag.
-    let previous=null;
-    try{if(document.referrer)previous=new URL(document.referrer)}catch{/* Ignore malformed referrers. */}
-    const guide=previous?.origin===location.origin && previous.pathname==='/payday-checklist.html';
-    const src=(new URLSearchParams(location.search).get('utm_source')||
-      (guide && previous.searchParams.get('utm_source'))||'direct').toLowerCase();
-    const source=['instagram','ig','facebook','fb','direct'].includes(src)?src:'other';
     // Resending a confirmation must preserve its allowlisted acquisition channel.
     // Never carry arbitrary campaign strings, email addresses, or link capabilities.
-    if(source!=='direct')again.href='waitlist.html?utm_source='+encodeURIComponent(source);
+    if(source!=='direct')again.href='waitlist.html?manage=1&utm_source='+source;
     form.onsubmit=e=>{
       e.preventDefault();
       submit({action:'join',email:$('#email').value,consent:$('#consent').checked,website:$('#website').value,source});
