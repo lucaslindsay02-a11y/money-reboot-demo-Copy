@@ -21,6 +21,7 @@ Setup emails expire in 30 minutes. New requests from one address within two minu
 
 The trial database job in `.github/workflows/manual-browser-qa.yml` runs on an empty PostgreSQL database named `money_reboot_trial_fixture`. It supplies mock Auth records and applies every migration in filename order. Keep these tests on a disposable database. Never point the fixture or CI job at a hosted project.
 
+- `supabase/tests/*.sql` checks owner isolation, workspace permissions, revision conflicts, billing, deletion requests and the separate waitlist.
 - `tests/trial_access.sql` verifies authorization, link replacement, expiry, cooldown, replay protection, trial dates and saved data.
 - `tests/trial_conversion.sql` simulates launch, a second customer's protected trial, revocation, checkout without payment, a verified Basic subscription, duplicate receipts and cancellation. It checks that a saved budget survives each change. No Stripe request or charge is made.
 - Node tests cover email capabilities, payment controls and estimates. Browser tests use local fixtures only.

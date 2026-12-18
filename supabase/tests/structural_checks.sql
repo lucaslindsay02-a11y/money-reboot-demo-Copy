@@ -35,6 +35,14 @@ begin
     raise exception 'SECURITY FAIL: expected 4 ownership policies, got %',policy_count;
   end if;
 
+  select count(*) into policy_count from pg_policies
+   where schemaname='public' and tablename='money_reboot_documents'
+     and policyname in ('mr_current_session','mr_workspace_access')
+     and permissive='RESTRICTIVE' and cmd='ALL' and 'authenticated'=any(roles);
+  if policy_count <> 2 then
+    raise exception 'Missing session or subscription policy on saved plans';
+  end if;
+
   select exists(select 1 from pg_roles where rolname='anon') into role_exists;
   if not role_exists then
     raise exception 'SECURITY FAIL: anonymous role missing';

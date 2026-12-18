@@ -12,8 +12,17 @@ DECLARE
   suffix text:=replace(gen_random_uuid()::text,'-','');
   n integer;
   denied boolean:=false;
+  claims jsonb;
 BEGIN
-  INSERT INTO auth.users(id) VALUES(a),(b),(c),(d),(e),(f),(g);
+  -- Simulate verified account sessions with the JWT fields used by the current RLS policies.
+  INSERT INTO auth.users(id,email_confirmed_at,is_anonymous)
+   SELECT id,now(),false FROM unnest(ARRAY[a,b,c,d,e,f,g]) AS accounts(id);
+  WITH sessions AS (
+   INSERT INTO auth.sessions(id,user_id)
+   SELECT gen_random_uuid(),id FROM unnest(ARRAY[a,b,c,d,e,f,g]) AS accounts(id)
+   RETURNING id,user_id
+  ) SELECT jsonb_object_agg(user_id,jsonb_build_object('sub',user_id,'session_id',id,
+     'role','authenticated','exp',floor(extract(epoch FROM now()))+3600)) INTO claims FROM sessions;
   INSERT INTO public.money_reboot_memberships(user_id,plan,status,billing_mode,verified_at,current_period_end,stripe_customer_id,stripe_subscription_id)
   SELECT v.id,v.plan,v.status,v.mode,now(),v.expiry,'cus_QA'||suffix||v.i,'sub_QA'||suffix||v.i
   FROM (VALUES
@@ -25,7 +34,7 @@ BEGIN
     (f,'plus','past_due','live',now()+interval '1 day','6')
   ) v(id,plan,status,mode,expiry,i);
   PERFORM set_config('role','authenticated',true);
-  PERFORM set_config('request.jwt.claim.sub',a::text,true);
+  PERFORM set_config('request.jwt.claims',claims->>a::text,true);
   IF auth.uid() IS DISTINCT FROM a THEN RAISE EXCEPTION 'Identity simulation failed'; END IF;
   IF public.money_reboot_has_active_plan('basic') IS DISTINCT FROM false OR public.money_reboot_has_active_plus() IS DISTINCT FROM false THEN RAISE EXCEPTION 'Sandbox granted live access'; END IF;
   SELECT count(*) INTO n FROM public.money_reboot_memberships WHERE user_id IN(a,b,c,d,e,f,g);
@@ -35,12 +44,12 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN denied:=true;
   END;
   IF NOT denied THEN RAISE EXCEPTION 'Customer could update entitlement'; END IF;
-  PERFORM set_config('request.jwt.claim.sub',b::text,true);
+  PERFORM set_config('request.jwt.claims',claims->>b::text,true);
   IF public.money_reboot_has_active_plan('basic') IS DISTINCT FROM true OR public.money_reboot_has_active_plus() IS DISTINCT FROM false THEN RAISE EXCEPTION 'Basic tier incorrect'; END IF;
-  PERFORM set_config('request.jwt.claim.sub',c::text,true);
+  PERFORM set_config('request.jwt.claims',claims->>c::text,true);
   IF public.money_reboot_has_active_plan('basic') IS DISTINCT FROM true OR public.money_reboot_has_active_plus() IS DISTINCT FROM true OR public.money_reboot_has_active_plan('admin') IS DISTINCT FROM false THEN RAISE EXCEPTION 'Plus tier incorrect'; END IF;
   FOREACH a IN ARRAY ARRAY[d,e,f,g] LOOP
-    PERFORM set_config('request.jwt.claim.sub',a::text,true);
+    PERFORM set_config('request.jwt.claims',claims->>a::text,true);
     IF public.money_reboot_has_active_plan('basic') IS DISTINCT FROM false OR public.money_reboot_has_active_plus() IS DISTINCT FROM false THEN RAISE EXCEPTION 'Inactive or missing membership granted access'; END IF;
   END LOOP;
   PERFORM set_config('role','anon',true);

@@ -6,10 +6,22 @@ BEGIN;
 DO $test$
 DECLARE
  a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); n integer; rev bigint; denied boolean;
+ claims jsonb;
 BEGIN
- INSERT INTO auth.users(id) VALUES(a),(b);
+ -- Simulate verified account sessions with the JWT fields used by the current RLS policies.
+ INSERT INTO auth.users(id,email_confirmed_at,is_anonymous)
+  SELECT id,now(),false FROM unnest(ARRAY[a,b]) AS accounts(id);
+ WITH sessions AS (
+  INSERT INTO auth.sessions(id,user_id)
+  SELECT gen_random_uuid(),id FROM unnest(ARRAY[a,b]) AS accounts(id)
+  RETURNING id,user_id
+ ) SELECT jsonb_object_agg(user_id,jsonb_build_object('sub',user_id,'session_id',id,
+    'role','authenticated','exp',floor(extract(epoch FROM now()))+3600)) INTO claims FROM sessions;
+ -- Give both accounts a valid workspace so cross-account tests exercise owner isolation.
+ INSERT INTO money_reboot_private.workspace_testers(user_id,expires_at)
+ VALUES (a,now()+interval '1 hour'),(b,now()+interval '1 hour');
  PERFORM set_config('role','authenticated',true);
- PERFORM set_config('request.jwt.claim.sub',a::text,true);
+ PERFORM set_config('request.jwt.claims',claims->>a::text,true);
  IF auth.uid() IS DISTINCT FROM a THEN RAISE EXCEPTION 'identity mismatch'; END IF;
  INSERT INTO public.money_reboot_documents(user_id) VALUES(a);
  SELECT revision INTO rev FROM public.money_reboot_documents WHERE user_id=a;
@@ -28,7 +40,7 @@ BEGIN
  IF n<>0 THEN RAISE EXCEPTION 'stale write allowed'; END IF;
  SELECT revision INTO rev FROM public.money_reboot_documents WHERE user_id=a;
  IF rev IS DISTINCT FROM 2 THEN RAISE EXCEPTION 'revision wrong'; END IF;
- PERFORM set_config('request.jwt.claim.sub',b::text,true);
+ PERFORM set_config('request.jwt.claims',claims->>b::text,true);
  SELECT count(*) INTO n FROM public.money_reboot_documents WHERE user_id=a;
  IF n<>0 THEN RAISE EXCEPTION 'cross-account read'; END IF;
  UPDATE public.money_reboot_documents SET payload=payload WHERE user_id=a;

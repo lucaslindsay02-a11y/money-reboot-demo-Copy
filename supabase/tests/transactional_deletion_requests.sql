@@ -2,10 +2,19 @@
 BEGIN;
 DO $t$
 DECLARE a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); n integer; denied boolean;
+ claims jsonb;
 BEGIN
- INSERT INTO auth.users(id) VALUES(a),(b);
+ -- Simulate verified account sessions with the JWT fields used by the current RLS policies.
+ INSERT INTO auth.users(id,email_confirmed_at,is_anonymous)
+  SELECT id,now(),false FROM unnest(ARRAY[a,b]) AS accounts(id);
+ WITH sessions AS (
+  INSERT INTO auth.sessions(id,user_id)
+  SELECT gen_random_uuid(),id FROM unnest(ARRAY[a,b]) AS accounts(id)
+  RETURNING id,user_id
+ ) SELECT jsonb_object_agg(user_id,jsonb_build_object('sub',user_id,'session_id',id,
+    'role','authenticated','exp',floor(extract(epoch FROM now()))+3600)) INTO claims FROM sessions;
  PERFORM set_config('role','authenticated',true);
- PERFORM set_config('request.jwt.claim.sub',a::text,true);
+ PERFORM set_config('request.jwt.claims',claims->>a::text,true);
  INSERT INTO public.money_reboot_deletion_requests(user_id) VALUES(a);
  SELECT count(*) INTO n FROM public.money_reboot_deletion_requests WHERE user_id=a AND status='pending';
  IF n<>1 THEN RAISE EXCEPTION 'owner request failed'; END IF;
@@ -13,7 +22,7 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'duplicate accepted'; END IF;
  denied:=false; BEGIN UPDATE public.money_reboot_deletion_requests SET status='processing' WHERE user_id=a; EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'customer can mutate operator status'; END IF;
- PERFORM set_config('request.jwt.claim.sub',b::text,true);
+ PERFORM set_config('request.jwt.claims',claims->>b::text,true);
  SELECT count(*) INTO n FROM public.money_reboot_deletion_requests WHERE user_id=a;
  IF n<>0 THEN RAISE EXCEPTION 'other account request exposed'; END IF;
  DELETE FROM public.money_reboot_deletion_requests WHERE user_id=a;
@@ -30,7 +39,7 @@ BEGIN
  GET DIAGNOSTICS n=ROW_COUNT;
  IF n<>1 THEN RAISE EXCEPTION 'operator claim failed'; END IF;
  PERFORM set_config('role','authenticated',true);
- PERFORM set_config('request.jwt.claim.sub',a::text,true);
+ PERFORM set_config('request.jwt.claims',claims->>a::text,true);
  DELETE FROM public.money_reboot_deletion_requests WHERE user_id=a;
  GET DIAGNOSTICS n=ROW_COUNT;
  IF n<>0 THEN RAISE EXCEPTION 'processing cancellation allowed'; END IF;
