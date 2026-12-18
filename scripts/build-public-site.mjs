@@ -9,6 +9,7 @@ export const PUBLIC_FILES = Object.freeze([
   "app.html", "beta-assets/member-billing.mjs", "income-shares.js", "income-shares.css", "tour.css", "tour.js", "beta-assets/access.css", "beta-assets/access.js",
   "beta.html", "beta-assets/customer.mjs", "beta-assets/manual.mjs", "beta-assets/start.mjs", "beta-assets/overview.mjs", "beta-assets/expense.mjs", "beta-assets/checking.mjs", "beta-assets/customer.css", "beta-assets/supabase-2.117.1.js", "beta-assets/LICENSE.txt", "activate.html", "beta-assets/activate.mjs",
   "waitlist.html", "waitlist.js", "waitlist-link.js", "index.html", "budget-totals.js", "welcome.html", "payday-checklist.html", "preview-privacy.html",
+  "terms.html", "privacy.html", "legal.css",
   "auth-confirm.html", "auth-confirm.css", "auth-confirm.mjs",
   "family-learning.html", "academy-first-year.html", "academy-independence.html",
   "robots.txt", "sitemap.xml",
@@ -28,10 +29,10 @@ export const PUBLIC_FILES = Object.freeze([
 ]);
 
 function protect(html,academy=false){
-  const gate='<script defer src="beta-assets/access.js?v=member2"></script>';
+  const gate='<script defer src="beta-assets/access.js?v=member3"></script>';
   const sdk=academy?'<script defer src="beta-assets/supabase-2.117.1.js"></script>':'';
   const locked=html.replace('<html lang="en"', '<html data-locked lang="en"')
-    .replace('</title>', '</title><style>html[data-locked] body>*:not(#beta-access):not(#mr-account-dialog):not(#mr-account-privacy){display:none!important}</style><link rel="stylesheet" href="beta-assets/access.css?v=member2">'+sdk+gate);
+    .replace('</title>', '</title><style>html[data-locked] body>*:not(#beta-access):not(#mr-account-dialog):not(#mr-account-privacy){display:none!important}</style><link rel="stylesheet" href="beta-assets/access.css?v=member3">'+sdk+gate);
   if(!locked.includes('<html data-locked')||!locked.includes(gate))throw Error("Missing private route guard");
   return locked;
 }

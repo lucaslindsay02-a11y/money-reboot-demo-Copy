@@ -49,6 +49,39 @@ class PublicTour(unittest.TestCase):
         self.assertEqual(p.evaluate("Object.keys(localStorage)"),["moneyreset-v1"])
         self.assertEqual(p.evaluate("localStorage.getItem('moneyreset-v1')"),"private-marker")
 
+    def test_legal_pages(self):
+        p=self.p
+        for width in (320,390,1366):
+            p.set_viewport_size({"width":width,"height":820})
+            p.goto(BASE+"/welcome.html")
+            p.locator('footer a[href="terms.html"]').click()
+            for path,title in (("terms","Subscription terms"),("privacy","Member privacy")):
+                expect(p.locator("h1")).to_have_text(title)
+                expect(p.locator("nav a[aria-current=page]")).to_have_text(title)
+                expect(p.locator("link[rel=canonical]")).to_have_attribute("href",f"https://mymoneyreboot.com/{path}.html")
+                expect(p.locator("time")).to_be_visible()
+                expect(p.locator("main")).not_to_contain_text("Draft")
+                expect(p.locator('header a[href="mailto:support@mymoneyreboot.com"]')).to_be_visible()
+                self.assertEqual(p.locator('script,form,iframe').count(),0)
+                self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                self.assertTrue(p.evaluate("""[...document.querySelectorAll('a[href^="#"]')].every(a=>document.getElementById(a.hash.slice(1)))"""))
+                if path=="terms":
+                    expect(p.locator("#terms-renewal")).to_contain_text("$6.99 USD per month, plus applicable tax")
+                    expect(p.locator("#terms-refunds")).to_contain_text("correct duplicate charges")
+                    p.locator('nav a[href="privacy.html"]').click()
+                else:
+                    expect(p.locator("#privacy-choices")).to_contain_text("Open saved plan tools")
+                    p.locator('a[href="terms.html#terms-cancel"]').click()
+                    expect(p.locator('#terms-cancel')).to_be_in_viewport()
+                    expect(p.locator('#terms-cancel')).to_contain_text("Manage billing")
+            p.locator('footer a[href="preview-privacy.html#waitlist"]').click()
+            expect(p.locator('#waitlist')).to_be_in_viewport()
+        p.goto(BASE+"/app.html")
+        for path in ("terms","privacy"):
+            link=p.locator(f'#beta-access a[href="{path}.html"]')
+            expect(link).to_be_visible()
+            expect(link).to_have_attribute("rel","noopener noreferrer")
+
     def test_direct_routes(self):
         p=self.p
         for route,text in [('budget','Monthly limits'),('paycheck','A plan for payday'),('plus','Planned membership'),('unknown','Monthly overview')]:
@@ -173,6 +206,8 @@ class PublicTour(unittest.TestCase):
         expect(p.locator('#member-billing button')).to_have_count(1)
         expect(p.locator('#member-billing button')).to_have_text('Basic · $6.99/month')
         expect(p.locator('#member-billing a')).to_have_count(0)
+        expect(p.locator('.member-policies a[href="terms.html"]')).to_be_visible()
+        expect(p.locator('.member-policies a[href="privacy.html"]')).to_be_visible()
         expect(p.locator('#beta-access p')).to_contain_text('Renews monthly')
         self.assertTrue(p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
         state.update(state="manage",manage=True)

@@ -20,7 +20,9 @@ if(document.documentElement?.dataset?.mode==="app"){
   dialog.querySelector("#mr-privacy-title+p").textContent="Download or delete your saved plan while your membership is active.";
   const help=document.createElement("p");
   help.innerHTML='For help after access ends, email <a href="mailto:support@mymoneyreboot.com">support@mymoneyreboot.com</a>. Never send account numbers or card details.';
-  dialog.querySelector(".mr-account-card").append(help);
+  const policies=document.createElement("p");
+  policies.innerHTML='<a href="terms.html" target="_blank" rel="noopener noreferrer">Subscription terms</a> <a href="privacy.html" target="_blank" rel="noopener noreferrer">Member privacy</a>';
+  dialog.querySelector(".mr-account-card").append(help,policies);
 }
 document.body.append(dialog);
 const $=id=>document.querySelector("#"+id);

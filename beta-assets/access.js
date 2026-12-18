@@ -21,7 +21,10 @@
   if(!beta){
     const panel=document.createElement('div');
     panel.id='member-billing';
-    action.after(panel);
+    const policies=document.createElement('div');
+    policies.className='member-policies';
+    policies.innerHTML='<a href="terms.html" target="_blank" rel="noopener noreferrer">Subscription terms</a> <a href="privacy.html" target="_blank" rel="noopener noreferrer">Member privacy</a>';
+    action.after(panel,policies);
     billing=import('./member-billing.mjs').then(module=>module.connectBilling(client,gate,panel)).catch(()=>null);
   }
   function message(state,signedIn=false){

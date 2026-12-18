@@ -10,4 +10,5 @@ html[data-locked] #mr-account-privacy[open]{display:block!important}
 #beta-access button+button{background:transparent;border:1px solid #517666;color:#dbfaec}
 #member-billing{display:grid;gap:12px}
 #member-billing:empty{display:none}
+#beta-access .member-policies{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;font-size:14px;text-underline-offset:3px}
 #member-billing button:disabled,#member-manage:disabled{opacity:.65;cursor:wait}
