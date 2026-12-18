@@ -54,6 +54,16 @@ begin
         raise exception 'Insert %',scenario;
       exception when insufficient_privilege then null; end;
     end if;
+    -- Account closure must remain available after losing paid workspace access.
+    if scenario in ('canceled','expired','past_due') then
+      insert into public.money_reboot_deletion_requests(user_id) values(u);
+      if not exists(select from public.money_reboot_deletion_requests where user_id=u and status='pending') then
+        raise exception 'Cannot request closure %',scenario; end if;
+      if public.money_reboot_workspace_access(false,release_id) is not null or
+         exists(select from public.money_reboot_documents) then raise exception 'Unlocked after closure %',scenario; end if;
+      delete from public.money_reboot_deletion_requests where user_id=u and status='pending';
+      if not found then raise exception 'Cannot retract %',scenario; end if;
+    end if;
     if public.money_reboot_workspace_access(scenario<>'beta',release_id) is not null then
       raise exception 'Wrong route %',scenario; end if;
     begin

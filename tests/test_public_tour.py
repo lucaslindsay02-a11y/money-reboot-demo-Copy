@@ -207,6 +207,23 @@ class PublicTour(unittest.TestCase):
         expect(p.locator('#beta-access')).to_be_visible()
         expect(p.locator('#metrics')).to_have_count(0)
 
+    def test_privacy_after_access_ends(self):
+        p=self.p
+        p.set_viewport_size({"width":375,"height":820})
+        self.fixture()
+        p.goto(BASE+'/app.html')
+        p.evaluate('verifyFixture(null)')
+        gate=p.locator('#beta-access')
+        expect(gate.locator('h1')).to_have_text('Subscription required')
+        gate.get_by_role('button',name='Data & privacy').click()
+        expect(p.locator('#mr-privacy-request')).to_be_visible()
+        expect(p.locator('#mr-privacy-plan-tools')).to_be_hidden()
+        expect(p.locator('#metrics')).to_have_count(0)
+        p.keyboard.press("Escape")
+        p.evaluate("window.moneyRebootAuthClient.auth.signOut()")
+        expect(gate.locator('h1')).to_have_text('Member sign in')
+        expect(gate.get_by_role('button',name='Data & privacy')).to_be_hidden()
+
     def test_expiry_and_integrity(self):
         p=self.p
         self.fixture()
