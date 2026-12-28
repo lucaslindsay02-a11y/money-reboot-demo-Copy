@@ -14,7 +14,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(contains(github.event.head_commit.message, '[android qa]') && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-latest"]') }}
+        os: >-
+          ${{ fromJSON(contains(github.event.head_commit.message, '[ios qa]') && '["macos-15-intel"]' ||
+            contains(github.event.head_commit.message, '[android qa]') && '["ubuntu-24.04"]' ||
+            '["ubuntu-24.04","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
@@ -32,6 +35,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Use the newest stable Xcode 26 for release verification
+        if: runner.os == 'macOS'
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          versions=[(tuple(map(int,m[1].split('.'))),p) for p in pathlib.Path('/Applications').glob('Xcode_26*.app') if (m:=re.fullmatch(r'Xcode_(26[.0-9]*).app',p.name))]
+          if versions:
+              with open(os.environ['GITHUB_ENV'],'a') as env:
+                  print(f"DEVELOPER_DIR={max(versions)[1]}/Contents/Developer",file=env)
+          PY
       - name: Compile local assets and check access
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
