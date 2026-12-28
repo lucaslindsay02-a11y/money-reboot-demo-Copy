@@ -124,6 +124,7 @@ class PublicTour(unittest.TestCase):
             self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
             p.get_by_text("Compare Plus features",exact=True).click()
             expect(p.locator("#content")).to_contain_text("manual entry")
+            expect(p.locator("#content")).to_contain_text("Plus + Family · $2.99/month")
             p.locator('#content a[href="#review"]').click()
             expect(p.locator("#guide")).to_contain_text("Planned for Plus")
             expect(p.locator("#guide")).to_contain_text("Bank connections are off")
@@ -150,7 +151,7 @@ class PublicTour(unittest.TestCase):
 
     def test_direct_routes(self):
         p=self.p
-        for route,text in [('budget','Monthly limits'),('paycheck','A plan for payday'),('plus','Planned membership'),('unknown','Monthly overview')]:
+        for route,text in [('budget','Monthly limits'),('paycheck','A plan for payday'),('plus','Membership options'),('unknown','Monthly overview')]:
             p.goto(BASE+"/index.html?preview="+route)
             expect(p.locator("h1")).to_have_text(text)
         for path in ['family-learning','academy-first-year','academy-independence']:
