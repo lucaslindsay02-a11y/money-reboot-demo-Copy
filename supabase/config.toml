@@ -20,3 +20,8 @@ verify_jwt = false
 # Public trial requests are throttled. Activation requires a one-time email token.
 [functions.money-reboot-trial]
 verify_jwt = false
+
+# The member handler verifies the bearer with Supabase Auth and auth.sessions.
+# /cleanup requires a separate, short-lived one-use database ticket.
+[functions.money-reboot-owner-bank]
+verify_jwt = false

@@ -1,9 +1,6 @@
 // Server-only. No service endpoint, credentials, environment fallbacks or test
 // bank identities in this module. The production account must be reviewed first.
-import {
-  collectTransactionBatch,
-  applyTransactionBatch,
-} from '../../../supabase/functions/_shared/bank_transaction_sync.mjs';
+import { collectTransactionBatch, applyTransactionBatch } from '../_shared/bank_transaction_sync.mjs';
 
 const fail = () => {
   throw Error('provider_unavailable');

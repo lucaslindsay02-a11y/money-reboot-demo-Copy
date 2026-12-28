@@ -6,8 +6,12 @@ import {
   createVault,
   createTransactionsOnly,
   trialProviderFromSecrets,
-} from '../docs/staging/founder-pilot/provider.mjs';
-import { createPilotHandler, cleanExpired, pilotStore } from '../docs/staging/founder-pilot/handler.mjs';
+} from '../supabase/functions/money-reboot-owner-bank/provider.mjs';
+import {
+  createPilotHandler,
+  cleanExpired,
+  pilotStore,
+} from '../supabase/functions/money-reboot-owner-bank/handler.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
@@ -359,6 +363,142 @@ test(
       assert.equal((await call(start)).state, 'unavailable');
       assert.equal(log.filter((x) => x.path === '/item/remove').length, 2);
       assert.equal((await db.query('select count(*) n from founder_bank_private.holds')).rows[0].n, '0');
+    } finally {
+      await db.query('rollback');
+      await db.end();
+    }
+  }
+);
+
+test(
+  'owner Edge handler, encrypted store, manual and scheduled removal with a local Postgres socket',
+  { skip: !process.env.FOUNDER_TEST_SOCKET },
+  async () => {
+    const { ownerBank } = await import('../supabase/functions/money-reboot-owner-bank/runtime.mjs');
+    const { Client } = createRequire(import.meta.url)('pg');
+    const path = process.env.FOUNDER_TEST_SOCKET;
+    assert.match(path, /^\/[\w/.-]+$/);
+    const db = new Client({
+      host: path,
+      user: 'postgres',
+      database: 'money_reboot_trial_fixture',
+      ssl: false,
+    });
+    await db.connect();
+    try {
+      await db.query('begin');
+      assert.equal((await db.query('select inet_server_addr() addr')).rows[0].addr, null);
+      await db.query(
+        "create schema vault; create view vault.decrypted_secrets as select repeat('19',32) decrypted_secret, 'mr_owner_bank_v1' as name"
+      );
+      await db.query(
+        "insert into auth.users(id,email,email_confirmed_at,is_anonymous) values($1,'pilot@example.invalid',now(),false)",
+        [owner]
+      );
+      await db.query('insert into auth.sessions(id,user_id) values($1,$2)', [sid, owner]);
+      const ticket = '5'.repeat(64);
+      const arm = () =>
+        db.query(
+          "update mr_bank_private.control set worker_due=now()+interval '90 seconds', worker_hash=sha256(convert_to($1,'UTF8'))",
+          [ticket]
+        );
+      await db.query(
+        "update mr_bank_private.control set enabled=true,operator_id=$1,email_hash=sha256(convert_to('pilot@example.invalid','UTF8')),available_until=now()+interval '1 week'",
+        [owner]
+      );
+      const env = {
+        SUPABASE_URL: 'https://abgkkvkcslezrmbqxbht.supabase.co',
+        SUPABASE_ANON_KEY: 'private-test-anon',
+        SUPABASE_SERVICE_ROLE_KEY: 'server-test-key',
+        MONEY_REBOOT_PLAID_PRODUCTION_CLIENT_ID: credentials.clientId,
+        MONEY_REBOOT_PLAID_PRODUCTION_SECRET: credentials.secret,
+      };
+      const { fetcher, log } = services();
+      const handler = ownerBank({
+        read: (name) => env[name],
+        fetcher: async (url, req) => {
+          if (url === env.SUPABASE_URL + '/rest/v1/rpc/money_reboot_owner_bank') {
+            assert.equal(req.headers.apikey, env.SUPABASE_SERVICE_ROLE_KEY);
+            const { cmd, person, login_id, attempt, detail } = JSON.parse(req.body);
+            const row = await db.query('select public.money_reboot_owner_bank($1,$2,$3,$4,$5) result', [
+              cmd,
+              person,
+              login_id,
+              attempt,
+              detail,
+            ]);
+            return Response.json(row.rows[0].result);
+          }
+          return fetcher(url, req);
+        },
+      });
+      const endpoint = env.SUPABASE_URL + '/functions/v1/money-reboot-owner-bank';
+      const jwt = Buffer.from(
+        JSON.stringify({
+          sub: owner,
+          role: 'authenticated',
+          session_id: sid,
+          exp: Math.floor(Date.now() / 1000) + 300,
+        })
+      ).toString('base64url');
+      async function call(input) {
+        const response = await handler(
+          new Request(endpoint, {
+            method: 'POST',
+            headers: {
+              origin,
+              'content-type': 'application/json',
+              authorization: 'Bearer x.' + jwt + '.x',
+            },
+            body: JSON.stringify(input),
+          })
+        );
+        const value = await response.json();
+        assert.doesNotMatch(
+          JSON.stringify(value),
+          /production-|mock123|sealed|server-test-key|19191919|receipt/
+        );
+        return value;
+      }
+      const cleanup = async () => {
+        const body = JSON.stringify({ ticket });
+        const r = await handler(
+          new Request(endpoint + '/cleanup', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'content-length': String(body.length) },
+            body,
+          })
+        );
+        return r.status;
+      };
+      assert.equal(await cleanup(), 403);
+      await arm();
+      assert.equal(await cleanup(), 204);
+      assert.equal(await cleanup(), 403);
+      assert.deepEqual(await call({ action: 'status' }), { state: 'ready', version: 'owner-us-1' });
+      assert.equal(log.length, 0);
+      for (const auto of [false, true]) {
+        const first = await call({ ...start, version: 'owner-us-1' });
+        assert.equal(first.url, hosted);
+        const act = (action) => call({ action, intent: first.intent });
+        assert.equal((await act('finish')).state, 'connected');
+        assert.equal((await act('finish')).state, 'unavailable');
+        assert.equal((await act('review')).rows[0].cents, 2671);
+        assert.equal((await act('review')).state, 'slow');
+        if (auto) {
+          await db.query("update mr_bank_private.session set valid_until=now()-interval '1 minute'");
+          assert.equal((await act('review')).state, 'unavailable');
+          await arm();
+          assert.equal(await cleanup(), 204);
+        } else {
+          assert.equal((await act('disconnect')).state, 'disconnected');
+        }
+        assert.equal((await call({ action: 'status' })).state, 'complete');
+        assert.equal((await call({ ...start, version: 'owner-us-1' })).state, 'unavailable');
+        assert.equal((await db.query('select count(*) n from mr_bank_private.session')).rows[0].n, '0');
+        if (!auto) await db.query('update mr_bank_private.control set used=false');
+      }
+      assert.equal(log.filter((r) => r.path === '/item/remove').length, 2);
     } finally {
       await db.query('rollback');
       await db.end();

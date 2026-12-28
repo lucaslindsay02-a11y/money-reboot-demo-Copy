@@ -55,7 +55,7 @@ export function mountBankPilot(root, { request, signal, version }) {
       linked ? 'Disconnect your bank?' : 'Cancel setup?',
       para(
         linked
-          ? 'This stops bank access for this plan. Your manual entries will stay as they are.'
+          ? 'This stops access and requests removal from Plaid. Your manual entries stay in place.'
           : 'Money Reboot will stop this connection attempt. Close the Plaid tab if it’s still open.'
       ),
       action(
@@ -74,7 +74,10 @@ export function mountBankPilot(root, { request, signal, version }) {
     const label = element('label');
     label.append(
       tick,
-      element('span', 'I agree to share transaction data through Plaid for this preview.')
+      element(
+        'span',
+        'I authorize Money Reboot to read my transactions through Plaid for this 24-hour test.'
+      )
     );
     const next = action(
       'Set up with Plaid',
@@ -99,17 +102,23 @@ export function mountBankPilot(root, { request, signal, version }) {
       ],
       [
         'You’re in control',
-        'Read-only access. Disconnect here at any time. You can also keep entering purchases manually.',
+        'Disconnect here at any time. Read access ends automatically after 24 hours. Money Reboot can’t move money.',
       ],
     ])
       info.append(element('dt', title), element('dd', detail));
-    render('See recent purchases', info, label, next);
+    render(
+      'See recent purchases',
+      info,
+      para('One setup attempt is available. Start only when you can finish within 10 minutes.'),
+      label,
+      next
+    );
   }
   function setup(intent, url, waiting) {
     const children = [
       para(
         url
-          ? 'Open Plaid in a new tab. Choose your bank, then come back here to finish within 10 minutes.'
+          ? 'Open Plaid and select your bank. After approval, return to this tab and tap “I finished in Plaid” within 10 minutes. Keep the link private.'
           : 'Finish in Plaid, then return to the device where you started. If the link expired, cancel setup.'
       ),
     ];
@@ -143,7 +152,7 @@ export function mountBankPilot(root, { request, signal, version }) {
       return render(
         'Bank connected',
         para(
-          'Preview your recent activity when you’re ready. New connections can take a little while to show purchases.'
+          'View recent purchases here for up to 24 hours. A new connection can take a little while to show activity.'
         ),
         ...actions
       );
@@ -198,6 +207,18 @@ export function mountBankPilot(root, { request, signal, version }) {
       if (!active()) return;
       const id = result.intent || body.intent;
       if (result.state === 'ready' && result.version === version) return welcome();
+      if (result.state === 'slow')
+        return render(
+          'Just refreshed',
+          para('Give the bank a few seconds before checking again.'),
+          again(),
+          end(id, true)
+        );
+      if (result.state === 'complete')
+        return render(
+          'Test finished',
+          para('No active connection remains in Money Reboot. This single-use test is closed.')
+        );
       if (result.state === 'disconnected')
         return render('No bank connected', para('Your plan and manual purchases are unchanged.'));
       if (!valid(id)) return unavailable();

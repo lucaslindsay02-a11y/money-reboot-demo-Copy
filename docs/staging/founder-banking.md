@@ -1,17 +1,25 @@
 # Founding family bank access
 
+## Private operator test
+
+The live, operator-only check uses bank.html, beta-assets/bank, supabase/functions/money-reboot-owner-bank and the owner_bank_preview and owner_bank_removal_clock migrations. It has its own disabled-by-default policy. It does not confer a paid membership. There is no subscriber rollout. Protocol and view code formerly staged under founder-pilot have moved to those two runtime directories. The original founder SQL below remains a separate disposable fixture.
+
+The hosted operator is configured outside source control. Pin the confirmed account ID and email digest, set a short availability window, confirm the removal clock and enable only for the approved test. Check the control row without selecting secrets or account identifiers. One URL exhausts local capacity. A stored attempt expires after 24 hours. The clock checks every five minutes. Verify a successful worker heartbeat within 14 minutes before opening a new link. If the connection requires attention, inspect the failure counter and overdue state, disable the control flag, reconcile directly with Plaid and verify removal. Never reset the used bit to retry an ambiguous operation. Never post a bank screenshot, link, access credential or transaction history into support.
+
+A signed-in user can disconnect through bank.html independently of access to the paid product. Closing the account or disabling access denies reads immediately and queues removal. The server clears the encrypted credential after a successful removal. The restrictive database reference prevents deleting an account with an unresolved hold. A private clock ticket is short-lived and can only trigger a cleanup check. There is no service credential in the scheduled HTTP request. The operator test has no customer-facing webhook receiver, auto-import or background transaction sync. Recheck provider revocation and data retention before broader use.
+
 ## Current customer experience
 
 Bank connections explains that live linking is off. Founders can practice with fictional data or open the temporary cash and bills calculator. Neither contacts Plaid. Sample entries stay out of the plan, cloud and Reboot AI. Other Plus and trial members retain the practice exercise.
 
-## Read-only pilot in staging
+## Future subscriber pilot in staging
 
-The public site omits this directory. There is no production route, worker, grant, scheduled task or installed migration. Keep the hosted Sandbox isolated. The SQL scripts are for a disposable fixture only.
+The public site omits this directory. There is no production grant or deployment of the subscriber schema. Keep the hosted Sandbox isolated. The SQL scripts are for a disposable fixture only.
 
 - `founder-bank-access.sql` checks for a verified user, current session, active live Plus subscription, claimed founding place and no closure request. `founder-bank-pilot.sql` adds a time-limited allowlist, one hold per owner, explicit versioned consent, a limit on simultaneous holds and a lifetime trial counter. All limits start at zero and the policy is disabled.
-- `founder-pilot/handler.mjs` verifies the bearer with Supabase Auth and checks the current session. The browser sends only an action, the displayed consent version and affirmative choice on start, or a server-issued attempt ID on subsequent operations. The ID selects an attempt after authentication. A stale page cannot cancel its replacement. Finishing requires the original session. Reading and disconnecting can use another verified session for the same member.
-- `founder-pilot/provider.mjs` requests US Transactions only, with 30 days of history. A short-lived Hosted Link opens at Plaid. The server checks the result for that exact link, claims one exchange and seals credentials using a dedicated AES-GCM key bound to the owner, attempt, environment and token type. The provider result must contain one successful Item. Never accept a browser-supplied public token. No balance, account number, payment or refresh product is requested.
-- `founder-pilot/panel.mjs` and `panel.css` implement consent, handoff, return, review and disconnect. The future host must supply the reviewed version, a transport bound to the current account and an AbortSignal that fires on account changes, sign-out, closure or unmount. Mount within the member sheet. Retain a disconnect entry point outside paid tools after membership lapses. Never preload Hosted Link or persist the URL, access token or review rows on a device.
+- `supabase/functions/money-reboot-owner-bank/handler.mjs` verifies the bearer with Supabase Auth and checks the current session. The browser sends only an action, the displayed consent version and affirmative choice on start, or a server-issued attempt ID on subsequent operations. The ID selects an attempt after authentication. A stale page cannot cancel its replacement. Finishing requires the original session. Reading and disconnecting can use another verified session for the same member.
+- `supabase/functions/money-reboot-owner-bank/provider.mjs` requests US Transactions only, with 30 days of history. A short-lived Hosted Link opens at Plaid. The server checks the result for that exact link, claims one exchange and seals credentials using a dedicated AES-GCM key bound to the owner, attempt, environment and token type. The provider result must contain one successful Item. Never accept a browser-supplied public token. No balance, account number, payment or refresh product is requested.
+- `beta-assets/bank/panel.mjs` and `panel.css` implement consent, handoff, return, review and disconnect. The future host must supply the reviewed version, a transport bound to the current account and an AbortSignal that fires on account changes, sign-out, closure or unmount. Mount within the member sheet. Retain a disconnect entry point outside paid tools after membership lapses. Never preload Hosted Link or persist the URL, access token or review rows on a device.
 - The preview returns at most 50 classified, posted USD rows from the last 30 UTC dates. It drops pending transactions, transfers, unsupported amounts, unclassified rows and provider IDs. No automatic import, balance, bank history store, family sharing, AI access or edits to the manual budget. Future imports would need separate consent, durable deduplication and member review.
 
 ## Server configuration
@@ -30,7 +38,7 @@ Use one committed database statement per transition. Never hold a database trans
 
 Run `cleanExpired` separately from user traffic. It claims removals when membership, authorization, pilot approval or consent ends, a deletion is pending, or the database policy is disabled. A member may still disconnect when the API flag is off. Alert on failed runs, nonzero failures or unresolved exchanges/removals older than two minutes. Confirm removal with Plaid before clearing a hold or hard-deleting the user. Do not disable removal credentials while any claims remain.
 
-## Before any real connection
+## Before opening to subscribers
 
 1. Confirm eligibility, costs, unused Trial capacity, permitted use and owner acceptance of applicable Plaid agreements. Keep live access off until confirmed.
 2. Review consent text, retention, disclosures, privacy and support procedures. Existing subscriptions do not convey bank consent.

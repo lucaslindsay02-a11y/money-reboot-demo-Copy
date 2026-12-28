@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PUBLIC_FILES = Object.freeze([
+  "bank.html", "beta-assets/bank/panel.mjs", "beta-assets/bank/panel.css", "beta-assets/bank/page.mjs", "beta-assets/bank/page.css", "beta-assets/bank/return.mjs",
   "app.webmanifest", "app-worker.js", "beta-assets/pocket.mjs", "beta-assets/pocket.css",
   "beta-assets/first-plan.mjs", "beta-assets/first-plan.css",
   "brand/app-180.png", "brand/app-192.png", "brand/app-512.png", "brand/maskable-512.png",
@@ -58,7 +59,8 @@ function phoneEntry(html) {
 <link rel="icon" type="image/png" href="/brand/app-192.png">
 <link rel="stylesheet" href="beta-assets/pocket.css?v=1">
 <link rel="stylesheet" href="beta-assets/first-plan.css?v=1">
-<script type="module" src="beta-assets/pocket.mjs?v=1"></script>`);
+<script type="module" src="beta-assets/pocket.mjs?v=1"></script>
+<script type="module" src="beta-assets/bank/return.mjs"></script>`);
 }
 
 const projectRoot = fileURLToPath(new URL("..", import.meta.url));

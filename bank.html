@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+ <meta name="theme-color" content="#081811">
+ <meta name="referrer" content="no-referrer">
+ <meta name="robots" content="noindex,nofollow,noarchive">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; connect-src https://abgkkvkcslezrmbqxbht.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+ <title>Private bank review · Money Reboot</title>
+ <link rel="icon" href="brand/app-192.png">
+ <link rel="stylesheet" href="beta-assets/bank/panel.css">
+ <link rel="stylesheet" href="beta-assets/bank/page.css">
+ <script defer src="beta-assets/supabase-2.117.1.js"></script>
+ <script type="module" src="beta-assets/bank/page.mjs"></script>
+</head>
+<body>
+ <main>
+  <header>
+   <a href="app.html"><img src="brand/app-180.png" width="34" height="34" alt=""><b>money<span>reboot.</span></b></a>
+   <a href="app.html" class="back">Back to plan</a>
+  </header>
+  <h1>Private bank review</h1>
+  <section id="plus-sheet" aria-label="Bank connection">
+   <div id="gate" class="bank-pilot">
+    <h2>Owner access</h2>
+    <p id="notice" role="status">Checking your Money Reboot sign-in…</p>
+    <a href="app.html?bank=1" class="bp-primary" hidden id="login">Sign in to Money Reboot</a>
+    <button type="button" hidden id="again">Check again</button>
+   </div>
+   <div id="bank-content"></div>
+  </section>
+  <footer>
+   <p>Only use your own accounts. Never share your Plaid link, bank login or verification codes.</p>
+   <a href="privacy.html#privacy-bank" target="_blank" rel="noopener noreferrer">Bank data &amp; privacy</a>
+   <a href="https://plaid.com/legal/#end-user-privacy-policy" target="_blank" rel="noopener noreferrer">Plaid privacy</a>
+  </footer>
+  <noscript>Enable JavaScript and reload to check your account.</noscript>
+ </main>
+</body></html>

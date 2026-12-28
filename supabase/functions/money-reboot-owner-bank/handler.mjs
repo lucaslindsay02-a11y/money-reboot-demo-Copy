@@ -1,4 +1,4 @@
-// STAGING ONLY. No public route. Requires a restricted server database
+// Owner-only, read-only bank pilot. Requires a restricted server database
 // connection with autocommit, a dedicated vault, and a reviewed Trial account.
 const ORIGIN = 'https://mymoneyreboot.com';
 const AUTH = 'https://abgkkvkcslezrmbqxbht.supabase.co';
@@ -44,6 +44,7 @@ async function identify(req, publicKey, fetcher) {
   check((await call('/rest/v1/rpc/money_reboot_has_current_session', 'POST')) === true);
   return { owner: user.id, sid: claims.session_id };
 }
+// Direct adapter for the separate, offline founder fixture only.
 export function pilotStore(db) {
   return {
     async move({ owner, sid, intent }, op, value = null) {
@@ -120,7 +121,14 @@ export function createPilotHandler({
       const held = await move('reserve', termsVersion);
       check(uuid(held?.intent));
       actor.intent = held.intent;
-      const { link, url } = await provider.begin(actor.owner);
+      let created;
+      try {
+        created = await provider.begin(actor.owner);
+      } catch {
+        await move('cancel');
+        throw Error('provider_start_failed');
+      }
+      const { link, url } = created;
       check((await move('link', await vault.seal(scope('link'), link)))?.ok);
       return { state: 'link', url, intent: actor.intent };
     }
@@ -128,8 +136,14 @@ export function createPilotHandler({
       const state = await move('status', termsVersion);
       if (enabled === true && termsVersion && state?.phase === 'ready')
         return { state: 'ready', version: termsVersion };
+      if (state?.phase === 'complete') return { state: 'complete' };
       if (!uuid(state?.intent)) return unavailable;
-      return { state: state.phase, intent: state.intent, paused: enabled !== true };
+      return {
+        state: state.phase,
+        intent: state.intent,
+        paused: enabled !== true || state.paused === true,
+        until: state.until,
+      };
     }
     // Attempt ids select the intended record, never its owner or login.
     // A stale screen must not revoke a newer connection.
@@ -161,7 +175,8 @@ export function createPilotHandler({
       return { state: 'connected' };
     }
     if (body.action === 'review') {
-      const grant = await move('read');
+      const grant = await move(store.previewGuard ? 'preview' : 'read');
+      if (grant?.slow) return { state: 'slow' };
       const token = await vault.open(scope('access'), grant?.sealed);
       const rows = await provider.review(token);
       check((await move('read'))?.sealed === grant.sealed);
