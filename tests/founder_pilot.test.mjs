@@ -2,7 +2,11 @@
 // handler and provider contract in the optional disposable PostgreSQL test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVault, createTransactionsOnly } from '../docs/staging/founder-pilot/provider.mjs';
+import {
+  createVault,
+  createTransactionsOnly,
+  trialProviderFromSecrets,
+} from '../docs/staging/founder-pilot/provider.mjs';
 import { createPilotHandler, cleanExpired, pilotStore } from '../docs/staging/founder-pilot/handler.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -137,6 +141,59 @@ async function harness(store, opts = {}) {
   };
   return { call, log, cleanup: () => cleanExpired({ store, vault, provider }) };
 }
+
+test('production setup is inert, project-specific and independent of Sandbox', async () => {
+  const values = {
+    SUPABASE_URL: 'https://abgkkvkcslezrmbqxbht.supabase.co',
+    MONEY_REBOOT_PLAID_SANDBOX_CLIENT_ID: 'sandbox-client-id-only',
+    MONEY_REBOOT_PLAID_SANDBOX_SECRET: 'sandbox-secret-only',
+  };
+  const names = [];
+  const { log, fetcher } = services();
+  const config = {
+    read: (name) => {
+      names.push(name);
+      return values[name];
+    },
+    trialConfirmed: true,
+    fetcher: (url, options) => {
+      assert.equal(options.headers['PLAID-CLIENT-ID'], credentials.clientId);
+      assert.equal(options.headers['PLAID-SECRET'], credentials.secret);
+      return fetcher(url, options);
+    },
+  };
+  const blocked = (config) =>
+    assert.throws(() => trialProviderFromSecrets(config), { message: 'provider_unavailable' });
+  blocked(config);
+  values.MONEY_REBOOT_PLAID_PRODUCTION_CLIENT_ID = credentials.clientId;
+  blocked(config);
+  values.MONEY_REBOOT_PLAID_PRODUCTION_SECRET = credentials.clientId;
+  blocked(config);
+  values.MONEY_REBOOT_PLAID_PRODUCTION_SECRET = credentials.secret;
+  blocked({
+    ...config,
+    read: () => {
+      throw Error(credentials.secret);
+    },
+  });
+  blocked({
+    ...config,
+    read: (name) => (name === 'SUPABASE_URL' ? 'https://other.example.com' : values[name]),
+  });
+  names.length = 0;
+  blocked({ ...config, trialConfirmed: undefined });
+  assert.deepEqual(names, []);
+  const provider = trialProviderFromSecrets(config);
+  assert.deepEqual(names, [
+    'SUPABASE_URL',
+    'MONEY_REBOOT_PLAID_PRODUCTION_CLIENT_ID',
+    'MONEY_REBOOT_PLAID_PRODUCTION_SECRET',
+  ]);
+  assert.deepEqual(log, []);
+  assert.equal(JSON.stringify(provider), '{}');
+  assert.deepEqual(await provider.begin(owner), { link, url: hosted });
+  assert.equal(log.length, 1);
+});
 
 test('enabling real requests requires an explicit decision, credentials and current confirmed session', async () => {
   assert.throws(() => createTransactionsOnly(credentials));

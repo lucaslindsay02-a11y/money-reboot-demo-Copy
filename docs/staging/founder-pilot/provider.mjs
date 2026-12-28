@@ -64,6 +64,23 @@ export async function createVault(raw) {
   };
 }
 
+// Server composition only. The owner-approved Trial is a separate gate from
+// the member handler's enabled switch and the database policy. Configuring
+// these secrets never creates a Link session, an Item or a billable request.
+export function trialProviderFromSecrets({ read, trialConfirmed = false, fetcher = fetch } = {}) {
+  if (typeof document !== 'undefined' || trialConfirmed !== true || typeof read !== 'function') fail();
+  try {
+    if (read('SUPABASE_URL') !== 'https://abgkkvkcslezrmbqxbht.supabase.co') fail();
+    const clientId = read('MONEY_REBOOT_PLAID_PRODUCTION_CLIENT_ID');
+    const secret = read('MONEY_REBOOT_PLAID_PRODUCTION_SECRET');
+    if (clientId === secret) fail();
+    return createTransactionsOnly({ clientId, secret, trialConfirmed, fetcher });
+  } catch {
+    // A platform error may contain sensitive configuration.
+    fail();
+  }
+}
+
 export function createTransactionsOnly({ clientId, secret, fetcher = fetch, trialConfirmed = false }) {
   if (
     typeof document !== 'undefined' ||

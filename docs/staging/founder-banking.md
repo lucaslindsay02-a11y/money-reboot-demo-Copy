@@ -14,6 +14,12 @@ The public site omits this directory. There is no production route, worker, gran
 - `founder-pilot/panel.mjs` and `panel.css` implement consent, handoff, return, review and disconnect. The future host must supply the reviewed version, a transport bound to the current account and an AbortSignal that fires on account changes, sign-out, closure or unmount. Mount within the member sheet. Retain a disconnect entry point outside paid tools after membership lapses. Never preload Hosted Link or persist the URL, access token or review rows on a device.
 - The preview returns at most 50 classified, posted USD rows from the last 30 UTC dates. It drops pending transactions, transfers, unsupported amounts, unclassified rows and provider IDs. No automatic import, balance, bank history store, family sharing, AI access or edits to the manual budget. Future imports would need separate consent, durable deduplication and member review.
 
+## Server configuration
+
+For the MoneyReboot project only, store the Plaid client ID under `MONEY_REBOOT_PLAID_PRODUCTION_CLIENT_ID` and the Production secret under `MONEY_REBOOT_PLAID_PRODUCTION_SECRET` in Supabase Edge Function Secrets. Both are server configuration. Never paste either into a ticket, browser app, source file or log. Keep the Sandbox entries unchanged. Supabase secrets are project-wide. Review project access and deployed functions before granting access to further operators.
+
+The staged `trialProviderFromSecrets` reader checks the project and requires explicit confirmation of the Trial outside the client request. It cannot verify a plan or credential by inspecting the key string. Setting the pair alone performs no network request and grants no member access. Keep the pilot and limits off pending the release checks below. The token encryption key is a third, independent secret to provision on the server only.
+
 ## Cost and failure handling
 
 Confirm the actual team plan, approvals, Products and remaining capacity in the [Plaid Dashboard](https://dashboard.plaid.com/). The [Trial plan](https://support.plaid.com/hc/en-us/articles/39994173227159-What-is-the-Plaid-Trial-plan) permits up to ten lifetime production Items across a team. One person connecting at one institution can link several accounts. Removal does not restore capacity. Team activity outside this pilot also counts. Paid Transactions can carry recurring charges per Item. Confirm all costs against the $2.99 price before any paid expansion.
