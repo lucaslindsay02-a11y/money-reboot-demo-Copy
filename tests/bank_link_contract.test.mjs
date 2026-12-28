@@ -150,3 +150,12 @@ test("reset invalidates an in-flight Hosted Link response even for the same sess
  const pending=client.start();await started;client.reset();release();await pending;
  assert.deepEqual(client.snapshot(),{status:"idle",busy:false,intentId:null,hostedUrl:null,expiresAt:null});
 });
+
+test("An unstarted, unexpired Hosted Link may omit link_sessions, never consent", async () => {
+ const open = {link_token:linkToken,request_id:"fixture",created_at:new Date(Date.now()-1000).toISOString(),expiration:expiresAt()};
+ assert.deepEqual(await plaid(open).getHostedResult(linkToken),{status:"pending"});
+ for (const change of [{link_token:"link-sandbox-mismatch"},{link_sessions:null},{link_sessions:{}},
+   {created_at:undefined},{expiration:"invalid"},{expiration:"2001-01-01T00:00:00Z"},{public_token:publicToken}]) {
+  await assert.rejects(plaid({...open,...change}).getHostedResult(linkToken),{code:"provider_invalid_response"});
+ }
+});

@@ -1,3 +1,4 @@
+import { awaitingFirstSession } from './plaid_link_status.mjs';
 // Server-only Plaid Sandbox adapter. No live endpoint, payment product or
 // credentials in source. Not mounted as a public endpoint.
 const BASE="https://sandbox.plaid.com";
@@ -5,7 +6,7 @@ const id=v=>typeof v==="string"&&v.length>0&&v.length<=256&&!/[\s\x00-\x1f]/.tes
 const secret=v=>typeof v==="string"&&v.length>0&&v.length<=512&&!/[\r\n]/.test(v);
 const token=(v,prefix)=>id(v)&&v.startsWith(prefix);
 const error=code=>Object.assign(new Error(code),{code});
-const allowedErrors=new Set(["TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION","ITEM_LOGIN_REQUIRED","PRODUCT_NOT_READY","RATE_LIMIT_EXCEEDED","TRANSACTIONS_SYNC_ITEM_LIMIT_EXCEEDED","INVALID_ACCESS_TOKEN"]);
+const allowedErrors=new Set(["TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION","ITEM_LOGIN_REQUIRED","PRODUCT_NOT_READY","RATE_LIMIT_EXCEEDED","TRANSACTIONS_SYNC_ITEM_LIMIT_EXCEEDED","INVALID_ACCESS_TOKEN","ITEM_NOT_FOUND"]);
 export function isHostedSandboxUrl(value){
  if(typeof value!=="string"||value.length>1024||/[\s\x00-\x1f]/.test(value))return false;
  try{const u=new URL(value);return u.origin==="https://secure.plaid.com"&&!u.username&&!u.password&&/^\/hl\/[A-Za-z0-9_-]{8,250}$/.test(u.pathname)&&!u.search&&!u.hash;}catch{return false;}
@@ -45,6 +46,7 @@ export function createPlaidSandbox({clientId,clientSecret,fetcher=globalThis.fet
  async function getHostedResult(linkToken){
   if(!token(linkToken,"link-sandbox-"))throw error("sandbox_token_required");
   const r=await post("/link/token/get",{link_token:linkToken});
+  if(awaitingFirstSession(r,linkToken))return {status:"pending"};
   if(r.link_token!==linkToken||!Array.isArray(r.link_sessions))throw error("provider_invalid_response");
   if(!r.link_sessions.length)return {status:"pending"};
   // Single-Item, single-session only. Ambiguity requires operator review,

@@ -505,3 +505,22 @@ test(
     }
   }
 );
+
+test('A newly issued Hosted Link without a session is pending, never an exchange', async () => {
+  let calls=0;
+  const liveShape = { request_id:'fixture', link_token:link, created_at:new Date(Date.now()-1000).toISOString(),
+    expiration:new Date(Date.now()+550000).toISOString() };
+  const output={...liveShape};
+  const provider=createTransactionsOnly({...credentials,trialConfirmed:true,fetcher:async (url) => {
+    calls++;assert.equal(url,'https://production.plaid.com/link/token/get');
+    return Response.json(output);
+  }});
+  assert.equal(await provider.result(link),null);
+  assert.equal(calls,1);
+  for (const change of [{link_token:link+'other'},{expiration:null},{expiration:'2000-01-01T00:00:00Z'},
+      {link_sessions:null},{link_sessions:{}},{link_sessions:[{},{}]},{results:{}}]) {
+    Object.assign(output,liveShape,change);
+    await assert.rejects(provider.result(link),{message:'provider_unavailable'});
+    for(const k of Object.keys(change)) delete output[k];
+  }
+});

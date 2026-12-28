@@ -92,3 +92,22 @@ export function summarizeReview(rows){
  result.eligibleForReview++;if(r.suggestedType==="Income")result.proposedIncomeCents+=r.cents;else if(r.suggestedType==="Expense")result.proposedExpenseCents+=r.cents;}
  return result;
 }
+
+// Same data minimization rules for the private preview and the Sandbox check.
+export function previewTransactions(rows, now = Date.now()) {
+  const first = new Date(now - 29 * 86400000).toISOString().slice(0, 10);
+  const last = new Date(now).toISOString().slice(0, 10);
+  return rows
+    .filter(
+      (row) =>
+        row.date >= first && row.date <= last && !row.pending && !row.reviewReason && row.suggestedType
+    )
+    .slice(0, 50)
+    .map(({ date, label, cents, suggestedType: type, suggestedCategory: category }) => ({
+      date,
+      label,
+      cents,
+      type,
+      category,
+    }));
+}

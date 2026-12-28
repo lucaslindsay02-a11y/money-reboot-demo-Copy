@@ -1,6 +1,7 @@
+import { awaitingFirstSession } from '../_shared/plaid_link_status.mjs';
 // Server-only. No service endpoint, credentials, environment fallbacks or test
 // bank identities in this module. The production account must be reviewed first.
-import { collectTransactionBatch, applyTransactionBatch } from '../_shared/bank_transaction_sync.mjs';
+import { collectTransactionBatch, applyTransactionBatch, previewTransactions } from '../_shared/bank_transaction_sync.mjs';
 
 const fail = () => {
   throw Error('provider_unavailable');
@@ -138,6 +139,7 @@ export function createTransactionsOnly({ clientId, secret, fetcher = fetch, tria
     async result(link) {
       if (!valid(link, 'link')) fail();
       const data = await post('/link/token/get', { link_token: link });
+      if (awaitingFirstSession(data, link)) return null;
       if (data.link_token !== link || !Array.isArray(data.link_sessions) || data.link_sessions.length > 1)
         fail();
       if (!data.link_sessions.length) return null;
@@ -171,21 +173,7 @@ export function createTransactionsOnly({ clientId, secret, fetcher = fetch, tria
             options: { personal_finance_category_version: 'v2' },
           }),
       });
-      const first = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
-      const last = new Date().toISOString().slice(0, 10);
-      return applyTransactionBatch([], batch)
-        .filter(
-          (row) =>
-            row.date >= first && row.date <= last && !row.pending && !row.reviewReason && row.suggestedType
-        )
-        .slice(0, 50)
-        .map(({ date, label, cents, suggestedType: type, suggestedCategory: category }) => ({
-          date,
-          label,
-          cents,
-          type,
-          category,
-        }));
+      return previewTransactions(applyTransactionBatch([], batch));
     },
     async remove(access) {
       if (!valid(access, 'access')) fail();
