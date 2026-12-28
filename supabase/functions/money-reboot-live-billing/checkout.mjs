@@ -1,6 +1,6 @@
 // Production only. No credentials, customer IDs, prices or return URLs from the browser.
 export const events=new Set([
- 'checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed',
+ 'checkout.session.completed','checkout.session.expired','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed',
  'customer.subscription.created','customer.subscription.updated','customer.subscription.deleted',
  'customer.subscription.paused','customer.subscription.resumed',
  'invoice.paid','invoice.payment_failed','invoice.payment_action_required','invoice.voided',
@@ -13,7 +13,7 @@ export const eventVersion='2026-09-30.endive';
 export const webhookUrl='https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-reboot-live-billing/webhook';
 export const origin='https://mymoneyreboot.com';
 export const returnUrl=origin+'/app.html';
-export const amounts=Object.freeze({basic:699,plus:1199});
+export const amounts=Object.freeze({basic:699,plus:1199,founding:299});
 export const ref=x=>typeof x==='string'?x:x?.id;
 export const ensure=ok=>{if(!ok)throw Error('Unverified provider state')};
 export function complete(list){
@@ -27,15 +27,19 @@ export function credentialStatus(env){
 export function config(env,c){
   try{
     if(!c||!/^acct_[a-zA-Z0-9]+$/.test(c.account)||!/^bpc_[a-zA-Z0-9]+$/.test(c.portal))return null;
-    for(const tier of Object.keys(amounts)){
+    const regular=['basic','plus'];
+    const mode=env('MONEY_REBOOT_LIVE_SALES');
+    const founding=mode==='founding'&&c.foundingReady===true;
+    for(const tier of regular){
       if(!/^price_[a-zA-Z0-9]+$/.test(c[tier]?.price)||!/^prod_[a-zA-Z0-9]+$/.test(c[tier]?.product))return null;
     }
     if(c.basic.price===c.plus.price||c.basic.product===c.plus.product)return null;
     const key=env('MONEY_REBOOT_LIVE_STRIPE_KEY'),secret=env('MONEY_REBOOT_LIVE_WEBHOOK_SECRET');
     const status=credentialStatus(env);
     if(!status.keyPresent||!status.signingSecretPresent)return null;
-    const mode=env('MONEY_REBOOT_LIVE_SALES');
-    const plans=mode==='enabled'?Object.keys(amounts):mode==='basic_only'?['basic']:[];
+    const ready=founding&&/^price_[a-zA-Z0-9]+$/.test(c.founding?.price)&&/^prod_[a-zA-Z0-9]+$/.test(c.founding?.product)&&
+      regular.every(t=>c[t].price!==c.founding.price&&c[t].product!==c.founding.product);
+    const plans=ready?['founding','basic']:mode==='enabled'?regular:mode==='basic_only'?['basic']:[];
     return {...c,key,secret,plans,sales:plans.length>0&&c.termsReviewed===true&&
       c.taxReviewed===true&&/^we_[a-zA-Z0-9]+$/.test(c.endpoint)&&/^txcd_[0-9]{8}$/.test(c.taxCode)&&/^taxreg_[a-zA-Z0-9]+$/.test(c.registration)};
   }catch{return null}
@@ -113,6 +117,25 @@ export async function inspect(stripe,row,c){
   ensure(current?.metadata?.mr_attempt===row.attempt);
   return {state:subs.every(sub=>['canceled','incomplete_expired'].includes(sub.status))?'new':'manage'};
 }
+// Availability is advisory. The locked reservation below decides who gets
+// the final place. A page load or a trial alone cannot claim a place.
+export async function offers({db,stripe,c,user,row},state){
+  if(state!=='new'||!c.plans.includes('founding'))return c.plans;
+  const slots=await db.slots();
+  ensure(Array.isArray(slots)&&slots.length<=100);
+  const own=slots.find(x=>x.user_id===user.id);
+  if(!own&&slots.length<100)return c.plans;
+  if(own?.claimed_at)return c.plans.filter(p=>p!=='founding');
+  // Recover from missed expiry notifications. Elapsed time alone is never proof.
+  const stale=own?[own]:slots.filter(x=>!x.claimed_at&&Date.now()-Date.parse(x.held_at)>=3600000).slice(0,3);
+  for(const slot of stale){
+    const hold=own?row:await db.find('attempt',slot.attempt);
+    if(hold?.attempt!==slot.attempt||hold.plan!=='founding'||!hold.session_id||hold.subscription_id)continue;
+    const s=await sessionFor(stripe,hold,c);
+    if(s.status==='expired'&&s.payment_status==='unpaid'&&!s.subscription&&await db.release(hold))return c.plans;
+  }
+  return c.plans.filter(p=>p!=='founding');
+}
 export async function checkout({stripe,c,db,user,row,plan,verify}){
   ensure(c.plans.includes(plan));
   await preflight(stripe,c);
@@ -123,7 +146,14 @@ export async function checkout({stripe,c,db,user,row,plan,verify}){
     ensure(subs.every(sub=>sub.livemode===true&&ref(sub.customer)===row.customer_id&&['canceled','incomplete_expired'].includes(sub.status)));
   }
   await verify();
-  if(state.state==='new')row=await db.reserve(user.id,plan,row?.version??null);
+  if(state.state==='new'){
+    if(row?.plan==='founding'&&!row.subscription_id){
+      const previous=await sessionFor(stripe,row,c);
+      ensure(previous.status==='expired'&&previous.payment_status==='unpaid'&&!previous.subscription);
+      await db.release(row);
+    }
+    row=await db.reserve(user.id,plan,row?.version??null);
+  }
   ensure(row?.user_id===user.id&&row.plan===plan&&row.attempt&&row.version&&!row.subscription_id);
   let s=state.session;
   if(!s){
@@ -132,7 +162,14 @@ export async function checkout({stripe,c,db,user,row,plan,verify}){
     const age=Date.now()-Date.parse(row.started_at);
     ensure(age>=-60000&&age<23*3600000);
     const metadata={mr_attempt:row.attempt,mr_plan:plan};
+    // Use a fixed expiry across retries. Recovery of an unbound older attempt
+    // requires verifying its Stripe state before issuing another session.
+    if(plan==='founding')ensure(age<28*60000);
     s=await stripe.checkout.sessions.create({
+      ...(plan==='founding'?{
+        expires_at:Math.floor(Date.parse(row.started_at)/1000)+3600,
+        custom_text:{submit:{message:"Plus + Family costs $2.99 per month plus applicable tax for up to 12 monthly payments. Cancel before renewal. Billing stops after the first year. Continuing requires a new purchase."}}
+      }:{}),
       mode:'subscription',line_items:[{price:c[plan].price,quantity:1}],
       client_reference_id:user.id,metadata,subscription_data:{metadata,billing_mode:{type:'flexible'}},
       ...(row.customer_id?{customer:row.customer_id,customer_update:{address:'auto'}}:{customer_email:user.email}),
@@ -170,4 +207,26 @@ export async function portal({stripe,c,db,user,row,verify}){
   await verify();
   ensure((await db.load(user.id))?.attempt===row.attempt);
   return {url:s.url};
+}
+
+// The portal may already show a future cancellation at the annual deadline.
+// Let the owner explicitly shorten it to the current paid month.
+export async function stopRenewal({stripe,c,db,user,row,verify}){
+  ensure(row?.plan==='founding'&&row.user_id===user.id&&row.customer_id&&row.subscription_id);
+  await account(stripe,c);
+  const sub=await stripe.subscriptions.retrieve(row.subscription_id);
+  const items=complete(sub.items),item=items[0];
+  ensure(sub.livemode===true&&sub.id===row.subscription_id&&ref(sub.customer)===row.customer_id&&
+    sub.metadata?.mr_attempt===row.attempt&&sub.metadata.mr_plan==='founding'&&
+    items.length===1&&item.quantity===1&&priceMatches(item.price,c,'founding')&&sub.status==='active');
+  const end=item.current_period_end;
+  ensure(Number.isSafeInteger(end)&&end>Date.now()/1000);
+  await verify();
+  ensure((await db.load(user.id))?.version===row.version);
+  if(!sub.cancel_at_period_end&&(!sub.cancel_at||sub.cancel_at>end)){
+    const result=await stripe.subscriptions.update(sub.id,{cancel_at:end,proration_behavior:'none'},
+      {idempotencyKey:'mr-end-'+row.attempt+'-'+end});
+    ensure(result.id===sub.id&&result.livemode===true&&ref(result.customer)===row.customer_id&&result.cancel_at===end);
+  }
+  return {endsAt:Math.min(sub.cancel_at||end,end)};
 }

@@ -143,8 +143,8 @@
         }
         return;
       }
-      if(family&&data.tier!=='trial')return location.replace('app.html');
-      if(data.owner!==user.id||!(beta?data.tier==='beta':['basic','plus','trial'].includes(data.tier))||
+      if(family&&!['trial','founding'].includes(data.tier))return location.replace('app.html');
+      if(data.owner!==user.id||!(beta?data.tier==='beta':['basic','plus','trial','founding'].includes(data.tier))||
         (data.tier==='trial'&&(!['trial','extended'].includes(data.trial?.state)||!Number.isFinite(Date.parse(data.trial.ends_at))))||
         !Number.isInteger(data.ttl)||data.ttl<1||data.ttl>60)throw Error('Invalid grant');
       if(tier&&tier!==data.tier){lock();return location.reload()}
@@ -159,7 +159,7 @@
       }
       if(!academy)await mounted;
       if(version!==epoch)return;
-      if(!academy&&(data.tier==='trial'||data.tier==='plus')){
+      if(!academy&&['trial','plus','founding'].includes(data.tier)){
         tools??=import('./trial-tools.mjs').then(m=>m.mountTools(data.tier));
         const update=await tools;
         if(version!==epoch)return;

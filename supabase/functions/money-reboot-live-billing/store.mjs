@@ -37,6 +37,7 @@ export function database(env,request=fetch){
       const r=rows[0];
       return {account:r.account_id,portal:r.portal_id,endpoint:r.endpoint_id,
         basic:{product:r.basic_product,price:r.basic_price},plus:{product:r.plus_product,price:r.plus_price},
+        founding:{product:r.founding_product,price:r.founding_price},foundingReady:r.founding_ready===true,
         taxCode:r.tax_code,registration:r.registration_id,taxReviewed:r.tax_reviewed,termsReviewed:r.terms_reviewed};
     },
     find,load:id=>find('user_id',id),
@@ -63,6 +64,8 @@ export function database(env,request=fetch){
       ensure(Array.isArray(closure)&&Array.isArray(members));
       return closure.length>0||tester!==null||members.some(m=>m.billing_mode!=='live');
     },
+    slots:()=>call('/rest/v1/money_reboot_founding_slots?select=user_id,attempt,held_at,claimed_at&order=held_at.asc&limit=100'),
+    release:row=>call('/rest/v1/rpc/mr_release_founder',{p_attempt:row.attempt,p_session:row.session_id}),
     async reserve(id,plan,version){
       const result=await call('/rest/v1/rpc/money_reboot_live_reserve',{p_user:id,p_plan:plan,p_version:version});
       if(!Array.isArray(result))return result;

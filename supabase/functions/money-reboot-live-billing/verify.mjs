@@ -26,7 +26,7 @@ export async function verifyKey(stripe,c){
     return priceMatches(p,c,tier)&&p.active===true&&p.product?.livemode===true&&p.product.active===true;
   };
   const checks={
-    basic:price('basic'),plus:price('plus'),
+    basic:price('basic'),plus:price('plus'),...(c.founding?.price?{founding:price('founding')}:{}),
     portal:async()=>{
       const p=await stripe.billingPortal.configurations.retrieve(c.portal);
       return p.livemode===true&&p.id===c.portal&&p.active===true;

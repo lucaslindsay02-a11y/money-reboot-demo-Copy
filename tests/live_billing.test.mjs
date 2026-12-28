@@ -1,8 +1,8 @@
 // No real credentials, Stripe traffic, or network requests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {events,webhookUrl,checkout,config,inspect,portal,preflight,origin,returnUrl} from '../supabase/functions/money-reboot-live-billing/checkout.mjs';
-import {reconcile} from '../supabase/functions/money-reboot-live-billing/reconcile.mjs';
+import {offers,stopRenewal,events,webhookUrl,checkout,config,inspect,portal,preflight,origin,returnUrl} from '../supabase/functions/money-reboot-live-billing/checkout.mjs';
+import {reconcile,anniversary} from '../supabase/functions/money-reboot-live-billing/reconcile.mjs';
 import {handler} from '../supabase/functions/money-reboot-live-billing/handler.mjs';
 import {database} from '../supabase/functions/money-reboot-live-billing/store.mjs';
 const user={id:crypto.randomUUID(),email:'example@example.invalid'};
@@ -293,4 +293,92 @@ test('trials have no early checkout and launch is recorded only after a successf
  assert.equal((await status()).state,'unavailable');
  assert.equal(launches,2);
  assert.equal(f.writes.length,0);
+});
+
+const foundingCfg={...cfg,foundingReady:true,founding:{price:'price_f',product:'prod_f'}};
+const foundingEnv=k=>k==='MONEY_REBOOT_LIVE_SALES'?'founding':env(k);
+function founding(){
+ const f=fixture();
+ f.c=config(foundingEnv,foundingCfg);
+ f.plan=f.row.plan=f.session.metadata.mr_plan='founding';
+ f.sub.start_date=start;
+ f.session.amount_subtotal=f.invoice.lines.data[0].amount=299;
+ f.session.line_items.data[0].price=f.invoice.lines.data[0].pricing.price_details.price='price_f';
+ f.invoice.amount_paid=f.invoice.total=f.charge.amount_captured=f.payment.amount_paid=319;
+ const p={...price('plus'),id:'price_f',unit_amount:299,product:{...price('plus').product,id:'prod_f'}};
+ f.sub.items.data[0].price=p;
+ f.stripe.prices.retrieve=async id=>id==='price_f'?p:price('basic');
+ f.db.slots=async()=>[];
+ return f;
+}
+test('founding offer requires explicit release, distinct prices and verified tax and terms',async()=>{
+ const f=founding();
+ assert.deepEqual(f.c.plans,['founding','basic']);
+ for(const change of [{foundingReady:false},{termsReviewed:false},{taxReviewed:false},{founding:cfg.plus}]){
+   assert.equal(config(foundingEnv,{...foundingCfg,...change}).sales,false);
+ }
+ assert.deepEqual(config(env,foundingCfg).plans,['basic','plus']);
+ await preflight(f.stripe,f.c);
+ f.sub.items.data[0].price.unit_amount=1199;
+ await assert.rejects(preflight(f.stripe,f.c));
+});
+test('founding Checkout reserves one time-limited session and includes exact paid terms',async()=>{
+ const f=founding(),hold={...f.row,customer_id:null,subscription_id:null,session_id:null};
+ f.db.reserve=async (id,plan)=>{assert.equal(plan,'founding');return hold};
+ f.row=null;
+ Object.assign(f.session,{consent_collection:{terms_of_service:'required'},subscription:null,customer:null,status:'open',
+  payment_status:'unpaid',expires_at:now+3600,url:'https://checkout.stripe.com/c/pay/cs_live_demo'});
+ f.db.bind=async(row,id)=>{hold.session_id=id};f.db.load=async()=>hold;
+ f.stripe.checkout.sessions.create=async p=>{
+  assert.equal(p.line_items[0].price,'price_f');assert.equal(p.automatic_tax.enabled,true);
+  assert.ok(p.expires_at>=now+3500&&p.expires_at<=now+3700);
+  assert.match(p.custom_text.submit.message,/12 monthly payments/);
+  assert.match(p.custom_text.submit.message,/Billing stops/);
+  return f.session;
+ };
+ assert.equal((await checkout(f)).url,f.session.url);
+});
+test('founding annual cutoff precedes access and respects an earlier cancellation',async()=>{
+ const f=founding();
+ assert.equal(anniversary(Date.UTC(2024,1,29,1)/1000),Date.UTC(2025,1,28,1)/1000);
+ f.stripe.subscriptions.update=async(id,p)=>{
+  assert.equal(id,f.sub.id);assert.deepEqual(p,{proration_behavior:'none',cancel_at:anniversary(start)});
+  assert.equal(f.writes.length,0);return {...f.sub,...p};
+ };
+ await reconcile(f,event);assert.equal(f.writes[0].p_status,'active');
+ f.sub.cancel_at=end-86400;
+ await reconcile(f,event);assert.equal(f.writes[1].p_end,new Date(f.sub.cancel_at*1000).toISOString());
+ f.sub.status='canceled';await reconcile(f,event);assert.equal(f.writes[2].p_status,'canceled');
+});
+test('missing subscription permission or an unverified stop or price cannot grant founding access',async()=>{
+ for(const failure of ['denied','mismatch','wrong product']){
+  const f=founding();let changed=false;
+  f.stripe.subscriptions.update=async()=>{changed=true;if(failure==='denied')throw Error('permission');return f.sub};
+  if(failure==='wrong product')f.sub.items.data[0].price.product.id='prod_addon';
+  await assert.rejects(reconcile(f,event));
+  assert.equal(changed,failure!=='wrong product');assert.equal(f.writes.length,0);
+ }
+});
+test('only an expired, unpaid and unbound founding checkout releases its hold',async()=>{
+ const f=founding();f.row.subscription_id=f.session.subscription=null;
+ const expired={...event,type:'checkout.session.expired',data:{object:{id:f.row.session_id}}};
+ f.session.status='expired';let released=0;f.db.release=async()=>{released++;return true};
+ await reconcile(f,expired);assert.equal(released,0);
+ f.session.payment_status='unpaid';await reconcile(f,expired);assert.equal(released,1);
+ f.session.status='open';await reconcile(f,expired);assert.equal(released,1);
+ const full=Array.from({length:100},()=>({claimed_at:new Date().toISOString()}));
+ f.db.slots=async()=>full;
+ assert.deepEqual(await offers(f,'new'),['basic']);
+ full.pop();assert.deepEqual(await offers(f,'new'),['founding','basic']);
+ full[0].user_id=user.id;assert.deepEqual(await offers(f,'new'),['basic']);
+});
+test('early cancellation is bound to the owner and can only shorten the term',async()=>{
+ const f=founding();
+ f.sub.cancel_at=anniversary(start);
+ let changes=0;
+ f.stripe.subscriptions.update=async(id,p)=>{changes++;assert.equal(p.cancel_at,end);return {...f.sub,...p}};
+ assert.deepEqual(await stopRenewal(f),{endsAt:end});
+ f.sub.cancel_at=end-120;
+ assert.deepEqual(await stopRenewal(f),{endsAt:end-120});
+ f.sub.metadata.mr_attempt='different';await assert.rejects(stopRenewal(f));assert.equal(changes,1);
 });

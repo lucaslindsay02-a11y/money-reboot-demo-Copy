@@ -62,6 +62,27 @@ async function resolveRow(stripe,db,event){
   const customer=ref(charge.customer);
   return customer?db.find('customer_id',customer):null;
 }
+// Stripe Checkout creates a recurring subscription. Install a provider-side
+// stop immediately, before granting paid access. Keep an earlier cancellation.
+export function anniversary(start){
+  ensure(Number.isSafeInteger(start)&&start>0);
+  const d=new Date(start*1000),month=d.getUTCMonth();
+  d.setUTCFullYear(d.getUTCFullYear()+1);
+  if(d.getUTCMonth()!==month)d.setUTCDate(0);
+  return d.getTime()/1000;
+}
+async function limitTerm(stripe,sub,event,now){
+  const cutoff=anniversary(sub.start_date);
+  ensure(sub.start_date<=now&&Number.isSafeInteger(cutoff));
+  if(sub.cancel_at_period_end||Number.isSafeInteger(sub.cancel_at)&&sub.cancel_at<=cutoff)return cutoff;
+  // Past the deadline an unexpected live subscription needs operator review.
+  ensure(cutoff>now);
+  const changed=await stripe.subscriptions.update(sub.id,{cancel_at:cutoff,proration_behavior:'none'},
+    {idempotencyKey:'mr-term-'+sub.id+'-'+event.id});
+  live(changed,sub.id);
+  ensure(changed.cancel_at===cutoff&&ref(changed.customer)===ref(sub.customer));
+  return cutoff;
+}
 export async function reconcile({stripe,db,c},event){
   if(event.livemode!==true||event.account||!events.has(event.type))return false;
   ensure(/^evt_[a-zA-Z0-9]+$/.test(event.id));
@@ -72,6 +93,10 @@ export async function reconcile({stripe,db,c},event){
   // Read the canonical state after the DB version snapshot. Never trust the
   // event payload for permission, amounts, identity, or ordering.
   const s=await sessionFor(stripe,row,c);
+  if(event.type==='checkout.session.expired'){
+    if(row.plan!=='founding'||row.subscription_id||s.status!=='expired'||s.payment_status!=='unpaid'||s.subscription)return false;
+    return db.release(row);
+  }
   if(s.status!=='complete'&&!row.subscription_id)return false;
   const id=ref(s.subscription),customer=ref(s.customer);
   ensure(s.status==='complete'&&/^sub_[a-zA-Z0-9]+$/.test(id)&&/^cus_[a-zA-Z0-9]+$/.test(customer)&&
@@ -82,7 +107,12 @@ export async function reconcile({stripe,db,c},event){
   const items=complete(sub.items),item=items[0];
   const now=Math.floor(Date.now()/1000);
   const start=item?.current_period_start,end=item?.current_period_end;
-  const until=sub.cancel_at?Math.min(sub.cancel_at,end):end;
+  let until=sub.cancel_at?Math.min(sub.cancel_at,end):end;
+  if(row.plan==='founding'&&!['canceled','incomplete_expired'].includes(sub.status)){
+    ensure(sub.metadata?.mr_attempt===row.attempt&&sub.metadata.mr_plan===row.plan&&
+      items.length===1&&item.quantity===1&&priceMatches(item.price,c,row.plan));
+    until=Math.min(until,await limitTerm(stripe,sub,event,now));
+  }
   const eligible=s.payment_status==='paid'&&s.consent?.terms_of_service==='accepted'&&
     sub.metadata?.mr_attempt===row.attempt&&sub.metadata?.mr_plan===row.plan&&
     sub.status==='active'&&sub.collection_method==='charge_automatically'&&!sub.pause_collection&&!sub.pending_update&&

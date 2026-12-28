@@ -117,7 +117,9 @@ class PublicTour(unittest.TestCase):
             expect(p.locator(".hero")).to_contain_text("$200")
             p.locator(".pricing-link").click()
             self.assertEqual(p.url,BASE+"/welcome.html?utm_source=instagram#pricing")
-            expect(p.locator("#pricing")).to_contain_text("First release",ignore_case=True)
+            expect(p.locator("#pricing")).to_contain_text("First 100 paying families",ignore_case=True)
+            expect(p.locator("#founding")).to_contain_text("$2.99")
+            expect(p.locator("#pricing")).to_contain_text("Regular plans")
             expect(p.locator("#pricing")).to_contain_text("Bank connections are off.")
             self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
             p.get_by_text("Compare Plus features",exact=True).click()
@@ -191,6 +193,9 @@ class PublicTour(unittest.TestCase):
         p.route("**/beta-assets/supabase-2.117.1.js",lambda r:r.fulfill(content_type="text/javascript",body="""
           const events=[], user={id:'test',email_confirmed_at:'2026-12-01',email:'test@example.org'};
           let session=null, verified=false;
+          if(sessionStorage.getItem('fixtureOwner')==='founding'){
+            window.fixtureTier='founding';session={user,access_token:'fixture'};verified=true;
+          }
           window.supabase={createClient:()=>({auth:{
             onAuthStateChange(fn){events.push(fn)},
             async getSession(){return {data:{session}}},
@@ -301,6 +306,24 @@ class PublicTour(unittest.TestCase):
         expect(p.locator('#trial-info')).to_have_count(0)
         expect(p.locator('#family-trial')).to_have_count(0)
 
+    def test_founding_family(self):
+        p=self.p
+        self.fixture()
+        p.set_viewport_size({"width":375,"height":820})
+        p.goto(BASE+'/app.html')
+        p.evaluate("verifyFixture('founding')")
+        expect(p.locator('#trial-info')).to_contain_text('Plus + Family · Founding family')
+        expect(p.locator('#trial-info')).not_to_contain_text('Free until')
+        expect(p.locator('#family-trial')).to_be_visible()
+        p.evaluate("sessionStorage.setItem('fixtureOwner','founding')")
+        p.goto(BASE+'/family-learning.html?access=trial')
+        expect(p.locator('html')).not_to_have_attribute("data-locked","")
+        self.assertIn('family-learning.html',p.url)
+        expect(p.locator('h1').first).to_be_visible()
+        p.goto(BASE+'/welcome.html#founding')
+        expect(p.locator('#founding')).to_contain_text('$35.88')
+        self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+
     def test_member_checkout(self):
         # Supply the exact built site at its production origin. Block all egress.
         from pathlib import Path
@@ -321,6 +344,9 @@ class PublicTour(unittest.TestCase):
                     return
                 payload=req.request.post_data_json
                 calls.append(payload)
+                if payload["action"]=="stopFounding":
+                    req.fulfill(json={"endsAt":1900000000},headers=headers)
+                    return
                 req.fulfill(json=state if payload["action"]=="status" else {"url":dest},headers=headers)
             elif url.hostname in ("checkout.stripe.com","billing.stripe.com"):
                 req.fulfill(status=200,content_type="text/plain",body="Fictional Checkout")
@@ -357,6 +383,14 @@ class PublicTour(unittest.TestCase):
             p.goto("https://mymoneyreboot.com/app.html")
             p.evaluate("verifyFixture(null)")
             expect(p.locator('#member-billing button').first).to_be_visible()
+        state.update(plans=['founding','basic'])
+        p.evaluate("verifyFixture(null)")
+        expect(p.locator('#member-billing button').first).to_have_text('Plus + Family · $2.99/month')
+        expect(p.locator('#beta-access p')).to_contain_text('12 payments')
+        p.locator('#member-billing button').first.click()
+        expect(p).to_have_url(dest)
+        self.assertEqual(calls[-1],{"action":"checkout","plan":"founding","cents":299,"interval":"month","currency":"usd"})
+        p.goto("https://mymoneyreboot.com/app.html")
         state.update(plans=['basic'])
         p.evaluate("verifyFixture(null)")
         expect(p.locator('#beta-access h1')).to_have_text('Basic membership')
@@ -382,6 +416,14 @@ class PublicTour(unittest.TestCase):
         p.locator('#member-manage').click()
         expect(p).to_have_url(dest)
         self.assertEqual(calls[-1],{"action":"portal"})
+
+        state.update(founding=True)
+        p.goto('https://mymoneyreboot.com/app.html')
+        p.evaluate("verifyFixture('founding')")
+        p.once("dialog",lambda dialog: dialog.accept())
+        p.locator('#member-stop').click()
+        expect(p.locator('#member-stop')).to_contain_text('No renewal')
+        self.assertEqual(calls[-1],{"action":"stopFounding","confirm":True})
 
     def test_paid_access(self):
         p=self.p

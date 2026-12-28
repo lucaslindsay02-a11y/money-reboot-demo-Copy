@@ -1,5 +1,5 @@
 import {verifyKey} from './verify.mjs';
-import {credentialStatus,amounts,checkout,config,ensure,inspect,origin,portal,preflight} from './checkout.mjs';
+import {credentialStatus,amounts,checkout,config,ensure,inspect,offers,stopRenewal,origin,portal,preflight} from './checkout.mjs';
 import {reconcile} from './reconcile.mjs';
 
 const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,content-type,apikey',
@@ -84,9 +84,13 @@ export function handler({env,setup,catalog,consume}){
       }
     };
     const ctx={stripe,db,c,user,row,verify};
+    if(body?.action==='stopFounding'&&body.confirm===true&&Object.keys(body).length===2)
+      return reply(200,await stopRenewal(ctx));
     if(body?.action==='portal')return reply(200,await portal(ctx));
     if(body?.action==='status'){
       const manage=!!(row?.customer_id&&row?.subscription_id);
+      if(manage&&row.plan==='founding'&&(await inspect(stripe,row,c)).state==='manage')
+        return reply(200,{state:'manage',manage,founding:true});
       if(!c.sales||await db.blocked(user.id,auth))return reply(200,{state:'closed',manage});
       try{
         await preflight(stripe,c);
@@ -96,7 +100,7 @@ export function handler({env,setup,catalog,consume}){
         const trial=await db.trial(auth);
         if(trial&&trial.state!=='ended')return reply(200,{state:'closed',manage});
         if(state==='resume'&&!c.plans.includes(plan))return reply(200,{state:'closed',manage});
-        return reply(200,{state,plan,manage,plans:c.plans});
+        return reply(200,{state,plan,manage,plans:await offers(ctx,state)});
       }catch{return reply(200,{state:'unavailable',manage})}
     }
     if(body?.action!=='checkout'||!Object.hasOwn(amounts,body.plan)||typeof body.plan!=='string'||

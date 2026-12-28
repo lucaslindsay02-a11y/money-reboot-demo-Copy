@@ -128,12 +128,12 @@ export function mountTools(tier){
  const links=node('div','');links.className='plus-row';
  const controls=labels.map(([name,render])=>button(name,()=>open(name,render,true)));
  links.append(...controls,button('Practice bank review',()=>open('Practice bank review',bank,false)));
- if(trial){
+ if(trial||tier==='founding'){
   const family=node('a','Family Academy →');
   family.href='family-learning.html?access=trial';family.rel='noopener noreferrer';family.target='_blank';family.id='family-trial';
   links.append(family);
  }
- const note=node('p','');const label=node('b',trial?'Plus + Family · Free trial':'Money Reboot Plus');
+ const note=node('p','');const label=node('b',trial?'Plus + Family · Free trial':tier==='founding'?'Plus + Family · Founding family':'Money Reboot Plus');
  const hint=node('small','Create or open your plan for insights, forecasts and payoff tools.');
  info.append(label,note,links,hint);panel.append(info);
  function refresh(){
