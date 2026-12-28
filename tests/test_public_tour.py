@@ -72,6 +72,16 @@ class PublicTour(unittest.TestCase):
         self.assertEqual(p.evaluate("Object.keys(localStorage)"),["moneyreset-v1"])
         self.assertEqual(p.evaluate("localStorage.getItem('moneyreset-v1')"),"private-marker")
 
+    def test_narrow_demo_header_with_wide_system_font(self):
+        p=self.p
+        p.set_viewport_size({"width":320,"height":640})
+        p.goto(BASE+"/")
+        p.add_style_tag(content='body{font-family:"DejaVu Sans",system-ui}')
+        expect(p.get_by_role("link",name="Sign in",exact=True)).to_be_in_viewport(ratio=1)
+        expect(p.locator(".bar .cta")).to_be_in_viewport(ratio=1)
+        self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+        self.assertTrue(p.evaluate("document.querySelector('.bar .cta').getBoundingClientRect().right<=document.querySelector('.bar').getBoundingClientRect().right+1"))
+
     def test_legal_pages(self):
         p=self.p
         for width in (320,390,1366):
