@@ -6,6 +6,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PUBLIC_FILES = Object.freeze([
+  "app.webmanifest", "app-worker.js", "beta-assets/pocket.js", "beta-assets/pocket.css",
+  "brand/app-180.png", "brand/app-192.png", "brand/app-512.png", "brand/maskable-512.png",
   "app.html", "beta-assets/member-billing.mjs", "income-shares.js", "income-shares.css", "tour.css", "tour.js", "beta-assets/access.css", "beta-assets/access.js",
   "beta.html", "beta-assets/customer.mjs", "beta-assets/manual.mjs", "beta-assets/start.mjs", "beta-assets/overview.mjs", "beta-assets/expense.mjs", "beta-assets/checking.mjs", "beta-assets/customer.css", "beta-assets/supabase-2.117.1.js", "beta-assets/LICENSE.txt", "activate.html", "beta-assets/activate.mjs",
   "waitlist.html", "waitlist.js", "waitlist-link.js", "index.html", "budget-totals.js", "welcome.html", "payday-checklist.html", "preview-privacy.html",
@@ -40,6 +42,23 @@ function protect(html,academy=false){
   return locked;
 }
 
+// Only the member entry is installable. Leave the signed workspace payload unchanged.
+function phoneEntry(html) {
+  return html.replace('body>*:not(#beta-access)','body>*:not(dialog#pocket-setup):not(#beta-access)')
+    .replace('initial-scale=1"', 'initial-scale=1,viewport-fit=cover"')
+    .replace('</title>', `</title>
+<meta name="theme-color" content="#0a1a12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Money Reboot">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/brand/app-180.png">
+<link rel="icon" type="image/png" href="/brand/app-192.png">
+<link rel="stylesheet" href="beta-assets/pocket.css?v=1">
+<script defer src="beta-assets/pocket.js?v=1"></script>`);
+}
+
 const projectRoot = fileURLToPath(new URL("..", import.meta.url));
 export async function buildPublicSite(root = projectRoot) {
   const base = resolve(root);
@@ -70,7 +89,7 @@ export async function buildPublicSite(root = projectRoot) {
       const {entry:signin,digest}=await workspace(base);
       for(const mode of ['beta','app']){
         const page=signin.replace('data-customer-beta','data-customer-beta data-mode="'+mode+'" data-release="'+digest+'"');
-        await writeFile(join(temporary,mode+'.html'),protect(page));
+        await writeFile(join(temporary,mode+'.html'),mode==='app'?phoneEntry(protect(page)):protect(page));
       }
       for(const file of ["family-learning.html","academy-first-year.html","academy-independence.html"]){
         const path=join(temporary,file);

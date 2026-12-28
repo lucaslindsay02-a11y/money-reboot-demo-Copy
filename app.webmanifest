@@ -1,0 +1,18 @@
+{
+  "id": "/app.html",
+  "start_url": "/app.html",
+  "scope": "/",
+  "name": "Money Reboot",
+  "short_name": "Money Reboot",
+  "description": "Open your monthly plan, record purchases and check your budget.",
+  "lang": "en-US",
+  "display": "standalone",
+  "background_color": "#07140f",
+  "theme_color": "#0a1a12",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {"src": "/brand/app-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any"},
+    {"src": "/brand/app-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any"},
+    {"src": "/brand/maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable"}
+  ]
+}

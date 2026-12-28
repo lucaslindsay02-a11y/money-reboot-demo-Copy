@@ -1,0 +1,225 @@
+html[data-mode=app] #mr-account-dialog .mr-account-symbol,
+html[data-mode=app] body.mr-nav-ready header>#brand-home .brand-emblem {
+  color:transparent;background:#08261e url("../brand/app-192.png") center/cover no-repeat;
+  border:1px solid #31634c;box-shadow:none;text-shadow:none;
+}
+html[data-mode=app] body.mr-nav-ready header>#brand-home .brand-emblem {width:36px;height:36px;flex:0 0 36px}
+html[data-mode=app] #mr-account-dialog #mr-account-close {width:44px;height:44px}
+html[data-mode=app] #mr-account-dialog #mr-account-forgot {min-height:44px}
+/* The entry is always useful as a regular site, including without install support. */
+html[data-mode=app] body button.pocket-pin,html[data-mode=app] #beta-access button.pocket-pin {
+  display:flex;align-items:center;justify-content:center;gap:10px;color:#bcf9d9;
+  font:650 15px/1.35 system-ui;border:1px solid #3a7056;background:#133426;
+  padding:12px 10px;min-height:48px;border-radius:14px;cursor:pointer;
+}
+.pocket-pin svg { flex:none }
+main>.pocket-pin {margin:12px 0 16px auto}
+html[data-mode=app][data-home-app] body .pocket-pin,
+html[data-mode=app][data-pocket]:not([data-pocket-more]) main>.pocket-pin {display:none!important}
+html[data-mode=app] #beta-access .member-policies {order:2}
+html[data-mode=app] #beta-access button.pocket-pin {order:1}
+html[data-mode=app] #beta-access a {text-underline-offset:4px}
+html[data-mode=app] #beta-access>a[href="trial.html"] {font-weight:650}
+html[data-mode=app] #beta-access img {max-width:100%}
+html:has(#pocket-setup[open]) {overflow:hidden}
+/* Contains public instructions only and can be opened from the locked sign-in page. */
+html[data-mode=app] body>dialog#pocket-setup[open] {
+  display:block;position:fixed;inset:0;margin:auto;
+  color:#edfff6;background:linear-gradient(155deg,#133327,#0b2018 42%);
+  border:1px solid #3b6751;border-radius:26px;padding:24px;
+  width:min(94vw,440px);max-width:none;max-height:90dvh;overflow:auto;overscroll-behavior:contain;
+  font:16px/1.45 system-ui;box-shadow:0 22px 70px #0007;
+}
+#pocket-setup::backdrop {background:#020b08c9;backdrop-filter:blur(6px)}
+#pocket-setup img {border-radius:18px;border:1px solid #35614d;display:block}
+#pocket-setup h2 {font:750 25px/1.15 system-ui;letter-spacing:-.8px;margin:18px 0 0}
+#pocket-setup p {margin:10px 0 16px;font-size:15px;color:#bdd3c7}
+#pocket-setup button {color:#aef4ce;background:#1a3f30;border:none;min-height:44px;font:650 15px system-ui;padding:8px 12px}
+#pocket-close {position:absolute;top:18px;right:18px;display:grid;place-items:center;border-radius:50%;width:44px}
+#pocket-setup #pocket-install:not([hidden]) {display:block;background:#75f1b4;color:#0a291c;border-radius:14px;font-weight:760;width:100%;min-height:50px}
+#pocket-setup #pocket-install[hidden] {display:none!important}
+#pocket-setup ol {list-style:none;counter-reset:steps;margin:18px 0;padding:0}
+#pocket-setup li {position:relative;padding:5px 0 5px 44px;margin:10px 0}
+#pocket-setup li:before {position:absolute;left:0;top:3px;counter-increment:steps;content:counter(steps);display:grid;place-items:center;width:31px;height:31px;font:700 15px system-ui;color:#91f5bf;background:#184331;border-radius:50%}
+#pocket-setup li svg {vertical-align:text-bottom;color:#8afabc}
+#pocket-setup .pocket-link {display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:#bdd3c7;border-top:1px solid #315442;padding-top:14px}
+#pocket-setup .pocket-link span {overflow-wrap:anywhere;user-select:all;flex:1 1 135px}
+#pocket-setup [role=status]:not(:empty) {margin-top:10px;color:#9af4c8;font-size:14px}
+#pocket-heading,#pocket-bar,#trial-info .coach-launch svg {display:none}
+@media(max-width:800px), (max-width:960px) and (max-height:540px) and (pointer:coarse){
+  html[data-mode=app] {color-scheme:dark;scroll-padding-block:88px calc(96px + env(safe-area-inset-bottom))}
+  html[data-mode=app][data-locked] body {
+    padding:calc(20px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))!important
+  }
+  html[data-mode=app][data-locked] #beta-access {margin:clamp(0px,7svh,62px) auto 0;gap:16px}
+  html[data-mode=app][data-locked] #beta-access>a {padding:7px 0;margin:-5px 0;min-height:44px}
+  html[data-mode=app] body :is(input,select,textarea):not([type=checkbox]):not([type=radio]) {font-size:16px!important;min-height:44px}
+  html[data-mode=app] body button {touch-action:manipulation}
+  html[data-mode=app] body>dialog#pocket-setup[open] {
+    margin:auto auto 0;width:min(100vw,510px);padding:20px clamp(16px,5vw,26px) calc(20px + env(safe-area-inset-bottom));
+    max-height:calc(100dvh - 18px - env(safe-area-inset-top));border-radius:26px 26px 0 0
+  }
+  html[data-mode=app] body.mr-nav-ready header {
+    padding:6px max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left));
+    padding-top:calc(6px + env(safe-area-inset-top));
+  }
+  html[data-mode=app] body>main {padding:12px max(15px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left))}
+  html[data-pocket] body.mr-nav-ready header>#mr-mobile-nav-toggle,html[data-mode=app] body:has(.member-waiting) header>#mr-mobile-nav-toggle{display:none}
+  html[data-mode=app] main.member-waiting>[inert]:not(#mr-top-account-bar){display:none!important}
+  html[data-mode=app] main>.pocket-pin {width:100%}
+  html[data-mode=app] body #mr-top-account-actions button {min-height:44px}
+  html[data-mode=app] #beta-home #beta-plan {min-height:48px;font-size:16px}
+  html[data-pocket] {--bar:calc(72px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(var(--bar) + 20px)}
+  html[data-pocket-draft]{--bar:calc(134px + env(safe-area-inset-bottom))}
+  html[data-pocket] body>main {padding-bottom:calc(var(--bar) + 32px)}
+  html[data-pocket] :is(#mr5-toast,#mr-toast) {bottom:calc(var(--bar) + 12px);pointer-events:none}
+  html[data-pocket] #mr-toast button {pointer-events:auto;min-height:44px}
+  html[data-pocket] body:has(#mr-toast.visible) #mr5-toast {visibility:hidden}
+  html[data-pocket] body #mr5-quick,html[data-pocket] #metrics #beta-expense {display:none!important}
+  html[data-pocket] body.mr-nav-ready header>.coach-launch {
+    display:flex;align-items:center;gap:7px;min-height:44px;border-radius:24px;
+    padding:9px 14px;background:#123d2d;border:1px solid #367857;color:#b1fcd8;font:700 14px system-ui
+  }
+  html[data-pocket] header>.coach-launch svg {color:#6af4b3;width:19px}
+  html[data-pocket]:not([data-pocket-more]) #mr-top-account-bar,
+  html[data-pocket]:not([data-pocket-more]) #beta-home:not(:has(.coach-alert:not([hidden]))),
+  html[data-pocket]:not([data-pocket-more]) #trial-info>:not(.coach-alert),
+  html[data-pocket] #beta-home>.beta-actions,html[data-pocket] #beta-home>div:first-child{display:none!important}
+  html[data-pocket]:not([data-pocket-more]) :is(#beta-home,#trial-info) {margin:0;border:none;background:none;box-shadow:none;padding:0}
+  html[data-pocket]:not([data-pocket-more]) #trial-info button.coach-alert{margin:0 0 10px;width:100%}
+  html[data-pocket] body main:has(#metrics:not(.hidden))>h1{float:none;margin:4px 0 0;font-size:26px}
+  html[data-pocket] body main:has(#metrics:not(.hidden))>p.muted{margin:10px 0 14px}
+  html[data-pocket] #pocket-bar {
+    display:block;position:fixed;inset:auto 0 0;z-index:43;background:#0b2018;
+    padding:0 max(5px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(5px,env(safe-area-inset-left));
+    border-top:1px solid #345c49;box-shadow:0 -8px 26px #0003
+  }
+  #pocket-bar [role=navigation] {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:520px;margin:auto}
+  #pocket-bar .pocket-tab {display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;min-width:0;height:70px;color:#aecabd;font:580 12px/1.2 system-ui;background:none;border:none;margin:0;padding:3px 0 4px}
+  #pocket-bar .pocket-tab[aria-current] {color:#76f5b8;font-weight:740}
+  #pocket-bar .pocket-tab[aria-current] svg {fill:#60eba633;stroke-width:2.3}
+  #pocket-bar .pocket-tab:active {background:#214235}
+  #pocket-bar [data-tab=expense]{color:#d4ffeb;font-weight:700}
+  #pocket-bar [data-tab=expense] svg {width:42px;height:37px;padding:6px;border-radius:15px;background:#6beeb0;color:#0b2a1c;stroke-width:2.4;margin-top:-6px}
+  #pocket-save {display:none}
+  html[data-pocket-draft] #pocket-save {display:flex;align-items:center;justify-content:space-between;gap:6px;margin:auto;padding:8px;max-width:520px;color:#ffe0a4;border-bottom:1px solid #335044;font:600 14px/1.2 system-ui}
+  #pocket-save #beta-plan {font:700 14px system-ui;padding:10px 14px;background:#6beeb0;color:#092419;border:0;border-radius:12px;min-height:44px}
+  #pocket-save #beta-plan:disabled {opacity:.6}
+  html[data-pocket-more] #pocket-heading {display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  #pocket-heading h2 {font-size:26px;letter-spacing:-.8px}
+  #pocket-heading button {min-height:44px;color:#acffd5;background:#163929;border:0;padding:8px 16px;border-radius:20px}
+  html[data-pocket-more] body>main>:not(#pocket-heading,#beta-home,#mr-top-account-bar,.pocket-pin,#nav,dialog) {display:none!important}
+  html[data-pocket-more] #beta-home:not(:has(#trial-info)) {display:none!important}
+  html[data-pocket-more] #beta-home #trial-info {padding:2px 0;border:0}
+  html[data-pocket-more] #trial-info .plus-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0}
+  html[data-pocket-more] #trial-info .plus-row>* {padding:9px 6px;justify-content:center;text-align:center;overflow-wrap:anywhere}
+  html[data-pocket-more] #nav {display:flex;position:static;flex-direction:column;width:100%;max-height:none;gap:8px;padding:0;margin:18px 0}
+  html[data-pocket-more] #nav :is(button,summary){min-height:46px}
+}
+@media(max-width:365px){
+  html[data-pocket] body.mr-nav-ready header>.coach-launch{font-size:13px;padding:8px 10px}
+  #pocket-bar .pocket-tab{font-size:11px}
+}
+
+.pocket-entry { display:none }
+@media(max-width:800px), (max-width:960px) and (max-height:540px) and (pointer:coarse){
+  html[data-mode=app] body.mr-nav-ready header>.brand-home {display:flex;align-items:center;min-height:44px}
+  html[data-mode=app] main.member-waiting #trial-info .plus-row button:disabled {display:none}
+  html[data-mode=app] main.member-waiting #trial-info .plus-row {margin:8px 0}
+  html[data-mode=app] main.member-waiting #trial-info .plus-row>* {min-height:44px;font-size:14px;padding:8px}
+  html[data-mode=app] main.member-waiting #beta-home>div>b {font-size:20px;letter-spacing:-.5px}
+  html[data-mode=app] main.member-waiting #beta-home {padding:18px 16px;gap:12px}
+  html[data-mode=app] main.member-waiting #beta-home #trial-info>b {font-size:15px;letter-spacing:0}
+  html[data-mode=app] body main #mr-top-account-bar {margin:12px 0;padding:14px;background:#0c2019;border:1px solid #2b4c3d;border-radius:18px}
+  html[data-mode=app] body main #mr-top-account-actions {display:grid;grid-template-columns:1fr 1fr 44px;align-items:center;gap:8px;justify-content:stretch}
+  html[data-mode=app] #mr-top-account-actions #mr-account-menu #mr-account-email {max-width:100%;grid-column:1 / 3;grid-row:1;padding-right:24px;font-size:13px}
+  html[data-mode=app] #mr-top-account-actions #mr-account-menu #mr-account-logout {grid-column:2 / 4;grid-row:1;justify-self:end}
+  html[data-mode=app] #mr-top-account-actions #mr-account-menu #mr-account-privacy-open {grid-column:2;grid-row:2}
+  html[data-mode=app] #mr-top-account-actions #mr-theme-open {grid-column:3;grid-row:2}
+  html[data-mode=app] #mr-top-account-actions #mr-cloud-toolbar #mr-cloud-manage {width:100%;font-size:13px;min-height:44px;padding:6px}
+  html[data-mode=app] #mr-top-account-actions #mr-account-menu button {min-height:44px;font-size:13px;white-space:normal;padding:6px}
+  html[data-mode=app] #mr-top-account-actions :is(#member-manage,#member-stop) {grid-column:1/-1}
+  html[data-mode=app] body main #mr-top-account-actions #mr-account-menu {display:contents}
+  html[data-mode=app] body main #mr-top-account-actions button {font-size:13px;min-height:44px;padding-inline:11px}
+  html[data-mode=app] body main #mr-top-account-actions #mr-theme-open {min-width:44px;padding:0}
+  html[data-mode=app] body main #mr-top-account-actions #mr-cloud-toolbar {grid-column:1;grid-row:2;order:0;justify-content:stretch}
+  html[data-pocket] body main>small:first-of-type,
+  html[data-pocket] body main>.mr-hero,html[data-pocket] body main>#month-activity>section:first-child:not(:has(.budget-track)) {display:none!important}
+  html[data-pocket] body main>h1 {font-size:26px;line-height:1.2;margin:4px 0 0;letter-spacing:-.9px}
+  html[data-pocket] body main>p.muted {font-size:0!important;gap:8px;justify-content:space-between;margin:10px 0 14px}
+  html[data-pocket] body #month {margin:0;max-width:calc(100% - 103px);min-width:0}
+  html[data-pocket] body .mr-pager button {height:44px;width:44px}
+  html[data-pocket] body main #metrics:not(.hidden) {margin-top:0}
+  html[data-pocket] body main>p.muted #month{margin:0!important}
+  html[data-pocket] body main .mr-pager {flex-shrink:0}
+  html[data-pocket] body #pocket-heading h2 {margin:0}
+  html[data-pocket] body>main #nav .mr-nav-main {padding:0;gap:8px;border:none}
+  html[data-pocket] body>main #nav .mr-nav-main button {background:#102a20;border:1px solid #315644;color:#e2f4eb;font:640 14px/1.3 system-ui;padding:10px 14px}
+  html[data-pocket] body>main #nav .mr-nav-main button:first-child,
+  html[data-pocket] body>main #nav button[onclick*="transactions"],
+  html[data-pocket] body>main #nav button[onclick*="budgets"]{display:none}
+  html[data-pocket] body main #nav .mr-nav-summary,
+  html[data-pocket] body main #nav .mr-nav-items button {font-size:14px}
+  html[data-pocket] body>main section:has(>#tx)>:is(h2,details.clarity-help){display:none}
+  html[data-pocket] body>main .pocket-entry {display:block;min-height:46px;width:100%;color:#abffd3;font:700 15px system-ui;border:1px solid #438463;background:#163b2d;border-radius:12px;margin-bottom:12px}
+  html[data-pocket] body>main .pocket-entry[aria-expanded=false]+#tx {display:none!important}
+  html[data-pocket] body main #tx {margin-top:8px;gap:10px}
+  html[data-pocket] body main :is(#tx,#budget) :is(input,select){padding:11px 12px;border-radius:12px;background:#0a1c15;color:#f3fff7}
+  html[data-pocket] body main #transactions button {min-width:44px;min-height:44px;margin:0;padding:6px;font-size:14px}
+  html[data-pocket] body main table:has(#transactions) {width:100%;min-width:0;display:block}
+  html[data-pocket] body main table:has(#transactions) thead {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  html[data-pocket] #transactions {display:block}
+  html[data-pocket] #transactions tr:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:12px 0;border-top:1px solid #315244}
+  html[data-pocket] #transactions tr td {text-align:left;white-space:normal;border:none;font-size:15px;padding:0;overflow-wrap:anywhere}
+  html[data-pocket] #transactions tr td small {font-size:12px}
+  html[data-pocket] #transactions tr td:first-child {grid-row:1/3;font-weight:600}
+  html[data-pocket] #transactions tr td:nth-child(2) {font-weight:680;text-align:right;font-variant-numeric:tabular-nums;max-width:40vw}
+  html[data-pocket] #transactions tr td:last-child {display:flex;justify-content:flex-end;gap:8px}
+  html[data-pocket] body main #transactions button[aria-label=Remove] {color:#ffc5bb;background:#211f19;border-color:#54423a;font-size:20px}
+  html[data-pocket] body main #transactions .mr-edit-tx {width:56px}
+  html[data-pocket] body main .mr-inline-tools {display:grid;grid-template-columns:1fr minmax(95px,39%);margin:0 0 8px;gap:6px}
+  html[data-pocket] body main .mr-inline-tools :is(input,select) {padding:9px;min-width:0;width:100%;max-width:none;background:#0a1c15}
+  html[data-pocket] body main .mr-inline-tools small {grid-column:1/-1}
+  html[data-pocket] body main .pocket-entry[aria-expanded=true]{color:#d4eee1;background:transparent;border-color:transparent;text-align:left;margin:0;padding:0}
+  html[data-pocket] body main section:has(>#tx) {padding:14px}
+  html[data-pocket] body #mr5-expense-dialog :is(#mr5-close,#expense-choices button) {min-height:44px;min-width:44px}
+  html[data-mode=app] body dialog[open]:not(#pocket-setup) {max-height:calc(var(--pocket-vh,100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);overscroll-behavior:contain;overflow-y:auto}
+  html[data-mode=app] body dialog[open] :is(select,input) {max-width:100%;min-width:0}
+  html[data-pocket-typing] body #pocket-bar {display:none}
+  html[data-pocket-typing] body.mr-nav-ready header{position:static}
+  html[data-pocket-typing] body dialog[open] {margin-top:calc(env(safe-area-inset-top) + 10px)}
+}
+@media(max-height:680px) and (max-width:800px) {
+  html[data-pocket] body main #metrics:not(.hidden) {padding:14px 16px;gap:12px}
+  html[data-pocket] main #clarity-focus>div {padding:12px}
+  html[data-pocket] #clarity-focus .clarity-eyebrow {display:none}
+  html[data-pocket] #clarity-focus #clarity-action-detail {line-height:1.35;font-size:13px}
+  html[data-pocket] body.mr-nav-ready header {position:static}
+  html[data-pocket] body.mr-nav-ready header>.brand-home {height:44px}
+  html[data-pocket] body main #metrics .card:nth-child(3) .value {font-size:30px}
+  html[data-mode=app][data-locked] #beta-access {margin-top:0}
+}
+@media(min-width:801px) and (max-width:960px) and (max-height:540px) and (pointer:coarse) {
+  html[data-mode=app] body main{margin:0}
+  html[data-mode=app] body.mr-nav-ready header {position:static;width:100%;height:auto;display:flex;flex-direction:row;align-items:center;justify-content:space-between;border-bottom:1px solid #305443}
+  html[data-mode=app] body header>#nav {display:none}
+  html[data-mode=app] body header>#brand-home {margin:0;padding:0;width:auto;min-height:46px}
+}
+@media(max-height:540px) and (max-width:960px){
+  html[data-pocket] body main>h1 {float:left!important;margin:10px 0 14px;max-width:45%}
+  html[data-pocket] body main>p.muted {justify-content:flex-end;margin:0 0 12px}
+  html[data-pocket] main .split {clear:both}
+  html[data-pocket] #pocket-bar .pocket-tab {height:50px;flex-direction:row;font-size:12px}
+  html[data-pocket] #pocket-bar [data-tab=expense] svg{margin:0;padding:2px;height:24px;width:24px}
+}
+@media(max-width:360px){
+  html[data-mode=app] #mr-top-account-actions #mr-account-menu button,
+  html[data-mode=app] #mr-top-account-actions #mr-cloud-toolbar #mr-cloud-manage {font-size:12px;padding-inline:3px}
+  html[data-pocket] #beta-home #trial-info .plus-row>* {font-size:13px}
+  html[data-mode=app] body.mr-nav-ready header>#brand-home .brand-emblem {width:30px;height:30px;flex-basis:30px}
+  html[data-pocket] #metrics:not(.hidden) .value {font-size:18px}
+  html[data-pocket] body main #clarity-focus>div {padding:12px}
+  html[data-pocket] #clarity-focus h2 {font-size:19px;margin:0 0 4px}
+  html[data-pocket] body #clarity-focus p {line-height:1.3}
+  html[data-pocket] body #clarity-action-button {margin-top:8px;min-height:44px;padding:10px}
+}

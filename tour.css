@@ -73,3 +73,13 @@ nav span{display:none}
 footer{justify-content:flex-start;gap:15px;font-size:13px}
 }
 @media(max-width:365px){.badge{width:60px;line-height:1.2}.bar .cta{font-size:13px;padding:12px 9px}.line{gap:5px}.pair strong{font-size:21px}}
+.bar .sign-in{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 6px;font-size:15px;font-weight:650;white-space:nowrap;color:#dfffee}
+@media(max-width:455px){
+  .bar{display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;gap:0 8px;padding:7px 0}
+  .bar .brand{grid-column:1;grid-row:1;justify-self:center}
+  .bar .brand img{width:65px}
+  .bar .badge{grid-column:1;grid-row:2;margin:0;white-space:nowrap;width:auto;font-size:10px;justify-self:center}
+  .bar .sign-in,.bar .cta{grid-row:1/3;justify-self:end}
+  .bar .sign-in{grid-column:2;font-size:14px}
+  .bar .cta{grid-column:3}
+}
