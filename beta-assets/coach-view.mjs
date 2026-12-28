@@ -151,15 +151,19 @@ export function mountCoach(dialog, snapshot, doc, initial) {
   function cleanup() {
     controller?.abort();
     root.remove();
-    dialog.classList.remove('coach-open');
-    dialog.removeEventListener('close', cleanup);
+    if (!dialog.querySelector('.coach')) dialog.classList.remove('coach-open');
+    dialog.removeEventListener('close', onClose);
   }
   function mountFresh() {
     cleanup();
     mountCoach(dialog, snapshot, doc);
     dialog.scrollTop = 0;
   }
-  dialog.addEventListener('close', cleanup);
+  // A previous close can dispatch after another view has opened in the same dialog.
+  function onClose() {
+    if (!dialog.open || !root.isConnected) cleanup();
+  }
+  dialog.addEventListener('close', onClose);
   async function languageHelp(parent, text) {
     if (!(await installed()) || !parent.isConnected || !dialog.open) return;
     const hint = element(

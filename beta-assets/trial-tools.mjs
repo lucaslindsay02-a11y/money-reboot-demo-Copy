@@ -94,6 +94,27 @@ function bank(section){
  };
  section.append(node('p','Fictional statement only. You entered $420 for groceries. Match it to the statement so it counts once. Practice choices disappear when you leave and never change your plan.'),out);draw();
 }
+// No Plaid SDK, institution data or credentials enter this dialog. A fresh
+// practice statement is isolated from the member's real plan and calculator.
+function founderBanks(section,ready,checkCash){
+ const box=node('div','');box.className='founder-bank';
+ const view=()=>{
+  box.replaceChildren(node('small','Founding family · Plus + Family'),
+   node('h3','Live bank linking is off'),
+   node('p','No account is connected. Enter purchases by hand. Never type a bank login or an account number here.'));
+  const cash=button('Check cash until payday',checkCash);
+  cash.disabled=!ready;
+  box.append(cash,node('p',ready?'Use the cash available today and your unpaid bills. Reboot AI clears this calculation when you close it.':'Open your plan to check how far your cash will go before payday.'));
+  const practice=button('Try a sample connection',()=>{
+   const sample=node('div','');
+   box.replaceChildren(node('small','Practice only · Fictional checking'),button('Disconnect sample',()=>{view();box.querySelector('button:last-of-type').focus()}),sample);
+   bank(sample);
+   section.scrollTop=0;box.querySelector('button').focus();
+  });
+  box.append(practice,node('p','Practice matching purchases with a fictional statement. Nothing gets added to your plan.'));
+ };
+ view();section.append(box);
+}
 export function mountTools(tier){
  const panel=document.getElementById('beta-home');
  const trial=tier==='trial';
@@ -130,7 +151,14 @@ export function mountTools(tier){
  controls[0].className='coach-launch';
  const alert=button('',()=>open('Reboot AI',(dialog,s,doc)=>mountCoach(dialog,s,doc,'Upcoming bills'),true));
  alert.className='coach-alert';alert.hidden=true;
- links.append(...controls,button('Practice bank review',()=>open('Practice bank review',bank,false)));
+ const banking=tier==='founding'
+  ?button('Bank connections',()=>open('Bank connections',section=>{
+   founderBanks(section,!controls[0].disabled,()=>{
+    open('Reboot AI',(sheet,s,doc)=>mountCoach(sheet,s,doc,'Until payday'),true);
+   });
+  },false))
+  :button('Practice bank review',()=>open('Practice bank review',bank,false));
+ links.append(...controls,banking);
  if(trial||tier==='founding'){
   const family=node('a','Family Academy →');
   family.href='family-learning.html?access=trial';family.rel='noopener noreferrer';family.target='_blank';family.id='family-trial';

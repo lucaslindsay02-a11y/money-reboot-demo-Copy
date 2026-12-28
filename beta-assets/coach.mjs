@@ -297,6 +297,15 @@ export function coach(doc, month, today = localDate(), calculate = globalThis.mo
         private: true,
       };
     }
+    if (/\b(bank(?:ing|s)?|checking account|linked accounts?|available balance|plaid)\b/.test(q)) {
+      forecast.reset();
+      topic = null;
+      return {
+        title: 'No live bank connection',
+        body: 'I can see your plan entries only. The amount left in your monthly budget can differ from what’s in checking. Choose Until payday to check a cash amount against upcoming bills. Keep bank credentials out of chat.',
+        actions: ['Until payday', 'Upcoming bills'],
+      };
+    }
     if (
       /\b(payday|get paid|(?:until|through|before|by) (?:next )?(?:tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day))\b/.test(
         q

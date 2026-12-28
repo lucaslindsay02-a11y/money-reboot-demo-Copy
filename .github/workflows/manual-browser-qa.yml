@@ -27,9 +27,9 @@ jobs:
           sudo -u postgres createdb money_reboot_trial_fixture
           for script in tests/academy_db_fixture.sql tests/trial_db_fixture.sql \
             supabase/migrations/*.sql supabase/tests/*.sql \
-            tests/trial_access.sql tests/trial_conversion.sql; do
+            tests/trial_access.sql tests/trial_conversion.sql tests/founder_bank.sql; do
             echo "Checking $script"
-            sudo -u postgres psql -X -d money_reboot_trial_fixture -v ON_ERROR_STOP=1 < "$script"
+            sudo -u postgres psql -X -d money_reboot_trial_fixture -v ON_ERROR_STOP=1 -f "$script"
           done
 
   unit:

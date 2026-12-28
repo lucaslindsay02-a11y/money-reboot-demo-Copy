@@ -271,3 +271,10 @@ html[data-mode="app"] #mr-account-privacy a{color:#7ef3bb;overflow-wrap:anywhere
 #plus-sheet .coach-card details+ .coach-note {margin-top:0}
 #plus-sheet .coach-options:empty {display:none}
 #plus-sheet .coach-fields button {scroll-margin-bottom:78px}
+
+#plus-sheet .founder-bank{padding-block:1rem .25rem}
+#plus-sheet .founder-bank h3{font-size:1.45rem;letter-spacing:-.04em;margin:.35rem 0}
+#plus-sheet .founder-bank>small{font-weight:700;color:#76ebaf}
+#plus-sheet .founder-bank>p{max-width:47ch;line-height:1.5;margin:.4rem 0 1.35rem}
+#plus-sheet .founder-bank>button:not(:disabled){border-color:#54cf99}
+#plus-sheet .founder-bank>button:first-of-type:enabled{background:#74efb4;color:#062016}

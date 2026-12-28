@@ -325,6 +325,45 @@ class PublicTour(unittest.TestCase):
         expect(p.locator('#founding')).to_contain_text('$35.88')
         self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
 
+    def test_founder_bank_access(self):
+        p=self.p
+        self.fixture()
+        p.set_viewport_size({'width':375,'height':812})
+        p.goto(BASE+'/app.html')
+        p.evaluate("verifyFixture('founding')")
+        bank=p.get_by_role('button',name='Bank connections',exact=True)
+        sheet=p.locator('#plus-sheet')
+        bank.click()
+        expect(sheet).to_contain_text('Live bank linking is off')
+        cash=sheet.get_by_text('Check cash until payday')
+        expect(cash).to_be_disabled()
+        p.keyboard.press('Escape')
+        p.click('#beta-plan')
+        expect(p.locator('.coach-launch')).to_be_enabled()
+        before=p.evaluate('moneyRebootApp.snapshot()')
+        calls=[]
+        p.on('request',lambda r:calls.append(r.url))
+        bank.click()
+        expect(cash).to_be_enabled()
+        self.assertTrue(sheet.evaluate('e=>e.scrollWidth<=e.clientWidth'))
+        sheet.get_by_text('Try a sample connection').click()
+        sheet.get_by_text('Match to existing purchase').click()
+        sheet.get_by_text('Include in practice budget').first.click()
+        expect(sheet).to_contain_text('$498.50')
+        sheet.get_by_text('Disconnect sample').click()
+        sheet.get_by_text('Try a sample connection').click()
+        expect(sheet).not_to_contain_text('$498.50')
+        sheet.get_by_text('Disconnect sample').click()
+        cash.click()
+        expect(sheet.get_by_label('Cash available today')).to_be_visible()
+        p.get_by_label('Question about this month').fill('What is my checking account balance?')
+        sheet.get_by_role('button',name='Ask about my plan').click()
+        expect(sheet.locator('.coach-card')).to_contain_text('No live bank connection')
+        p.keyboard.press('Escape')
+        expect(sheet).to_be_empty()
+        self.assertFalse(calls)
+        self.assertEqual(before,p.evaluate('moneyRebootApp.snapshot()'))
+
     def test_reboot_assistant(self):
         p=self.p
         self.fixture()
@@ -408,6 +447,7 @@ class PublicTour(unittest.TestCase):
             p.evaluate('(tier)=>verifyFixture(tier)',tier)
             expect(p.locator('#beta-plan')).to_be_enabled()
             p.click('#beta-plan')
+            expect(p.get_by_role('button',name='Bank connections',exact=True)).to_have_count(0)
             if tier=='basic':
                 expect(p.locator('.coach-launch')).to_have_count(0)
             else:

@@ -524,7 +524,10 @@ class MoneyRebootBrowserSmoke(unittest.TestCase):
         expect(self.page.get_by_role("heading", level=1)).to_have_text("Give your money a fresh start.")
         expect(self.page.locator("main")).to_contain_text("$6.99")
         expect(self.page.locator("main")).to_contain_text("$11.99")
-        expect(self.page.locator("main")).to_contain_text("No paid subscription is available yet.")
+        offer=self.page.locator("#founding")
+        for disclosure in ["First 100 paying families", "$2.99", "$35.88 over 12 months", "Billing ends after 12 monthly payments.", "A trial doesn’t reserve a place."]:
+            expect(offer).to_contain_text(disclosure)
+        expect(self.page.locator("main")).to_contain_text("You pay only if you subscribe.")
         self.assertEqual(0, self.page.locator("form, input").count())
         expect(self.page.get_by_role("link", name="Explore Academy")).to_have_attribute("href", "index.html?preview=academy")
         expect(self.page.locator('meta[property="og:image"]')).to_have_attribute("content", "https://mymoneyreboot.com/brand/social-preview.jpg")
