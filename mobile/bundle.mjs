@@ -1,6 +1,6 @@
 // Build locally from the exact member release. No downloaded executable UI,
 // public tour, checkout, demo account, Plaid endpoints or cached member data.
-import { readFile, writeFile, mkdir, rm, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm, copyFile, readdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { build } from 'esbuild';
 import { workspace } from '../scripts/workspace-release.mjs';
@@ -42,7 +42,10 @@ for (const name of ['app.html', ...pages, 'privacy.html', 'terms.html']) {
   html = html.replace(/<link rel="stylesheet" href="billing\/stripe_beta_ui[^"]+">/g, '');
   html = html
     .replaceAll('href="welcome.html"', 'href="index.html"')
-    .replaceAll('href="https://mymoneyreboot.com/app.html"', 'href="index.html"')
+    .replace(
+      'sign in at <a href="https://mymoneyreboot.com/app.html">Money Reboot</a>',
+      'sign in to Money Reboot in a web browser'
+    )
     .replace(/<a href="preview-privacy.html#[^"]+">[^<]+<\/a>/g, '');
   if (name === 'privacy.html')
     html = html.replace(
@@ -101,7 +104,35 @@ auth = replace(
   'if(mode==="signup")return;\nif(mode==="login")result=await client.auth.signInWithPassword'
 );
 auth = replace(auth, /else if\(mode==="signup"\)result=await client.auth.signUp.*?;/, '');
+auth = replace(auth, 'ACCOUNT BETA', 'MEMBER ACCOUNT');
+auth = replace(auth, 'Log In / Sign Up', 'Sign in');
 await write('auth.js', auth);
+const controls = await read('account-privacy.js');
+await write(
+  'account-privacy.js',
+  replace(
+    controls,
+    'Download or delete your saved plan while your membership is active.',
+    'Delete a saved plan here. Download backups from the web app while your membership is active.'
+  )
+);
+const cloud = await read('cloud/cloud_workspace.mjs');
+await write(
+  'cloud/cloud_workspace.mjs',
+  replace(
+    cloud,
+    /Download the last saved account plan.*?manage billing\./,
+    'Delete your saved plan here or use the web app to download a copy. Deleting a plan keeps your account and subscription.'
+  ).replace('id="mr-cloud-export"', 'hidden inert id="mr-cloud-export"')
+);
+// Keep modules on a recognized JS MIME type even on older iOS versions.
+const nativeName = (file) => file.replaceAll('.mjs', '.module.js');
+for (const path of await readdir('www', { recursive: true })) {
+  if (!/\.(mjs|js|html)$/.test(path) || path.includes('supabase-2.117.1')) continue;
+  const code = await readFile('www/' + path, 'utf8');
+  if (code.includes('.mjs') || path.endsWith('.mjs')) await write(nativeName(path), nativeName(code));
+  if (path.endsWith('.mjs')) await rm('www/' + path);
+}
 await copyFile('device.css', 'www/device.css');
 await build({
   entryPoints: ['device.mjs'],

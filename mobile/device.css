@@ -51,3 +51,9 @@ html[data-locked] body #beta-access {
     gap: 10px;
   }
 }
+/* Web exports require a private destination picker before mobile support. */
+[onclick^='exportData('],
+[onclick^='exportCSV('],
+#mr-cloud-export {
+  display: none !important;
+}

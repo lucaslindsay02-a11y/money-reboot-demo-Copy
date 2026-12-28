@@ -11,18 +11,21 @@ test('native build starts locked with no storefront or downloaded editor', () =>
   assert.match(html, /Content-Security-Policy/);
   assert.match(access, /money_reboot_workspace_access/);
   assert.match(access, /getUser\(session.access_token\)/);
-  assert.match(access, /import\('\.\/native-editor.mjs'\)/);
+  assert.match(access, /import\('\.\/native-editor.module.js'\)/);
   assert.doesNotMatch(access, /data\.source|\.signUp|checkout|billing|trial\.html/);
   assert.doesNotMatch(read('auth.js'), /auth\.signUp|detectSessionInUrl:true/);
   assert.match(read('auth.js'), /storage:sessionStorage/);
   assert.match(read('account-privacy.js'), /Request account deletion/);
   assert.match(read('privacy.html'), /On this phone/);
+  assert.doesNotMatch(read('terms.html'), /href="https:\/\/mymoneyreboot.com\/app.html"/);
+  assert.match(read('cloud/cloud_workspace.module.js'), /hidden inert id="mr-cloud-export"/);
+  assert.match(read('beta-assets/native-editor.module.js'), /customer\.module\.js/);
   for (const path of [
     'trial.html',
     'beta.html',
     'billing',
     'bank-link-test.html',
-    'beta-assets/member-billing.mjs',
+    'beta-assets/member-billing.module.js',
     'activate.html',
     'bank-sandbox-qa.html',
   ])

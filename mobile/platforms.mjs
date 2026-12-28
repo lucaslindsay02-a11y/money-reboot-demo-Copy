@@ -19,6 +19,12 @@ await change(
   'android:allowBackup="true"',
   'android:allowBackup="false" android:usesCleartextTraffic="false"'
 );
+// The weekly check-in is approximate and never needs special alarm access.
+await change(
+  a + 'AndroidManifest.xml',
+  '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+  '<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />'
+);
 await change(
   a + 'java/com/mymoneyreboot/app/MainActivity.java',
   'extends BridgeActivity {}',
