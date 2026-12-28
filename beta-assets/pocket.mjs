@@ -1,3 +1,4 @@
+import { mountFirstPlan } from './first-plan.mjs';
 // Progressive enhancements for the member entry. All writes stay with the editor.
 (() => {
   'use strict';
@@ -175,6 +176,7 @@
       observer.disconnect();
       $('#mr-top-account-bar').after(installButton());
       mountTabs();
+      mountFirstPlan(installButton);
     }
     ready();
   });

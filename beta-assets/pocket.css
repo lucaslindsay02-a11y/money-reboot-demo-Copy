@@ -183,7 +183,7 @@ html[data-mode=app] body>dialog#pocket-setup[open] {
   html[data-pocket] body main .pocket-entry[aria-expanded=true]{color:#d4eee1;background:transparent;border-color:transparent;text-align:left;margin:0;padding:0}
   html[data-pocket] body main section:has(>#tx) {padding:14px}
   html[data-pocket] body #mr5-expense-dialog :is(#mr5-close,#expense-choices button) {min-height:44px;min-width:44px}
-  html[data-mode=app] body dialog[open]:not(#pocket-setup) {max-height:calc(var(--pocket-vh,100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);overscroll-behavior:contain;overflow-y:auto}
+  html[data-mode=app] body dialog[open]:not(#pocket-setup,#first-plan) {max-height:calc(var(--pocket-vh,100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);overscroll-behavior:contain;overflow-y:auto}
   html[data-mode=app] body dialog[open] :is(select,input) {max-width:100%;min-width:0}
   html[data-pocket-typing] body #pocket-bar {display:none}
   html[data-pocket-typing] body.mr-nav-ready header{position:static}

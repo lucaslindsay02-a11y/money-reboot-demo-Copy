@@ -260,7 +260,7 @@ async function loadForAccount(id,attempt) {
     }
   }
 }
-async function createWorkspace(copyDemo, sample=false) {
+async function createWorkspace(copyDemo, sample=false, firstPlan=null) {
   if ((manual && (copyDemo || sample)) || !ready || !store || exists || active || busy) return;
   if (copyDemo && !consent.checked) return;
   if (copyDemo && !window.confirm("Upload a copy of your fictional browser demo records to Future Planner? Real financial information is not permitted in this beta.")) return;
@@ -274,12 +274,28 @@ async function createWorkspace(copyDemo, sample=false) {
     candidate.budget[month]={Food:600,Transport:150};
     candidate.sampleChecking={month,choices:[null,null,null]};
   }
+  // First-run setup is a single insert. Never use the browser demo, seed
+  // a blank document first or let a stale dialog update another plan.
+  if(firstPlan){
+    if(!manual || copyDemo || sample || !accountId || store.getRevision()!==null ||
+       firstPlan.context!==contextVersion || document.documentElement.hasAttribute("data-locked") ||
+       window.moneyRebootRecoveryPending?.())return false;
+    const {month,tx,limits}=firstPlan;
+    if(month!==$("#month").value || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ||
+       !Array.isArray(tx) || tx.length>2 || !limits || Object.keys(limits).length>1)return false;
+    try {
+      candidate.tx=tx;
+      if(Object.keys(limits).length)candidate.budget[month]=limits;
+      candidate=prepareManualTransactionIds(validatedPlan(candidate),{rekey:true}).document;
+    }catch(_){return false;}
+  }
   const attempt=epoch;
   busy=true;status("Creating your saved plan…");
   try {
     await store.save(candidate);
     if (attempt!==epoch) return;
     enterCloud(candidate);
+    if(firstPlan){status("Your first plan is saved.");return true;}
     status(manual?"Your empty plan is ready.":sample?"Fictional starter plan saved.":copyDemo ? "Fictional demo copied to Future Planner.":"Blank saved plan created. Your local demo is preserved.");
   } catch(_) {
     if (attempt===epoch) status("Could not confirm workspace creation. Reload to check whether it was saved before trying again.");
@@ -463,6 +479,7 @@ window.moneyRebootCloud = {
   savedPlan,
   betaState:()=>({ready,active,exists,busy,dirty,needsIdentityUpgrade,signedIn:!!accountId}),
   startBlank:()=>createWorkspace(false),
+  startGuided:initial=>initial ? createWorkspace(false,false,initial) : false,
   startSample:()=>createWorkspace(false,true),
   saveDraft:saveCloud,
   openSaved:openCloud,

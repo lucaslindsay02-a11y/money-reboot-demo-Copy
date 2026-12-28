@@ -210,8 +210,8 @@ class PublicTour(unittest.TestCase):
             return {data:{tier:window.fixtureTier,owner:user.id,trial:window.fixtureTier==='trial'?{state:window.trialStatus||'trial',ends_at:'2030-01-01T00:00:00Z',checkout_open:false}:null,ttl:window.fixtureTtl||60,source:window.fixtureSource}};
           },from(table){if(window.planStore&&table==='money_reboot_documents')return window.planStore(user.id);return {
             select(){return this},eq(){return this},setHeader(){return this},
-            async maybeSingle(){return {data:null}},insert(row){this.row=row;return this},
-            async single(){return {data:{...this.row,revision:1,created_at:'2026-12-01T00:00:00Z'}}}
+            async maybeSingle(){return {data:null}},insert(row){this.row=row;(window.fixtureWrites??=[]).push(row);return this},
+            async single(){if(window.fixtureFailCreate)return {error:true};return {data:{...this.row,revision:1,created_at:'2026-12-01T00:00:00Z'}}}
           }}})};
           window.verifyFixture=(tier='beta',id='test')=>{user.id=id;window.fixtureTier=tier;session={user,access_token:'fixture'};verified=true;events.forEach(fn=>fn('SIGNED_IN',session))};
         """))
@@ -279,6 +279,7 @@ class PublicTour(unittest.TestCase):
         self.fixture()
         p.goto(BASE+'/app.html')
         p.evaluate("verifyFixture('trial')")
+        p.click('#fp-skip')
         expect(p.locator('#trial-info')).to_contain_text('Plus + Family')
         expect(p.locator('#trial-info')).to_contain_text('Free until')
         expect(p.locator('#family-trial')).to_have_attribute("href","family-learning.html?access=trial")
@@ -313,6 +314,7 @@ class PublicTour(unittest.TestCase):
         p.set_viewport_size({"width":375,"height":820})
         p.goto(BASE+'/app.html')
         p.evaluate("verifyFixture('founding')")
+        p.click('#fp-skip')
         expect(p.locator('#trial-info')).to_contain_text('Plus + Family · Founding family')
         expect(p.locator('#trial-info')).not_to_contain_text('Free until')
         expect(p.locator('#family-trial')).to_be_visible()
@@ -331,6 +333,7 @@ class PublicTour(unittest.TestCase):
         p.set_viewport_size({'width':375,'height':812})
         p.goto(BASE+'/app.html')
         p.evaluate("verifyFixture('founding')")
+        p.click('#fp-skip')
         bank=p.get_by_role('button',name='Bank connections',exact=True)
         sheet=p.locator('#plus-sheet')
         bank.click()
@@ -371,6 +374,7 @@ class PublicTour(unittest.TestCase):
         p.set_viewport_size({'width':390,'height':844})
         p.goto(BASE+'/app.html')
         p.evaluate("verifyFixture('founding')")
+        p.click('#fp-skip')
         launch=p.locator('.coach-launch')
         expect(launch).to_be_disabled()
         p.click('#beta-plan')
@@ -448,6 +452,7 @@ class PublicTour(unittest.TestCase):
         for tier in ['trial','plus','basic']:
             p.goto(BASE+'/app.html')
             p.evaluate('(tier)=>verifyFixture(tier)',tier)
+            p.click('#fp-skip')
             expect(p.locator('#beta-plan')).to_be_enabled()
             p.click('#beta-plan')
             expect(p.get_by_role('button',name='Bank connections',exact=True)).to_have_count(0)
@@ -508,6 +513,96 @@ class PublicTour(unittest.TestCase):
         expect(pin).to_be_hidden()
         expect(sheet).to_have_count(0)
 
+    def test_first_plan_walkthrough(self):
+        p=self.p
+        self.fixture()
+        p.set_viewport_size({"width":375,"height":812})
+        calls=[]
+        p.on("request",lambda r:calls.append(r.url))
+        p.goto(BASE+'/app.html')
+        expect(p.locator('#first-plan')).to_have_count(0)
+        p.evaluate("verifyFixture('trial')")
+        guide=p.locator('#first-plan')
+        expect(guide).to_be_visible()
+        expect(p.locator('#fp-title')).to_contain_text('Welcome')
+        self.assertTrue(p.evaluate("document.querySelector('#first-plan').matches(':modal')"))
+        p.click('#fp-skip')
+        expect(guide).to_have_count(0)
+        p.click('#first-reopen')
+        p.click('#fp-next')
+        p.fill('#fp-amount','0')
+        p.click('#fp-next')
+        expect(p.locator('#fp-error')).to_contain_text('greater than')
+        p.fill('#fp-amount','1,800.50')
+        p.fill('#fp-date','2001-02-03')
+        p.click('#fp-next')
+        expect(p.locator('#fp-error')).to_contain_text('date')
+        month=p.locator('#month').input_value()
+        p.fill('#fp-date',month+'-01')
+        p.click('#fp-next')
+        p.fill('#fp-amount','360.10')
+        expect(p.locator('#fp-hint')).to_contain_text('20%')
+        p.click('#fp-next')
+        expect(guide).to_contain_text('Bank linking is off')
+        p.fill('#fp-amount','38.75')
+        expect(p.locator('#fp-hint')).to_contain_text('$321.35')
+        p.select_option('#fp-category','Transport')
+        expect(p.locator('#fp-hint')).not_to_contain_text('$321.35')
+        p.click('#fp-next')
+        expect(p.locator('#fp-total')).to_have_text('$1,761.75')
+        p.locator('.fp-row').first.click()
+        p.fill('#fp-amount','bad')
+        p.click('#fp-back')
+        expect(p.locator('#fp-total')).to_have_text('$1,761.75')
+        p.locator('.fp-row').last.click()
+        p.fill('#fp-amount','37.25')
+        p.click('#fp-next')
+        expect(p.locator('#fp-total')).to_have_text('$1,763.25')
+        self.assertFalse(p.evaluate("!!window.fixtureWrites"))
+        self.assertEqual(p.evaluate("data.tx.length"),0)
+        self.assertNotIn('37.25',p.evaluate('JSON.stringify([localStorage,sessionStorage])'))
+        p.click('#fp-next')
+        expect(p.locator('#fp-title')).to_contain_text('Your plan is ready')
+        writes=p.evaluate('window.fixtureWrites')
+        self.assertEqual(len(writes),1)
+        doc=writes[0]['payload']
+        self.assertEqual(doc['budget'],{month:{'Food':360.10}})
+        self.assertEqual([(x['type'],x['amount'],x['category']) for x in doc['tx']],
+                         [('Income',1800.50,'Other'),('Expense',37.25,'Transport')])
+        self.assertEqual(doc['tx'][0]['date'],month+'-01')
+        self.assertFalse(any('plaid' in u or 'money-reboot-bank' in u for u in calls))
+        p.click('#fp-next')
+        expect(guide).to_have_count(0)
+        expect(p.locator('#pocket-bar')).to_be_visible()
+        expect(p.locator('#metrics')).to_contain_text('$1,763.25')
+        self.assertFalse(p.evaluate("moneyRebootCloud.betaState().dirty"))
+        p.evaluate("moneyRebootCloud.startGuided({tx:[],limits:{}})")
+        self.assertEqual(p.evaluate('fixtureWrites.length'),1)
+
+    def test_setup_skips_and_save_failure(self):
+        self.fixture()
+        p=self.p
+        p.goto(BASE+'/app.html')
+        p.evaluate("window.fixtureFailCreate=true;verifyFixture('basic')")
+        p.click('#fp-next')
+        p.click('#fp-later')
+        p.click('#fp-later')
+        p.select_option('#fp-category','Housing')
+        p.fill('#fp-amount','35')
+        p.click('#fp-next')
+        expect(p.locator('#fp-total')).to_have_text('-$35.00')
+        p.locator('.fp-row').last.click()
+        p.click('#fp-later')
+        expect(p.locator('#fp-total')).to_have_text('Empty plan')
+        p.click('#fp-next')
+        expect(p.locator('#fp-error')).to_contain_text('couldn’t confirm')
+        self.assertEqual(p.evaluate('fixtureWrites[0].payload.tx'),[])
+        self.assertFalse(p.evaluate('moneyRebootCloud.betaState().active'))
+        expect(p.locator('#fp-next')).to_contain_text('Reload')
+        p.evaluate("window.moneyRebootAuthClient.auth.signOut()")
+        expect(p.locator('#first-plan')).to_have_count(0)
+        expect(p.locator('#beta-access')).to_be_visible()
+
     def test_pocket_plan(self):
         p=self.p
         self.fixture()
@@ -516,6 +611,7 @@ class PublicTour(unittest.TestCase):
         bar=p.locator('#pocket-bar')
         expect(bar).to_be_hidden()
         p.evaluate("verifyFixture('basic')")
+        p.click('#fp-skip')
         expect(p.locator('#beta-plan')).to_be_enabled()
         expect(bar).to_be_hidden()
         p.click('#beta-plan')
@@ -650,6 +746,7 @@ class PublicTour(unittest.TestCase):
         expect(p.locator('#member-manage')).to_be_visible()
         expect(p.locator('#member-billing')).not_to_contain_text('Basic')
         p.evaluate("verifyFixture('basic')")
+        p.click('#fp-skip')
         expect(p.locator('#mr-top-account-actions #member-manage')).to_be_visible()
         expect(p.locator('#beta-plan')).to_be_enabled()
         p.click('#beta-plan')
@@ -668,6 +765,7 @@ class PublicTour(unittest.TestCase):
         state.update(founding=True)
         p.goto('https://mymoneyreboot.com/app.html')
         p.evaluate("verifyFixture('founding')")
+        p.click('#fp-skip')
         p.once("dialog",lambda dialog: dialog.accept())
         p.locator('#member-stop').click()
         expect(p.locator('#member-stop')).to_contain_text('No renewal')
@@ -736,6 +834,7 @@ class PublicTour(unittest.TestCase):
         def login(owner):
             p.goto(BASE+'/app.html?preview=budget')
             p.evaluate("owner=>verifyFixture('basic',owner)",owner)
+            if owner not in accounts: p.click('#fp-skip')
             expect(p.locator('#beta-home')).to_be_visible()
             expect(p.locator('#beta-review,.mr-plus-offer:visible,#start-guide')).to_have_count(0)
             expect(p.locator('#ess-example-bills')).to_be_hidden()
@@ -769,6 +868,7 @@ class PublicTour(unittest.TestCase):
         self.assertIn('Private demo marker',p.evaluate("localStorage.getItem('mr-customer-demo-v1')"))
         login("alice")
         expect(p.locator('#metrics')).to_contain_text('$4,100')
+        expect(p.locator('#first-plan')).to_have_count(0)
         self.assertEqual(p.evaluate("data.budget[document.querySelector('#month').value].Housing"),1230)
         p.set_viewport_size({"width":375,"height":820})
         login("bob")
@@ -789,6 +889,7 @@ class PublicTour(unittest.TestCase):
         p.goto(BASE+'/app.html')
         p.evaluate("verifyFixture('basic','bob')")
         expect(p.locator('#metrics')).to_contain_text('$7.25')
+        expect(p.locator('#first-plan')).to_have_count(0)
         expect(p.locator('#pocket-bar')).to_be_visible()
         self.assertTrue(p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
         self.assertFalse(any('plaid' in u or 'money-reboot-bank' in u for u in requests))
@@ -821,6 +922,7 @@ class PublicTour(unittest.TestCase):
         expect(p.locator('#metrics')).to_be_visible()
         expect(p.locator('#metrics')).to_be_hidden()
         expect(p.locator('#beta-access')).to_be_visible()
+        expect(p.locator('#first-plan')).to_have_count(0)
 
     def test_income_shares(self):
         p=self.p

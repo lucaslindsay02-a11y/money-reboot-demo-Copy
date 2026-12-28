@@ -6,7 +6,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PUBLIC_FILES = Object.freeze([
-  "app.webmanifest", "app-worker.js", "beta-assets/pocket.js", "beta-assets/pocket.css",
+  "app.webmanifest", "app-worker.js", "beta-assets/pocket.mjs", "beta-assets/pocket.css",
+  "beta-assets/first-plan.mjs", "beta-assets/first-plan.css",
   "brand/app-180.png", "brand/app-192.png", "brand/app-512.png", "brand/maskable-512.png",
   "app.html", "beta-assets/member-billing.mjs", "income-shares.js", "income-shares.css", "tour.css", "tour.js", "beta-assets/access.css", "beta-assets/access.js",
   "beta.html", "beta-assets/customer.mjs", "beta-assets/manual.mjs", "beta-assets/start.mjs", "beta-assets/overview.mjs", "beta-assets/expense.mjs", "beta-assets/checking.mjs", "beta-assets/customer.css", "beta-assets/supabase-2.117.1.js", "beta-assets/LICENSE.txt", "activate.html", "beta-assets/activate.mjs",
@@ -56,7 +57,8 @@ function phoneEntry(html) {
 <link rel="apple-touch-icon" sizes="180x180" href="/brand/app-180.png">
 <link rel="icon" type="image/png" href="/brand/app-192.png">
 <link rel="stylesheet" href="beta-assets/pocket.css?v=1">
-<script defer src="beta-assets/pocket.js?v=1"></script>`);
+<link rel="stylesheet" href="beta-assets/first-plan.css?v=1">
+<script type="module" src="beta-assets/pocket.mjs?v=1"></script>`);
 }
 
 const projectRoot = fileURLToPath(new URL("..", import.meta.url));

@@ -1,0 +1,107 @@
+/* Device setup uses one focusable screen. Respect the cutouts, browser bars,
+   zoom and keyboard without hiding the controls on short screens. */
+html:has(#first-plan[open]) {overflow:hidden}
+#first-plan:not([open]),#first-reopen[hidden] {display:none!important}
+#first-plan::backdrop {background:#040d09de;backdrop-filter:blur(16px)}
+html[data-mode=app] #first-plan[open] {
+  position:fixed;inset:0;margin:auto;display:block;padding:0;
+  width:min(485px,100vw);max-width:none;height:min(824px,94dvh);max-height:none;
+  color:#eefff7;background:radial-gradient(ellipse 85% 43% at 50% 17%,#14493c80,transparent),#081711;
+  border:1px solid #315e4c;border-radius:32px;
+  font:16px/1.48 system-ui,sans-serif;overflow:auto;overscroll-behavior:contain;
+  box-shadow:0 25px 90px #0006;isolation:isolate
+}
+#first-plan .fp-wrap {box-sizing:border-box;display:flex;flex-direction:column;min-height:100%;padding:12px clamp(20px,6vw,34px) 24px}
+#first-plan .fp-head{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#89efbf;min-height:48px}
+#first-plan .fp-head>span{color:#b7cebf;font-size:14px;font-weight:550}
+#first-plan .fp-head strong{font-size:17px;letter-spacing:-.65px;font-weight:750}
+#first-plan button {display:block;margin:0;min-height:46px;border:0;background:none;box-shadow:none;color:#baebd2;font:610 15px/1.3 system-ui;padding:10px 0;cursor:pointer}
+#first-plan button:disabled {opacity:.63}
+#first-plan .fp-steps{display:flex;gap:6px;margin:5px 0 12px}
+#first-plan .fp-steps i {height:4px;background:#254336;border-radius:4px;flex:1}
+#first-plan .fp-steps i.filled {background:#65f1ae}
+#first-plan #fp-form{flex:1;display:flex;flex-direction:column;margin:0;gap:16px;width:100%;padding:0}
+#first-plan .fp-body {flex:1;display:flex;flex-direction:column;justify-content:center;min-width:0}
+#first-plan .fp-art {display:grid;place-items:center;margin:0 auto 10px;width:100%;height:clamp(80px,16dvh,150px)}
+#first-plan .fp-art svg {width:100%;height:inherit;filter:drop-shadow(0 8px 22px #4affae22)}
+#first-plan #fp-title {font:760 clamp(29px,7.9vw,36px)/1.07 system-ui;letter-spacing:-.046em;margin:0 0 12px;outline:none;text-wrap:balance;color:#f3fff9}
+#first-plan #fp-copy {color:#bfd7cc;font-size:16px;line-height:1.52;margin:0 0 8px;text-wrap:pretty}
+#first-plan[data-step="0"] {text-align:center}
+#first-plan[data-step="0"] #fp-title {font-size:clamp(34px,10vw,48px);margin-bottom:18px}
+#first-plan #fp-title span {display:block;color:#87f8bd}
+#first-plan[data-step="0"] #fp-copy {font-size:clamp(16px,4.5vw,19px);margin:0 auto;max-width:32ch}
+#first-plan[data-step="0"] .fp-art {height:clamp(164px,33dvh,280px);margin-bottom:clamp(18px,4vh,40px)}
+.fp-orbit {width:min(100%,27dvh);position:relative;display:grid;place-items:center;aspect-ratio:1}
+.fp-orbit:before,.fp-orbit:after,.fp-orbit i {content:"";position:absolute;inset:0;pointer-events:none;border:1px solid #6de7b545;border-radius:50%}
+.fp-orbit:before {inset:-11%;opacity:.46}
+.fp-orbit:after {inset:10%;background:radial-gradient(#95ffdb55,transparent 69%);box-shadow:0 0 80px #43d7953b,inset 0 0 24px #7cfabc1a}
+.fp-orbit i:before {content:"";position:absolute;background:#9fffd1;box-shadow:0 0 14px #31ffb9;height:8px;width:8px;left:calc(50% - 4px);top:-4px;border-radius:50%}
+.fp-orbit i:first-child{transform:rotate(45deg)}
+.fp-orbit i:nth-child(2){transform:rotate(240deg);inset:10%}
+.fp-orbit img {z-index:1;width:54%;height:auto;border:1px solid #66e6af7a;border-radius:26%;box-shadow:0 18px 36px #031d13a6,0 0 38px #56eeb035}
+#first-plan .fp-note {margin:24px auto 0;max-width:33ch;color:#9dbaa9;font-size:14px}
+#first-plan label {display:block;font-size:14px;color:#e0f3ea;font-weight:650;margin:16px 0 7px}
+#first-plan :is(select,input) {display:block;box-sizing:border-box;flex:none;min-width:0;width:100%;max-width:100%;height:54px;padding:10px 14px;margin:0;color:#f2fff6;border:1px solid #3a6a52;border-radius:14px;background:#10281f;box-shadow:none;font:560 16px system-ui;color-scheme:dark}
+#first-plan .fp-money {position:relative}
+#first-plan .fp-money span {position:absolute;top:50%;left:16px;transform:translateY(-50%);font:630 23px system-ui;color:#85f3bd}
+html[data-mode=app] body #first-plan #fp-amount {padding-left:39px;font-size:26px!important;font-weight:650;height:62px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#first-plan input::placeholder {color:#9ab7a6}
+#first-plan input[aria-invalid=true] {border-color:#ffb297}
+#first-plan #fp-hint {margin-top:12px;min-height:22px;font-size:14px;line-height:1.45;color:#a1ebc8}
+#first-plan #fp-error {font-size:15px;color:#ffc29e;margin:0 0 12px}
+#first-plan #fp-error:empty {display:none}
+#first-plan .fp-actions {display:grid;gap:5px;align-items:center}
+#first-plan #fp-next {width:100%;display:block;border-radius:16px;min-height:55px;background:#6ff2b2;color:#062b1b;font-weight:740;font-size:17px;padding:14px 12px}
+#first-plan button.pocket-pin{margin-top:6px;padding:9px 12px;font-size:15px}
+#first-plan :is(input,select,button):focus-visible {outline:3px solid #a0ffd0;outline-offset:3px}
+#first-plan #fp-rows {margin:12px 0}
+#first-plan .fp-row {width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;font-size:15px;color:#eafff1;border-bottom:1px solid #2b493c;border-radius:0;min-height:54px}
+#first-plan .fp-row b {color:#91efbf;text-align:right;max-width:54%;overflow-wrap:anywhere}
+#first-plan .fp-result {background:#103629;border:1px solid #2a644a;border-radius:18px;padding:16px 18px;color:#cff8e2;font-size:14px}
+#first-plan #fp-total {display:block;margin:2px 0 6px;line-height:1.15;font-size:30px;letter-spacing:-1px;color:#88ffc1;overflow-wrap:anywhere}
+#first-plan #fp-total.fp-negative {color:#ffc29e}
+#first-plan .fp-result small {display:block;color:#c3d7cd;font-size:13px}
+#first-plan .fp-lessons p {margin:0;padding:14px 0;border-bottom:1px solid #2a4539;color:#c2d8cc;font-size:15px}
+#first-plan .fp-lessons b {display:block;color:#95ffc6;margin-bottom:3px;font-size:16px}
+@media(max-width:600px),(max-height:600px){
+  html[data-mode=app] #first-plan[open]{width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0}
+  #first-plan .fp-wrap {max-width:520px;margin:auto;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+}
+@media(max-height:735px){
+  #first-plan .fp-art {height:86px;margin:0 auto 8px}
+  #first-plan[data-step="0"] .fp-art {height:32dvh}
+  #first-plan[data-step="4"] .fp-art {display:none}
+  #first-plan .fp-lessons p {padding:8px 0}
+  #first-plan label {margin-top:10px}
+  #first-plan #fp-title {font-size:28px}
+  #first-plan #fp-copy {font-size:15px}
+  #first-plan #fp-form {gap:10px}
+}
+@media(max-height:630px){
+  #first-plan:not([data-step="0"]) .fp-art {display:none}
+  #first-plan .fp-steps{margin:0 0 16px}
+  #first-plan .fp-note{margin-top:12px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #first-plan .fp-body {animation:fp-appear .38s cubic-bezier(.2,.72,.23,1)}
+  #first-plan .fp-orbit i {animation:fp-orbit 16s linear infinite}
+  #first-plan .fp-orbit i:nth-child(2) {animation-direction:reverse;animation-duration:11s}
+  #first-plan .fp-check {stroke-dasharray:90;animation:fp-draw .62s ease-out}
+  #first-plan .fp-float {animation:fp-lift .6s ease-out}
+}
+@keyframes fp-appear {from{opacity:0;transform:translateY(13px)}}
+@keyframes fp-draw {from{stroke-dashoffset:90}}
+@keyframes fp-lift {from{translate:0 9px}}
+@keyframes fp-orbit {to{rotate:360deg}}
+
+#first-plan button.pocket-pin{display:flex;align-items:center;justify-content:center;gap:8px}
+#first-plan[data-step="3"] .fp-art {height:clamp(68px,11dvh,104px)}
+#first-plan[data-step="3"] label {margin-top:11px}
+@media(max-height:770px){#first-plan[data-step="3"] .fp-art {display:none}}
+@media(max-height:690px){
+  #first-plan[data-step="3"] :is(select,input){height:48px}
+  #first-plan[data-step="3"] .fp-head{min-height:40px}
+  #first-plan[data-step="3"] #fp-hint {margin-top:8px}
+  #first-plan[data-step="3"] label {margin:6px 0 4px}
+  #first-plan[data-step="3"] #fp-title{margin-bottom:8px}
+}
