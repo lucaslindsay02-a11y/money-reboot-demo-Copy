@@ -1,0 +1,7 @@
+/www/
+/ios/
+/android/
+/build/
+*.keystore
+*.jks
+*.mobileprovision

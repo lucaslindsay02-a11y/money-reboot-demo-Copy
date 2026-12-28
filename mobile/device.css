@@ -1,0 +1,53 @@
+html {
+  -webkit-tap-highlight-color: transparent;
+  scroll-padding-block: 1rem 6rem;
+}
+body {
+  overscroll-behavior-y: none;
+}
+body input:not([type='checkbox']),
+body select,
+body textarea {
+  font-size: max(16px, 1em) !important;
+}
+html[data-locked] body #beta-access {
+  margin: clamp(0px, 7vh, 72px) auto 24px;
+}
+#beta-access img {
+  margin-inline: auto;
+}
+.phone-options,
+.phone-privacy {
+  font: 16px/1.5 system-ui;
+  color: #d1e6db;
+  border-top: 1px solid #426251;
+  padding-top: 12px;
+}
+.phone-options summary {
+  padding: 10px 0;
+  font-weight: 650;
+  color: #82edb8;
+}
+.phone-options button,
+.phone-options p {
+  margin: 10px 0;
+}
+.phone-privacy {
+  width: min(660px, 90%);
+  background: #113125;
+  padding: 1.25rem;
+  margin: 16px auto;
+  border-radius: 18px;
+}
+.phone-privacy h2,
+.phone-privacy p {
+  color: inherit;
+}
+@media (max-width: 540px) {
+  html[data-locked] body {
+    padding: 14px !important;
+  }
+  #beta-access #mr-account-menu {
+    gap: 10px;
+  }
+}

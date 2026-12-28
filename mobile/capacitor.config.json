@@ -1,0 +1,9 @@
+{
+  "appId": "com.mymoneyreboot.app",
+  "appName": "Money Reboot",
+  "webDir": "www",
+  "backgroundColor": "#07140f",
+  "loggingBehavior": "none",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false },
+  "ios": { "contentInset": "automatic", "allowsLinkPreview": false }
+}
