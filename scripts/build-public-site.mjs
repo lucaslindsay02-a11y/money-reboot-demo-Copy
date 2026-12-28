@@ -59,7 +59,7 @@ function phoneEntry(html) {
 <link rel="icon" type="image/png" href="/brand/app-192.png">
 <link rel="stylesheet" href="beta-assets/pocket.css?v=2">
 <link rel="stylesheet" href="beta-assets/first-plan.css?v=1">
-<script type="module" src="beta-assets/pocket.mjs?v=2"></script>
+<script type="module" src="beta-assets/pocket.mjs?v=3"></script>
 <script type="module" src="beta-assets/bank/return.mjs"></script>`);
 }
 

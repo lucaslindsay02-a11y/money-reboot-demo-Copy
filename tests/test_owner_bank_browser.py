@@ -174,7 +174,9 @@ class BankPage(unittest.TestCase):
         self.assertFalse(calls)
         page.evaluate("verifyFixture('plus')")
         welcome = page.locator('#first-plan .bank-entry')
-        expect(welcome).to_be_in_viewport(ratio=0.95)
+        # The hosted check fetches the full signed editor before the invitation check.
+        load_time = 30000 if os.environ.get('MONEY_BANK_CHECK_HOSTED') == '1' else 8000
+        expect(welcome).to_be_in_viewport(ratio=0.95, timeout=load_time)
         screen('welcome')
         page.locator('#fp-skip').tap()
         link = page.locator('main > .bank-entry')
@@ -201,7 +203,7 @@ class BankPage(unittest.TestCase):
             expect(page.locator('.bank-entry')).to_have_count(0)
         state = 'unavailable'
         page.goto(ORIGIN+'/app.html')
-        with page.expect_response('**/money-reboot-owner-bank'):
+        with page.expect_response('**/money-reboot-owner-bank', timeout=load_time):
             page.evaluate("verifyFixture('trial')")
         page.locator('#fp-skip').tap()
         expect(page.locator('.bank-entry')).to_have_count(0)

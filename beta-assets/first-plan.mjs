@@ -282,7 +282,9 @@ export function mountFirstPlan(installButton) {
           monthName +
           ', after taxes. You can add more later.',
         'Choose a category and how much you want to spend on it in ' + monthName + '.',
-        'Add a purchase from this month by hand or skip this step. Your budget uses manual entries.',
+        document.querySelector('main > .bank-entry')
+          ? 'Bank previews stay separate from your plan. Add a purchase from this month by hand or skip this step.'
+          : 'Bank linking is off for now. Add a purchase from this month by hand or skip this step.',
         'Tap a row to edit. After you save this plan, future changes save automatically.',
         'Your ' + monthName + ' plan is saved. Here’s how to keep it up to date.',
       ][step];
