@@ -11,7 +11,15 @@ class Waitlist(unittest.TestCase):
             browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
             page = browser.new_page()
             calls = []
-            page.on("request", lambda r: calls.append(r.method) if "/functions/v1/" in r.url else None)
+            # The only expected request is the public yes/no availability check.
+            # Intercept every function, including unexpected signups, before it leaves the browser.
+            offer = "https://abgkkvkcslezrmbqxbht.supabase.co/functions/v1/money-reboot-live-billing/offer"
+            def capture(route):
+                r = route.request
+                private = {"authorization", "apikey", "referer", "cookie"} & r.all_headers().keys()
+                calls.append((r.method, r.url, r.post_data, private))
+                route.fulfill(json={"foundingAvailable": True}, headers={"Access-Control-Allow-Origin": "*"})
+            page.route("**/functions/v1/**", capture)
             for query,expected in [
                 ("",""), ("?utm_source=Facebook&fbclid=private","?utm_source=facebook"),
                 ("?utm_source=instagram&utm_campaign=private#activate=bogus","?utm_source=instagram"),
@@ -20,6 +28,7 @@ class Waitlist(unittest.TestCase):
                 page.goto(base+"/waitlist.html"+query,wait_until="commit")
                 expect(page).to_have_url(base+"/trial.html"+expected)
                 expect(page.locator("#request")).to_be_visible()
+                expect(page.locator("#offer")).to_be_visible()
                 expect(page.locator("#email")).to_be_empty()
                 expect(page.locator("#age")).not_to_be_checked()
             for name in ("index","welcome","payday-checklist"):
@@ -27,7 +36,8 @@ class Waitlist(unittest.TestCase):
                 expect(page.locator('a[href^="waitlist.html"]')).to_have_count(0)
                 page.locator('a[href="trial.html"]').first.click()
                 expect(page.locator("#request")).to_be_visible()
-            self.assertEqual(calls, [])
+                expect(page.locator("#offer")).to_be_visible()
+            self.assertEqual(calls, [("GET", offer, None, set())] * 7)
             browser.close()
 
     def test_opt_in(self):
