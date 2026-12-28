@@ -108,7 +108,7 @@ html[data-mode=app] body>dialog#pocket-setup[open] {
   html[data-pocket-more] #pocket-heading {display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
   #pocket-heading h2 {font-size:26px;letter-spacing:-.8px}
   #pocket-heading button {min-height:44px;color:#acffd5;background:#163929;border:0;padding:8px 16px;border-radius:20px}
-  html[data-pocket-more] body>main>:not(#pocket-heading,#beta-home,#mr-top-account-bar,.pocket-pin,#nav,dialog) {display:none!important}
+  html[data-pocket-more] body>main>:not(.bank-entry,#pocket-heading,#beta-home,#mr-top-account-bar,.pocket-pin,#nav,dialog) {display:none!important}
   html[data-pocket-more] #beta-home:not(:has(#trial-info)) {display:none!important}
   html[data-pocket-more] #beta-home #trial-info {padding:2px 0;border:0}
   html[data-pocket-more] #trial-info .plus-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0}
@@ -229,3 +229,25 @@ html[data-mode=app] body>dialog#pocket-setup[open] {
 #mr-cloud-dialog #mr-auto-pref{display:flex;align-items:center;gap:12px;font:570 15px/1.4 system-ui;color:#c7f5da;padding:12px 0 16px;cursor:pointer}
 #mr-cloud-dialog #mr-auto-save{min-height:22px;width:22px;height:22px;flex:none;accent-color:#52e0a3}
 html[data-pocket] body:has(#mr-toast.visible) #pocket-sync{bottom:calc(100% + 104px)}
+
+/* Available only after the independent private banking check. */
+html[data-mode=app] body :is(main,#beta-access,#first-plan) a.bank-entry {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;
+  align-items:center;box-sizing:border-box;padding:14px 16px;margin:10px 0 14px;
+  min-height:60px;text-align:left;text-decoration:none;border-radius:18px;
+  background:linear-gradient(110deg,#caffdc,#6debbb);color:#062b20;
+  font:500 14px/1.32 system-ui;letter-spacing:normal;
+}
+html[data-mode=app] body #beta-access a.bank-entry {margin:0}
+html[data-mode=app] body a.bank-entry strong {font:740 18px/1.25 system-ui;letter-spacing:-.035em;color:#062b20}
+html[data-mode=app] body a.bank-entry span {grid-column:1;color:#184e3a;font:500 13px/1.35 system-ui}
+html[data-mode=app] body a.bank-entry::after {
+  content:"";grid-area:1/2/3/3;width:10px;height:10px;
+  margin-right:4px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)
+}
+html[data-mode=app] a.bank-entry:focus-visible {outline:3px solid white;outline-offset:3px}
+html[data-mode=app] main:has(>.bank-entry) #beta-home>div:first-child>small {display:none}
+html[data-mode=app] #first-plan[data-step="0"]:has(.bank-entry) .fp-art {height:clamp(96px,18dvh,160px);margin-bottom:10px}
+@media(max-height:740px) {
+  html[data-mode=app] #first-plan[data-step="0"]:has(.bank-entry) .fp-art {display:none}
+}

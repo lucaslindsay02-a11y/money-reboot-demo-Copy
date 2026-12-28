@@ -15,18 +15,11 @@
   margin: 10px 0 12px;
   letter-spacing: -0.04em;
 }
-#plus-sheet .bank-pilot dl,
 #plus-sheet .bank-pilot ul {
   margin: 1rem 0;
   padding: 0;
   list-style: none;
 }
-#plus-sheet .bank-pilot dt {
-  font-size: 0.94rem;
-  font-weight: 650;
-  margin-top: 14px;
-}
-#plus-sheet .bank-pilot dd,
 #plus-sheet .bank-pilot p {
   margin: 4px 0 14px;
   font: 400 0.94rem/1.45 system-ui;
@@ -39,9 +32,11 @@
   font: 500 0.94rem/1.45 system-ui;
   color: #edfff6;
   cursor: pointer;
-  margin: 20px 0;
-  padding: 14px 0 0;
-  border-top: 1px solid #285043;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #51846c;
+  border-radius: 14px;
+  background: #15372a;
 }
 #plus-sheet .bank-pilot input {
   margin: 1px 0;
@@ -119,4 +114,17 @@
 }
 #plus-sheet .bank-pilot li .bp-income {
   color: var(--accent);
+}
+#plus-sheet .bank-pilot .bp-step {
+  color: var(--accent);
+  font: 650 0.87rem/1.4 system-ui;
+  margin: 0 0 16px;
+}
+#plus-sheet .bank-pilot .bp-limit {
+  font-weight: 650;
+  color: #ffe2ae;
+}
+#plus-sheet .bank-pilot label:has(:checked) {
+  border-color: var(--accent);
+  background: #193e32;
 }

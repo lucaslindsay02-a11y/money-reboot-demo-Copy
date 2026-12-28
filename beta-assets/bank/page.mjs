@@ -1,4 +1,4 @@
-import { mountBankPilot } from './panel.mjs';
+import { mountBankPilot } from './panel.mjs?v=2';
 const project = 'https://abgkkvkcslezrmbqxbht.supabase.co';
 const recoveryKey = 'money-reboot-password-recovery-v1';
 const $ = (id) => document.getElementById(id);
@@ -7,13 +7,14 @@ const gate = (text, login = false) => {
   active?.abort();
   identity = null;
   $('gate').hidden = false;
+  $('gate-title').textContent = login ? 'Sign in to connect your bank' : 'Bank access unavailable';
   $('notice').textContent = text;
   $('login').hidden = !login;
   $('again').hidden = login;
 };
 const expired = () =>
   gate(
-    'Sign in with your verified Money Reboot account to continue. This private test is restricted to the account owner.',
+    'Use the Money Reboot account invited to this private test. You’ll return here after signing in.',
     true
   );
 function checkSession(s) {
@@ -73,7 +74,9 @@ async function mount() {
       if (!res.ok) throw Error();
       const result = await res.json();
       if (result.state === 'unavailable' && body.action === 'status') {
-        gate('This private bank test is unavailable for this sign-in. You can still use your manual plan.');
+        gate(
+          'This sign-in has no active bank test. If you used a different account, go back to your plan, sign out, then return here and sign in with the invited account.'
+        );
       }
       return result;
     }

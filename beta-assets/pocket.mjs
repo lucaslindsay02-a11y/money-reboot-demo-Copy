@@ -1,4 +1,4 @@
-import { mountFirstPlan } from './first-plan.mjs';
+import { mountFirstPlan } from './first-plan.mjs?v=2';
 // Progressive enhancements for the member entry. All writes stay with the editor.
 (() => {
   'use strict';

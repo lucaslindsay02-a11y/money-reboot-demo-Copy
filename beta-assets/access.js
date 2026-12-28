@@ -60,7 +60,33 @@
     privacy.hidden=logout.hidden=!signedIn||academy;
   }
   let epoch=0, owner=null, mounted=null, refresh, expiry, tools, tier;
+  let bankCheck;
+  function clearBankEntry(){
+    bankCheck?.controller.abort();
+    bankCheck=null;
+    document.querySelectorAll('.bank-entry').forEach(link=>link.remove());
+  }
+  async function offerBank(session,version,locked){
+    if(beta||academy||location.origin!=='https://mymoneyreboot.com'||location.search==='?bank=1')return;
+    try{
+      if(bankCheck?.id!==session.user.id){
+        clearBankEntry();
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),15000);
+        const result=import('./bank/entry.mjs').then(async module=>({
+          module,state:await module.checkBankEntry(session.access_token,controller.signal)
+        })).finally(()=>clearTimeout(timer));
+        bankCheck={id:session.user.id,controller,result};
+      }
+      const {module,state}=await bankCheck.result;
+      if(version===epoch&&!recovery())module.showBankEntry(state,locked);
+    }catch{
+      // Banking is optional and must never block sign-in or the manual plan.
+      if(version===epoch)clearBankEntry();
+    }
+  }
   function lock(){
+    clearBankEntry();
     epoch++;
     clearTimeout(refresh);clearTimeout(expiry);
     root.setAttribute('data-locked','');
@@ -123,6 +149,7 @@
         if(academy)return location.replace(family?'app.html':'index.html#academy');
         if(mounted)return location.reload();
         message('denied',true);
+        offerBank(session,epoch,true);
         const deniedAt=epoch;
         if(billing){
           const result=await client.rpc('mr_trial_state',{});
@@ -171,6 +198,7 @@
       expiry=setTimeout(()=>{lock();message('retry',true);if(tier==='trial'&&remaining<=5000)setTimeout(check,1100)},remaining);
       if(remaining>5000)refresh=setTimeout(check,Math.min(40000,remaining-2000));
       root.removeAttribute('data-locked');
+      offerBank(session,version,false);
       billing?.then(async b=>{
         if(version!==epoch||!b)return;
         if(tier==='trial'){

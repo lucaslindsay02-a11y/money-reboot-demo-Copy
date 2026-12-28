@@ -22,7 +22,7 @@ header a {
 header {
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 25px;
+  margin-bottom: 12px;
   flex-wrap: wrap;
 }
 header a {
@@ -90,4 +90,23 @@ a:focus-visible,
 button:focus-visible {
   outline: 2px solid #9beead;
   outline-offset: 4px;
+}
+@media (max-height: 720px) {
+  #plus-sheet .bank-pilot :is(p, label) {
+    font-size: 0.88rem;
+    line-height: 1.36;
+    margin-bottom: 10px;
+  }
+  #plus-sheet .bank-pilot h3 {
+    margin: 6px 0;
+  }
+  #plus-sheet .bank-pilot .bp-step {
+    margin-bottom: 10px;
+  }
+  header {
+    margin-bottom: 6px;
+  }
+  h1 {
+    margin: 6px 0;
+  }
 }

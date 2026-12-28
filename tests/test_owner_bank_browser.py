@@ -98,7 +98,9 @@ class BankPage(unittest.TestCase):
         page.locator('#mr-account-submit').tap()
         expect(page).to_have_url(ORIGIN+'/bank.html',timeout=12000)
         check = page.get_by_role('checkbox')
-        expect(check).to_be_visible()
+        expect(check).to_be_in_viewport()
+        expect(page.get_by_text('Set up with Plaid', exact=True)).to_be_in_viewport(ratio=0.95)
+        expect(page.locator('#bank-content')).to_contain_text('1 of 3')
         self.assertEqual(calls,['status'])
         self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
         if os.environ.get('MONEY_BANK_SCREEN'):
@@ -106,7 +108,14 @@ class BankPage(unittest.TestCase):
         check.check()
         page.get_by_text('Set up with Plaid',exact=True).tap()
         expect(page.locator('a[href*="secure.plaid.com"]')).to_have_count(1)
+        expect(page.locator('#bank-content')).to_contain_text('2 of 3')
+        page.locator('a[href*="secure.plaid.com"]').evaluate('''link => {
+            link.addEventListener("click", event => event.preventDefault(), {once:true});
+            link.click();
+        }''')
+        expect(page.locator('#bank-content')).to_contain_text('3 of 3')
         page.reload()
+        expect(page.locator('#bank-content')).to_contain_text('3 of 3')
         page.get_by_text('I finished in Plaid',exact=True).tap()
         page.get_by_text('View transactions',exact=True).tap()
         expect(page.locator('#bank-content')).to_contain_text('Fictional market')
@@ -116,4 +125,86 @@ class BankPage(unittest.TestCase):
         page.get_by_text('Yes, disconnect',exact=True).tap()
         expect(page.locator('h3')).to_have_text('No bank connected')
         self.assertEqual(calls,['status','start','status','finish','review','disconnect'])
+        self.assertFalse(errors,errors)
+
+    def test_private_shortcut_for_member_and_locked_screen(self):
+        from tests.test_public_tour import PublicTour
+        runtime = sync_playwright().start()
+        self.addCleanup(runtime.stop)
+        webkit = bool(os.environ.get('PILOT_TEST_WEBKIT'))
+        browser = runtime.webkit.launch() if webkit else runtime.chromium.launch(
+            executable_path=os.environ.get('CHROMIUM_PATH') or None)
+        self.addCleanup(browser.close)
+        page = browser.new_page(viewport={'width': 390 if webkit else 320, 'height': 740},
+                                has_touch=True, is_mobile=True, service_workers='block')
+        page.set_default_timeout(8000)
+        errors, calls = [], []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+
+        def dispatch(route):
+            r = route.request
+            url = urlparse(r.url)
+            if r.url.startswith(ORIGIN+'/') and r.method == 'GET':
+                if os.environ.get('MONEY_BANK_CHECK_HOSTED') == '1':
+                    return route.continue_()
+                path = (DIST / url.path.lstrip('/')).resolve()
+                if DIST in path.parents and path.is_file():
+                    return route.fulfill(path=path, content_type=mimetypes.guess_type(path)[0] or 'text/plain')
+                return route.abort()
+            if url.hostname == HOST and url.path == '/functions/v1/money-reboot-owner-bank':
+                self.assertEqual(r.headers.get('authorization'), 'Bearer fixture')
+                self.assertEqual(r.post_data_json, {'action': 'status'})
+                calls.append(state)
+                return route.fulfill(json={'state': state, 'version': 'owner-us-1'},
+                                     headers={'Access-Control-Allow-Origin': ORIGIN})
+            errors.append('unexpected external request')
+            route.abort()
+
+        def screen(name):
+            if os.environ.get('MONEY_BANK_SCREEN'):
+                page.screenshot(path=os.environ['MONEY_BANK_SCREEN'].replace('.png', '-'+name+'.png'))
+
+        page.route('**/*', dispatch)
+        fixture = PublicTour()
+        fixture.p = page
+        fixture.fixture()
+        state = 'ready'
+        page.goto(ORIGIN+'/app.html')
+        expect(page.locator('.bank-entry')).to_have_count(0)
+        self.assertFalse(calls)
+        page.evaluate("verifyFixture('plus')")
+        welcome = page.locator('#first-plan .bank-entry')
+        expect(welcome).to_be_in_viewport(ratio=0.95)
+        screen('welcome')
+        page.locator('#fp-skip').tap()
+        link = page.locator('main > .bank-entry')
+        expect(link).to_contain_text('Connect your bank')
+        expect(link).to_have_attribute('href','/bank.html')
+        expect(link).to_be_in_viewport(ratio=0.95)
+        page.locator('#beta-plan').tap()
+        expect(page.locator('#pocket-bar')).to_be_visible()
+        expect(link).to_be_in_viewport(ratio=0.95)
+        screen('home')
+        page.locator('#pocket-bar [data-tab="more"]').tap()
+        expect(link).to_be_visible()
+        screen('more')
+        self.assertEqual(calls,['ready'])
+        for state, label in [('link','Finish bank setup'),('connected','View bank activity')]:
+            page.goto(ORIGIN+'/app.html')
+            page.evaluate("verifyFixture(null)")
+            locked = page.locator('#beta-access .bank-entry')
+            expect(locked).to_contain_text(label)
+            expect(locked).to_be_in_viewport()
+            expect(page.locator('#beta-home')).to_have_count(0)
+            screen('locked')
+            page.evaluate('window.moneyRebootAuthClient.auth.signOut()')
+            expect(page.locator('.bank-entry')).to_have_count(0)
+        state = 'unavailable'
+        page.goto(ORIGIN+'/app.html')
+        with page.expect_response('**/money-reboot-owner-bank'):
+            page.evaluate("verifyFixture('trial')")
+        page.locator('#fp-skip').tap()
+        expect(page.locator('.bank-entry')).to_have_count(0)
+        self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+        self.assertEqual(calls,['ready','link','connected','unavailable'])
         self.assertFalse(errors,errors)

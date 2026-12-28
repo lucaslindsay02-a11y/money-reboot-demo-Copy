@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PUBLIC_FILES = Object.freeze([
-  "bank.html", "beta-assets/bank/panel.mjs", "beta-assets/bank/panel.css", "beta-assets/bank/page.mjs", "beta-assets/bank/page.css", "beta-assets/bank/return.mjs",
+  "bank.html", "beta-assets/bank/entry.mjs", "beta-assets/bank/panel.mjs", "beta-assets/bank/panel.css", "beta-assets/bank/page.mjs", "beta-assets/bank/page.css", "beta-assets/bank/return.mjs",
   "app.webmanifest", "app-worker.js", "beta-assets/pocket.mjs", "beta-assets/pocket.css",
   "beta-assets/first-plan.mjs", "beta-assets/first-plan.css",
   "brand/app-180.png", "brand/app-192.png", "brand/app-512.png", "brand/maskable-512.png",
@@ -36,7 +36,7 @@ export const PUBLIC_FILES = Object.freeze([
 ]);
 
 function protect(html,academy=false){
-  const gate='<script defer src="beta-assets/access.js?v=member4"></script>';
+  const gate='<script defer src="beta-assets/access.js?v=member5"></script>';
   const sdk=academy?'<script defer src="beta-assets/supabase-2.117.1.js"></script>':'';
   const locked=html.replace('<html lang="en"', '<html data-locked lang="en"')
     .replace('</title>', '</title><style>html[data-locked] body>*:not(#beta-access):not(#mr-account-dialog):not(#mr-account-privacy){display:none!important}</style><link rel="stylesheet" href="beta-assets/access.css?v=member4">'+sdk+gate);
@@ -57,9 +57,9 @@ function phoneEntry(html) {
 <link rel="manifest" href="/app.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/brand/app-180.png">
 <link rel="icon" type="image/png" href="/brand/app-192.png">
-<link rel="stylesheet" href="beta-assets/pocket.css?v=1">
+<link rel="stylesheet" href="beta-assets/pocket.css?v=2">
 <link rel="stylesheet" href="beta-assets/first-plan.css?v=1">
-<script type="module" src="beta-assets/pocket.mjs?v=1"></script>
+<script type="module" src="beta-assets/pocket.mjs?v=2"></script>
 <script type="module" src="beta-assets/bank/return.mjs"></script>`);
 }
 

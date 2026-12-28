@@ -90,53 +90,58 @@ export function mountBankPilot(root, { request, signal, version }) {
     tick.addEventListener('change', () => {
       next.disabled = !tick.checked;
     });
-    const info = element('dl');
-    for (const [title, detail] of [
-      [
-        'What you share',
-        'Up to 30 days of transactions from one institution. Sign in only with Plaid or your bank.',
-      ],
-      [
-        'What we keep',
-        'We store an encrypted connection token. The preview doesn’t save your purchases or share them with Reboot AI.',
-      ],
-      [
-        'You’re in control',
-        'Disconnect here at any time. Read access ends automatically after 24 hours. Money Reboot can’t move money.',
-      ],
-    ])
-      info.append(element('dt', title), element('dd', detail));
+    const info = para(
+      'Preview up to 30 days of transactions from one bank. Money Reboot can’t move money. Disconnect anytime. Access ends after 24 hours.'
+    );
+    const privacy = para(
+      'We encrypt your connection token. Purchases stay out of your budget and Reboot AI. We don’t save them.'
+    );
+    const limit = element('p', 'One attempt · Finish within 10 minutes.', 'bp-limit');
     render(
-      'See recent purchases',
+      'Connect your bank',
+      element('div', '1 of 3 · Give permission', 'bp-step'),
       info,
-      para('One setup attempt is available. Start only when you can finish within 10 minutes.'),
+      privacy,
+      limit,
       label,
       next
     );
   }
   function setup(intent, url, waiting) {
-    const children = [
-      para(
-        url
-          ? 'Open Plaid and select your bank. After approval, return to this tab and tap “I finished in Plaid” within 10 minutes. Keep the link private.'
-          : 'Finish in Plaid, then return to the device where you started. If the link expired, cancel setup.'
-      ),
-    ];
+    const step = element('div', '', 'bp-step');
+    const message = para('');
+    const children = [step, message];
+    const finish = action('I finished in Plaid', () => send({ action: 'finish', intent }));
+    const returnStep = () => {
+      step.textContent = '3 of 3 · Confirm the connection';
+      message.textContent = waiting
+        ? 'Plaid hasn’t confirmed yet. Finish in the Plaid tab, then tap the button below to check again.'
+        : 'Once you’ve approved access in Plaid, tap “I finished in Plaid” below. Complete setup within 10 minutes of starting.';
+      finish.className = 'bp-primary';
+    };
     if (url) {
       if (typeof url !== 'string' || !/^https:\/\/secure\.plaid\.com\/hl\/[a-zA-Z0-9_-]{8,250}$/.test(url))
         return unavailable();
+      step.textContent = '2 of 3 · Choose your bank';
+      message.textContent =
+        'Tap “Open Plaid” to sign in with your bank in a new tab. Keep this tab open. Return here after approval to finish within 10 minutes. Keep the link private.';
       const open = element('a', 'Open Plaid ↗', 'bp-primary');
       open.href = url;
       open.target = '_blank';
       open.rel = 'noopener noreferrer';
       open.referrerPolicy = 'no-referrer';
+      open.addEventListener('click', () => {
+        open.className = '';
+        returnStep();
+        container.querySelector('h3').textContent = 'Finish setup';
+      });
       children.push(open);
-    }
-    children.push(
-      action('I finished in Plaid', () => send({ action: 'finish', intent })),
-      end(intent, false)
+    } else returnStep();
+    children.push(finish, end(intent, false));
+    render(
+      waiting ? 'Still waiting for Plaid' : url ? 'Sign in through Plaid' : 'Finish setup',
+      ...children
     );
-    render(waiting ? 'Still waiting for Plaid' : 'Finish setup', ...children);
   }
   function connected(intent, rows) {
     if (rows && document.hidden) return render('Preview hidden', again());

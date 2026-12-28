@@ -9,10 +9,10 @@
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; connect-src https://abgkkvkcslezrmbqxbht.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
  <title>Private bank review · Money Reboot</title>
  <link rel="icon" href="brand/app-192.png">
- <link rel="stylesheet" href="beta-assets/bank/panel.css">
- <link rel="stylesheet" href="beta-assets/bank/page.css">
+ <link rel="stylesheet" href="beta-assets/bank/panel.css?v=2">
+ <link rel="stylesheet" href="beta-assets/bank/page.css?v=2">
  <script defer src="beta-assets/supabase-2.117.1.js"></script>
- <script type="module" src="beta-assets/bank/page.mjs"></script>
+ <script type="module" src="beta-assets/bank/page.mjs?v=2"></script>
 </head>
 <body>
  <main>
@@ -23,7 +23,7 @@
   <h1>Private bank review</h1>
   <section id="plus-sheet" aria-label="Bank connection">
    <div id="gate" class="bank-pilot">
-    <h2>Owner access</h2>
+    <h2 id="gate-title">Checking your account</h2>
     <p id="notice" role="status">Checking your Money Reboot sign-in…</p>
     <a href="app.html?bank=1" class="bp-primary" hidden id="login">Sign in to Money Reboot</a>
     <button type="button" hidden id="again">Check again</button>
