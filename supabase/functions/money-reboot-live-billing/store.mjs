@@ -30,6 +30,15 @@ export function database(env,request=fetch){
     return rows[0]??null;
   }
   return {
+    async hasRoom(){
+      const headers={apikey:admin,Prefer:'count=exact',...(admin.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+admin})};
+      const res=await request(project+'/rest/v1/money_reboot_founding_slots?select=slot&limit=1',{
+        method:'HEAD',headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(3500)
+      });
+      const range=res.headers.get('content-range')||'';
+      // All outstanding holds and permanent claims count. Never fetch identities.
+      return res.ok && /^(?:\*|0-0)\/(0|[1-9]\d?)$/.test(range);
+    },
     consume:ticket=>call('/rest/v1/rpc/money_reboot_consume_key_check',{p_ticket:ticket}),
     async catalog(){
       const rows=await call('/rest/v1/money_reboot_live_catalog?limit=2');

@@ -25,6 +25,9 @@ const publicKey='sb_publishable_S2CfoBSG7_9rk4n4CmGbNw_Y98b38FK';
 const client=window.supabase.createClient(base,publicKey,
  {auth:{storageKey:'money-reboot-auth-v1',detectSessionInUrl:false}});
 function show(title,copy,retry=false){
+ document.body.setAttribute('data-setup','');
+ $('#send').hidden=$('#offer').hidden=true;
+ $('#standard').hidden=false;
  setVisibility(false);
  activate.reset();
  $('#heading').textContent=title;
@@ -99,3 +102,38 @@ if(pending.size||resume){
   if(resume)$('#credentials').remove();
  }
 }else request.hidden=false;
+
+// No campaign, email, setup token, or budget ever goes into a shared URL.
+// Only the public, initial sign-up page may offer sharing or request pricing.
+if(!pending.size&&!resume){
+ const share=$('#share'), feedback=$('#shared');
+ const url='https://mymoneyreboot.com/trial.html';
+ $('#send').hidden=false;
+ share.addEventListener('click',async()=>{
+  feedback.textContent='';
+  try{
+   if(navigator.share){
+    await navigator.share({title:'Money Reboot',text:'Could we fit $65 a month for soccer in the budget? Try this example.',url});
+   }else{
+    await navigator.clipboard.writeText(url);
+    feedback.textContent='Link copied';
+   }
+  }catch(e){
+   if(e?.name!=='AbortError')feedback.textContent=url;
+  }
+ });
+ async function offer(){
+  $('#offer').hidden=true;
+  $('#standard').hidden=false;
+  try{
+   const res=await fetch(base+'/functions/v1/money-reboot-live-billing/offer',{
+    credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6500)
+   });
+   if(!res.ok||(await res.json()).foundingAvailable!==true||request.hidden)return;
+   $('#standard').hidden=true;
+   $('#offer').hidden=false;
+  }catch{/* The trial is independent of the paid offer. */}
+ }
+ offer();
+ window.addEventListener('pageshow',e=>{if(e.persisted)offer()});
+}else document.body.setAttribute('data-setup','');

@@ -22,10 +22,22 @@ async function bounded(req,max){
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
   return bytes;
 }
-export function handler({env,setup,catalog,consume}){
+export function handler({env,setup,catalog,consume,hasRoom=async()=>false}){
   // No per-user state is cached. Bound unauthenticated probes to one catalog
   // read per worker per minute. The independent sales switch is never cached.
   let settings,refreshAfter=0;
+  // A boolean for the public trial page. No Stripe or account requests, no
+  // reservations. The authenticated checkout still checks capacity independently.
+  let room=Promise.resolve(false),roomRefresh=0;
+  async function offerAvailable(){
+    const c=config(env,await readSettings());
+    if(!c?.sales||!c.plans.includes('founding'))return false;
+    if(Date.now()>=roomRefresh){
+      roomRefresh=Date.now()+20000;
+      room=Promise.resolve().then(()=>hasRoom()).then(v=>v===true).catch(()=>false);
+    }
+    return room;
+  }
   async function readSettings(){
     if(!settings||Date.now()>=refreshAfter){
       refreshAfter=Date.now()+60000;
@@ -35,6 +47,11 @@ export function handler({env,setup,catalog,consume}){
   }
  return async req=>{
   const path=new URL(req.url).pathname;
+  if(path.endsWith('/offer')){
+    if(req.method!=='GET')return reply(405,{});
+    if(req.headers.get('origin')!==origin)return reply(403,{});
+    return reply(200,{foundingAvailable:await offerAvailable()});
+  }
   if(path.endsWith('/verify-key')){
     const ticket=req.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/i)?.[1];
     if(req.method!=='POST'||!ticket||req.headers.has('origin'))return reply(403,{});

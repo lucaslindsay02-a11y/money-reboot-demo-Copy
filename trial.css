@@ -8,8 +8,97 @@ p{color:#c4dacf;margin:10px 0 16px}.lead{font-size:20px}ul{list-style:none;paddi
 .card{border:1px solid #365948;border-radius:24px;background:#10241c;padding:clamp(20px,3.2vw,42px);box-shadow:0 20px 56px #0004}
 label{display:block;font-weight:650;margin-top:18px}input:not([type=checkbox]),button{display:block;width:100%;border-radius:10px;font:inherit;padding:13px 14px}
 input{background:#091913;border:1px solid #658071;color:white;margin:6px 0 0;accent-color:#69efac}
-.check{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:400}.check input{flex:none;width:20px;height:20px;margin:2px 0}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:400}.check input{appearance:none;background:#091913;border:2px solid #9dbdaf;border-radius:5px;flex:none;width:21px;height:21px;margin:1px 0;display:grid;place-items:center;cursor:pointer}
+.check input:checked{background:#69efac;border-color:#69efac}
+.check input:checked::after{content:"";width:5px;height:11px;border:solid #07140f;border-width:0 3px 3px 0;transform:translateY(-1px) rotate(45deg)}
+@media(forced-colors:active){.check input{appearance:auto}.check input:checked::after{display:none}}
 button{background:#69efac;color:#07140f;font-weight:750;border:none;margin-top:20px;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
 .trap{position:absolute;left:-9999px}.small,small{font-size:14px;color:#b6cebf}.policy{border-top:1px solid #365346;padding-top:18px;margin-top:22px}.policy strong{color:#f2fff9}#status{color:#ffddac}#status:empty{margin:0}
 :focus-visible{outline:3px solid #ffd991;outline-offset:4px}
 @media(max-width:780px){main{display:block;padding:22px 0 36px}header,main,footer{max-width:510px}header{font-size:14px;padding:11px 0}header img{width:78px}h1{font-size:clamp(33px,8vw,43px)}h1 br{display:none}h1 br:after{content:" "}.lead{font-size:16px}ul,main>section:first-child .small{display:none}.card{margin-top:18px}.label{font-size:12px}.card>a{font-size:14px}}
+/* The example stays separate from the customer's private sign-up flow. */
+[hidden]{display:none!important}
+header img{width:95px}
+main{grid-template-columns:minmax(0,1fr) minmax(0,.92fr);column-gap:7%;row-gap:10px;align-items:start;padding:clamp(28px,5vw,62px) 0}
+.story h1{font-size:clamp(54px,5.6vw,79px);line-height:1.02;letter-spacing:-.061em}
+.story em{display:block;color:#83f7b8;font-style:normal}
+.story .lead{font-size:clamp(17px,1.42vw,21px);line-height:1.45;max-width:43ch}
+.label{display:flex;align-items:center;gap:10px;font-size:12px}
+.label::before{content:"";width:22px;height:2px;background:currentColor}
+.example{border:1px solid #406c56;border-radius:20px;overflow:hidden;background:#0e211a;margin-top:26px;max-width:530px}
+.field{position:relative;isolation:isolate;overflow:hidden;padding:20px 24px 22px;background:repeating-linear-gradient(115deg,#0d7158 0 36px,#10694f 36px 72px);color:#fffbed;font-size:16px}
+.field svg{position:absolute;right:-6%;height:148%;top:-18%;width:54%;z-index:-1}
+.field span{display:block;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#d1ffcd}
+.field strong{display:block;font-size:clamp(23px,2vw,30px);letter-spacing:-.05em;line-height:1.17;margin:11px 0 4px}
+.math{display:grid;grid-template-columns:1.08fr 1fr 1.1fr;margin:20px 0}
+.math div{display:grid;gap:2px;padding:0 10%;font-variant-numeric:tabular-nums}
+.math div+div{border-left:1px solid #305344}
+.math b{font-size:clamp(23px,2.3vw,34px);line-height:1.2;letter-spacing:-.04em}
+.math small{font-size:13px}
+.math div:last-child b{color:#7df7b9}
+.example details{border-top:1px solid #305344}
+.example summary{font-size:15px;font-weight:650;padding:14px 18px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.example summary::-webkit-details-marker{display:none}
+.example summary::after{content:"+";color:#8bf9c6;font-size:22px;line-height:1}
+.example details[open] summary::after{content:"−"}
+.example p{padding:0 18px 16px;margin:0;font-size:15px}
+.story-end{font-size:15px;margin:18px 0 0}
+.card{padding:clamp(24px,3vw,40px);background:linear-gradient(148deg,#153329,#0e221a 82%);border-color:#3d6151}
+#heading{font-size:clamp(29px,3vw,41px);margin-bottom:13px}
+#detail{line-height:1.44;margin-bottom:16px}
+#request button,#activate button{min-height:52px}
+#request button:hover,#activate button:hover{background:#91ffc0}
+.policy{font-size:14px;line-height:1.52}
+.policy p{margin:6px 0 13px}
+#offer strong{color:#90f7bd;font-size:16px}
+#send{grid-column:1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#share{display:inline-flex;gap:9px;width:auto;color:#98f7c3;border:1px solid #3e6e56;background:#112e23;align-items:center;min-height:44px;margin:0;padding:10px 15px;font-size:15px;font-weight:650;border-radius:24px}
+#shared{font-size:14px;overflow-wrap:anywhere}
+#shared:empty{display:none}
+body[data-setup] .story,body[data-setup] #send{display:none}
+body[data-setup] main{display:block;max-width:540px}
+@media(max-width:1000px){
+ .field svg{right:-10%;width:53%;height:126%;top:-10%}
+ .field{padding:18px 16px;font-size:15px}
+ .math div{padding:0 10px}
+}
+@media(max-width:780px){
+ header img{width:70px}
+ header{padding:9px 0}
+ main{display:flex;flex-direction:column;gap:15px;padding:18px 0}
+ main>*{width:100%}
+ .story{display:contents}
+ .label{order:-4}
+ .story h1{order:-3;font-size:clamp(32px,9vw,46px);margin:-8px 0 -6px;line-height:1.04}
+ .story em{display:inline}
+ .story .lead{display:none}
+ .example{order:-2;width:100%}
+ .field{padding:12px 16px;font-size:14px}
+ .field strong{margin:5px 0 2px;font-size:22px}
+ .field svg{width:48%;right:-4%;height:125%;top:-11%}
+ .math{margin:12px 0}
+ .example summary{font-size:14px;padding:11px 15px}
+ .card{order:-1;padding:21px 20px;margin:0}
+ #heading{margin:0 0 9px}
+ #detail{font-size:15px;line-height:1.45;margin:0 0 8px}
+ .check{margin-top:14px}
+ #request button{margin-top:15px}
+ .policy{margin-top:17px;padding-top:15px}
+ .example,.story-end{margin:0}
+ .math small{font-size:12px;line-height:1.3}
+ .math div{padding:0 9px;grid-template-rows:1fr auto}
+ footer{justify-content:flex-start}
+}
+@media(max-width:365px){
+ .field svg{right:-13%;height:95%;top:2%;width:50%}
+ .field{font-size:14px;padding:16px 12px}
+ .field span{font-size:10px}
+ .field strong{font-size:21px}
+ .card{padding:18px 15px}
+ .math div{padding:0 7px}
+}
+
+@media(max-width:780px) and (max-height:749px){
+ .example{order:0}
+ .story .lead{display:block;order:-2;font-size:16px;margin:0}
+}

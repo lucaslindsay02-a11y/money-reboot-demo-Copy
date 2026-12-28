@@ -21,12 +21,46 @@ class PublicTour(unittest.TestCase):
     def setUp(self):
         self.p=self.browser.new_page()
         self.p.set_default_timeout(6500)
+        self.p.route("**/money-reboot-live-billing/offer",lambda route:route.abort())
         self.errors=[]
         self.p.on("pageerror",lambda e:self.errors.append(str(e)))
 
     def tearDown(self):
         self.p.close()
         self.assertEqual(self.errors,[])
+
+    def test_offer_and_safe_sharing(self):
+        p=self.p
+        p.set_viewport_size({"width":390,"height":844})
+        seen=[]
+        def offer(route):
+            seen.append(route.request.method)
+            route.fulfill(json={"foundingAvailable":len(seen)==1},headers={"Access-Control-Allow-Origin":"*"})
+        p.route("**/money-reboot-live-billing/offer",offer)
+        p.add_init_script("Object.defineProperty(navigator,'share',{value:payload=>window.testShare=payload})")
+        p.goto(BASE+"/trial.html?utm_source=example&other=private")
+        expect(p.locator("#offer")).to_contain_text("$2.99")
+        expect(p.locator("#offer")).to_be_visible()
+        expect(p.locator("#standard")).to_be_hidden()
+        expect(p.locator("#request button")).to_be_in_viewport(ratio=1)
+        p.locator(".example summary").click()
+        expect(p.locator(".example details p")).to_contain_text("$35 short")
+        p.locator("#share").click()
+        self.assertEqual(p.evaluate("window.testShare.url"),"https://mymoneyreboot.com/trial.html")
+        self.assertNotIn("private",p.evaluate("JSON.stringify(window.testShare)"))
+        p.goto(BASE+"/trial.html",wait_until="networkidle")
+        expect(p.locator("#offer")).to_be_hidden()
+        expect(p.locator("#standard")).to_be_visible()
+        p.goto(BASE+"/trial.html#activate="+"a"*64,wait_until="networkidle")
+        expect(p.locator("#activate")).to_be_visible()
+        expect(p.locator("#send")).to_be_hidden()
+        expect(p.locator("#offer")).to_be_hidden()
+        self.assertEqual(seen,["GET","GET"])
+        p.unroute("**/money-reboot-live-billing/offer",offer)
+        p.goto(BASE+"/trial.html",wait_until="networkidle")
+        expect(p.locator("#offer")).to_be_hidden()
+        expect(p.locator("#request")).to_be_visible()
+        expect(p.locator("#standard")).to_be_visible()
 
     def test_signup_logo_has_transparent_background(self):
         self.p.goto(BASE+"/trial.html")

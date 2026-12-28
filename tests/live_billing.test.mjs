@@ -382,3 +382,37 @@ test('early cancellation is bound to the owner and can only shorten the term',as
  assert.deepEqual(await stopRenewal(f),{endsAt:end-120});
  f.sub.metadata.mr_attempt='different';await assert.rejects(stopRenewal(f));assert.equal(changes,1);
 });
+
+test('trial page sees a boolean only in founding mode with a spare slot',async()=>{
+ const check=(run,headers={origin},method='GET')=>run(new Request('https://example.invalid/billing/offer',{headers,method}));
+ for(const [read,settings,room,expected] of [
+   [foundingEnv,foundingCfg,true,true],[env,foundingCfg,true,false],
+   [foundingEnv,foundingCfg,false,false],[foundingEnv,cfg,true,false],
+   [foundingEnv,{...foundingCfg,taxReviewed:false},true,false],
+   [foundingEnv,foundingCfg,null,false]]){
+   let calls=0;
+   const run=handler({env:read,catalog:async()=>settings,hasRoom:async()=>{
+     calls++;if(room===null)throw Error('unavailable');return room;
+   },setup:()=>assert.fail('no checkout, Stripe call or account lookup')});
+   assert.equal((await check(run,{})).status,403);
+   assert.equal((await check(run,{origin},'POST')).status,405);
+   for(let i=0;i<2;i++){
+     const res=await check(run);
+     assert.equal(res.headers.get('cache-control'),'no-store');
+     assert.deepEqual(await res.json(),{foundingAvailable:expected});
+   }
+   assert.ok(calls<=1);
+ }
+});
+test('offer check counts all slots and never reads customer data',async()=>{
+ const vars={SUPABASE_URL:'https://abgkkvkcslezrmbqxbht.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'server'};
+ for(const [range,status,available] of [['*/0',200,true],['0-0/99',206,true],['0-0/100',206,false],['0-0/*',200,false],['',200,false],['*/0',503,false]]){
+   const db=database(k=>vars[k],async(url,options)=>{
+     assert.equal(options.method,'HEAD');
+     assert.equal(options.headers.Prefer,'count=exact');
+     assert.equal(url,vars.SUPABASE_URL+'/rest/v1/money_reboot_founding_slots?select=slot&limit=1');
+     return new Response(null,{status,headers:{'content-range':range}});
+   });
+   assert.equal(await db.hasRoom(),available);
+ }
+});
