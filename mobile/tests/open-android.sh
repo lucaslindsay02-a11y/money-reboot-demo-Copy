@@ -32,5 +32,12 @@ sleep 12
 adb shell pidof com.mymoneyreboot.app
 mkdir -p build
 adb exec-out screencap -p > build/android-sign-in.png
-adb shell uiautomator dump /sdcard/screen.xml
-adb shell cat /sdcard/screen.xml | grep 'Member sign in' >/dev/null
+# Android UIAutomator can expose only the native WebView container on
+# first load. Verify the actual rendered first screen on the blank device.
+if ! command -v tesseract >/dev/null; then
+  sudo apt-get update -qq
+  sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+fi
+tesseract build/android-sign-in.png stdout > "$RUNNER_TEMP/sign-in.txt"
+grep -Fi 'Member sign in' "$RUNNER_TEMP/sign-in.txt"
+grep -Fi 'Phone settings' "$RUNNER_TEMP/sign-in.txt"
