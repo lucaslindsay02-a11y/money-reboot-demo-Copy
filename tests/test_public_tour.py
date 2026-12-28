@@ -219,8 +219,15 @@ class PublicTour(unittest.TestCase):
             if(!window.fixtureTier)return {data:null};
             return {data:{tier:window.fixtureTier,owner:user.id,trial:window.fixtureTier==='trial'?{state:window.trialStatus||'trial',ends_at:'2030-01-01T00:00:00Z',checkout_open:false}:null,ttl:window.fixtureTtl||60,source:window.fixtureSource}};
           },from(table){if(window.planStore&&table==='money_reboot_documents')return window.planStore(user.id);return {
-            select(){return this},eq(){return this},setHeader(){return this},
-            async maybeSingle(){return {data:null}},insert(row){this.row=row;(window.fixtureWrites??=[]).push(row);return this},
+            select(){return this},eq(k,v){if(k==='revision')this.rev=v;return this},setHeader(){return this},
+            update(row){this.patch=row;(window.updates??=[]).push(row);return this},
+            async maybeSingle(){
+              if(!this.patch)return {data:null};
+              if(window.holdUpdate)await window.holdUpdate;
+              if(window.rejectUpdate)return {error:true};
+              if(window.conflict)return {data:null};
+              return {data:{user_id:user.id,revision:this.rev+1,created_at:'2026-12-01T00:00:00Z'}}
+            },insert(row){this.row=row;(window.fixtureWrites??=[]).push(row);return this},
             async single(){if(window.fixtureFailCreate)return {error:true};return {data:{...this.row,revision:1,created_at:'2026-12-01T00:00:00Z'}}}
           }}})};
           window.verifyFixture=(tier='beta',id='test')=>{user.id=id;window.fixtureTier=tier;session={user,access_token:'fixture'};verified=true;events.forEach(fn=>fn('SIGNED_IN',session))};
@@ -613,6 +620,105 @@ class PublicTour(unittest.TestCase):
         expect(p.locator('#first-plan')).to_have_count(0)
         expect(p.locator('#beta-access')).to_be_visible()
 
+    def test_autosave_queue_and_recovery(self):
+        p=self.p
+        self.fixture()
+        p.set_viewport_size({'width':390,'height':844})
+        p.goto(BASE+'/app.html')
+        p.evaluate("verifyFixture('founding')")
+        p.click('#fp-skip')
+        p.click('#beta-plan')
+        expect(p.locator('#pocket-bar')).to_be_visible()
+        p.evaluate("""()=>{
+          window.addExpense=n=>{data.tx.push({type:'Expense',name:'Fictional',amount:n,category:'Food',date:document.querySelector('#month').value+'-01'});save()};
+          window.holdUpdate=new Promise(r=>window.releaseUpdate=r);
+          addExpense(18);addExpense(23);
+        }""")
+        p.wait_for_function("window.updates?.length===1")
+        p.click('[data-tab=expense]')
+        p.fill('#mr5-amount','12.34')
+        p.evaluate("addExpense(28);releaseUpdate()")
+        p.wait_for_function('moneyRebootCloud.savedPlan()?.revision===3')
+        self.assertEqual(p.evaluate("updates.map(u=>u.payload.tx.length)"),[2,3])
+        self.assertTrue(p.evaluate("updates[0].payload.tx[0].manualId===updates[1].payload.tx[0].manualId"))
+        expect(p.locator('#mr5-amount')).to_have_value('12.34')
+        p.keyboard.press('Escape')
+        expect(p.locator('#pocket-sync')).to_contain_text('Saved')
+        p.context.set_offline(True)
+        p.evaluate("addExpense(29)")
+        expect(p.locator('#pocket-save')).to_contain_text('Offline')
+        self.assertEqual(p.evaluate("updates.length"),2)
+        p.context.set_offline(False)
+        p.wait_for_function('moneyRebootCloud.savedPlan()?.revision===4')
+        p.evaluate("window.rejectUpdate=true;addExpense(30)")
+        expect(p.locator('#pocket-save')).to_contain_text('Retry save')
+        self.assertEqual(p.evaluate("data.tx.length"),5)
+        p.evaluate("window.rejectUpdate=false")
+        p.click('#pocket-save #beta-plan')
+        p.wait_for_function('moneyRebootCloud.savedPlan()?.revision===5')
+        p.evaluate("window.conflict=true;addExpense(31)")
+        expect(p.locator('#pocket-save')).to_contain_text('Plan changed elsewhere')
+        p.evaluate("addExpense(32)")
+        p.wait_for_timeout(750)
+        self.assertEqual(p.evaluate("updates.length"),6)
+        self.assertEqual(p.evaluate("data.tx.length"),7)
+        p.click('#pocket-save #beta-plan')
+        expect(p.locator('#mr-cloud-state')).to_contain_text('saved copy changed')
+
+    def test_manual_preference_and_lock(self):
+        self.fixture()
+        p=self.p
+        p.goto(BASE+'/app.html')
+        p.evaluate("verifyFixture('basic')")
+        p.click('#fp-skip')
+        p.click('#beta-plan')
+        expect(p.locator('#mr-cloud-manage')).to_be_enabled()
+        p.click('#mr-cloud-manage')
+        p.uncheck('#mr-auto-save')
+        p.click('#mr-cloud-close')
+        p.evaluate("data.budget[document.querySelector('#month').value]={Housing:400};save()")
+        p.wait_for_timeout(850)
+        self.assertFalse(p.evaluate('!!window.updates'))
+        p.click('#beta-plan')
+        p.wait_for_function('moneyRebootCloud.savedPlan()?.revision===2')
+        p.click('#mr-cloud-manage')
+        p.check('#mr-auto-save')
+        p.click('#mr-cloud-close')
+        p.evaluate("data.budget={};save();verifyFixture('error')")
+        expect(p.locator('#beta-access')).to_be_visible()
+        p.wait_for_timeout(800)
+        self.assertEqual(p.evaluate("window.updates.length"),1)
+
+    def test_older_plan_asks_before_first_automatic_upload(self):
+        p=self.p
+        self.fixture()
+        p.add_init_script("""window.planStore=id=>({
+          eq(){return this},setHeader(){return this},select(){return this},update(o){this.updateRow=o;return this},
+          async maybeSingle(){
+            if(this.updateRow)window.legacySaved=this.updateRow;
+            return {data:{user_id:id,revision:this.updateRow?2:1,created_at:'2026-12-15T10:00:00Z',
+              payload:{tx:[],budget:{},goal:[],debt:[],sub:[],bills:[],paycheckPlans:[],assets:[],billPaid:{},review:{}}}};
+          }
+        });""")
+        asks=[]
+        def respond(dialog):
+            asks.append(dialog.message)
+            dialog.dismiss()
+        p.on('dialog',respond)
+        for owner in ['a','a','b']:
+            p.goto(BASE+'/app.html')
+            p.evaluate("id=>verifyFixture('basic',id)",owner)
+            p.wait_for_function("window.moneyRebootCloud?.savedPlan() && !document.documentElement.hasAttribute('data-locked')")
+            expect(p.locator('#first-plan')).to_have_count(0)
+            self.assertFalse(p.evaluate('!!window.legacySaved'))
+            p.evaluate("data.budget[document.querySelector('#month').value]={Food:410};save()")
+            p.wait_for_timeout(700)
+            self.assertFalse(p.evaluate('!!window.legacySaved'))
+            p.click('#beta-plan')
+            p.wait_for_function("window.legacySaved && moneyRebootCloud.savedPlan()?.revision===2")
+        self.assertEqual(len(asks),2)
+        self.assertIn('automatically',asks[0])
+
     def test_pocket_plan(self):
         p=self.p
         self.fixture()
@@ -634,8 +740,8 @@ class PublicTour(unittest.TestCase):
         p.fill('#tx [name=amount]','400')
         p.click('#tx button')
         expect(p.locator('#tx')).to_be_hidden()
-        expect(p.locator('#pocket-save')).to_contain_text('Unsaved changes')
-        expect(p.locator('#beta-plan')).to_be_in_viewport()
+        expect(p.locator('#pocket-sync')).to_contain_text('Sav')
+        expect(p.locator('#pocket-sync')).to_be_in_viewport()
         p.click('[data-tab=expense]')
         p.fill('#mr5-amount','16.50')
         p.get_by_role('button',name='Add to plan',exact=True).click()
@@ -665,10 +771,12 @@ class PublicTour(unittest.TestCase):
         p.set_viewport_size({'width':1366,'height':800})
         expect(bar).to_be_hidden()
         expect(p.locator('header #nav')).to_be_visible()
-        expect(p.locator('#beta-home #beta-plan')).to_be_visible()
+        p.wait_for_function("moneyRebootCloud.savedPlan()?.revision>=2")
+        expect(p.locator('#beta-home #beta-plan')).to_be_hidden()
+        self.assertEqual(p.evaluate("updates.at(-1).payload.tx.length"),2)
         p.set_viewport_size({'width':390,'height':844})
         expect(bar).to_be_visible()
-        expect(p.locator('#beta-plan')).to_be_visible()
+        expect(p.locator('#pocket-save')).to_be_hidden()
         p.evaluate("verifyFixture('error')")
         expect(p.locator('#beta-access')).to_be_visible()
         expect(bar).to_be_hidden()
@@ -869,8 +977,7 @@ class PublicTour(unittest.TestCase):
         p.fill('#budget [name=amount]','1230')
         p.click('#budget button')
         expect(p.locator('#budget-allocation')).to_contain_text("30%")
-        self.assertEqual(accounts['alice']['payload']['tx'],[])
-        p.click('#beta-plan')
+        p.wait_for_function('moneyRebootCloud.savedPlan()?.revision>=2')
         expect(p.locator('#beta-plan')).to_be_hidden()
         self.assertEqual(accounts['alice']['payload']['tx'][0]['amount'],4100)
         self.assertNotIn('sampleChecking',accounts['alice']['payload'])
@@ -890,9 +997,7 @@ class PublicTour(unittest.TestCase):
         p.click('[data-tab=expense]')
         p.fill('#mr5-amount','7.25')
         p.get_by_role('button',name='Add to plan',exact=True).click()
-        expect(p.locator('#pocket-save')).to_be_visible()
-        self.assertEqual(accounts['bob']['payload']['tx'],[])
-        p.click('#pocket-save #beta-plan')
+        p.wait_for_function('moneyRebootCloud.savedPlan()?.revision===2')
         expect(p.locator('#pocket-save')).to_be_hidden()
         self.assertEqual(accounts['bob']['payload']['tx'][0]['amount'],7.25)
         self.assertEqual(len(accounts['alice']['payload']['tx']),1)

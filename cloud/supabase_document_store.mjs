@@ -114,17 +114,22 @@ export function createCloudDocumentStore(supabase, expectedOwner) {
     return {document,revision,updatedAt:response.data?.updated_at??null};
   });}
 
-  function save(payload){return exclusive(async()=>{
+  function save(payload, permitted=()=>true){return exclusive(async()=>{
     if(!initialized)throw new Error("Load this user's data before saving. Automatic browser import is disabled.");
     const sanitized=validateDocument(payload);
     const token=await session();
+    if(!permitted())throw Error("Plan is no longer available.");
     const previous=revision, previousCreation=createdAt;
     const query=previous===null?
       supabase.from("money_reboot_documents").insert({user_id:expectedOwner,payload:sanitized}).select("user_id,revision,created_at"):
       supabase.from("money_reboot_documents").update({payload:sanitized}).eq("user_id",expectedOwner).eq("revision",previous).eq("created_at",previousCreation).select("user_id,revision,created_at");
     const response=await bind(query,token)[previous===null?"single":"maybeSingle"]();
     await session();
-    if(response.error||!response.data)throw new Error("Cloud save failed or another session changed this data. Reload and reconcile before retrying.");
+    if(response.error||!response.data){
+      const error=new Error("Cloud save failed or another session changed this data. Reload and reconcile before retrying.");
+      if(!response.error&&previous!==null)error.code="PLAN_CHANGED";
+      throw error;
+    }
     validateRow(response.data);
     if(response.data.revision!==(previous===null?1:previous+1)||
        (previous!==null&&response.data.created_at!==previousCreation))throw new Error("Cloud save response did not match the expected document version. Reload before retrying.");

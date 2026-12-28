@@ -127,7 +127,7 @@ export function mountTools(tier){
  window.addEventListener('pagehide',()=>modal.close());
  const open=(name,render,needsPlan)=>{
   const state=window.moneyRebootCloud.betaState();
-  if(document.documentElement.hasAttribute('data-locked')||!state.signedIn||window.moneyRebootRecoveryPending?.()||needsPlan&&(!state.active||!state.ready||state.busy))return;
+  if(document.documentElement.hasAttribute('data-locked')||!state.signedIn||window.moneyRebootRecoveryPending?.()||needsPlan&&(!state.active||!state.ready||(state.busy&&!state.sync?.writing)))return;
   planVersion=window.moneyRebootCloud.contextVersion();
   const title=node('h2',name);title.id='plus-title';
   const head=node('div','');head.className='plus-row';
@@ -169,7 +169,7 @@ export function mountTools(tier){
  info.append(label,note,links,hint,alert);panel.append(info);
  function refresh(){
   const state=window.moneyRebootCloud.betaState();
-  const ready=state.ready&&state.active&&state.signedIn&&!state.busy&&!window.moneyRebootRecoveryPending?.();
+  const ready=state.ready&&state.active&&state.signedIn&&(!state.busy||state.sync?.writing)&&!window.moneyRebootRecoveryPending?.();
   controls.forEach(b=>b.disabled=!ready);hint.hidden=ready;
   if(modal.open&&(!ready||window.moneyRebootCloud.contextVersion()!==planVersion))modal.close();
   const due=ready?watch(window.moneyRebootApp.snapshot(),localDate()):null;

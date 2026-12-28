@@ -283,7 +283,7 @@ export function mountFirstPlan(installButton) {
           ', after taxes. You can add more later.',
         'Choose a category and how much you want to spend on it in ' + monthName + '.',
         'Bank linking is off for now. Add a purchase from this month by hand or skip this step.',
-        'Tap a row to change it. Your entries stay here until you choose to save.',
+        'Tap a row to edit. After you save this plan, future changes save automatically.',
         'Your ' + monthName + ' plan is saved. Here’s how to keep it up to date.',
       ][step];
       const submit = editing
@@ -319,7 +319,7 @@ export function mountFirstPlan(installButton) {
               (mobile ? '＋ Expense' : 'Add expense') +
               '</b>Record a purchase as you go.</p><p><b>' +
               (mobile ? 'Activity' : 'Transactions') +
-              '</b>Add income or edit an entry.</p><p><b>Save to Cloud</b>Tap after edits to keep them.</p></div>'
+              '</b>Add income or edit an entry.</p><p><b>Autosave is on</b>Wait for Saved before leaving. You can change this in Plan options.</p></div>'
             : '<div class="fp-note">You can skip any step. Keep bank logins and account numbers private.</div>';
       dialog.dataset.step = String(page);
       dialog.innerHTML =

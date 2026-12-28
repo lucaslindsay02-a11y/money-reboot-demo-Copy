@@ -68,7 +68,7 @@ export function mountExpense({cloud,usd,project}){
   }
   function refresh(){
     const state=cloud.betaState();
-    const blocked=state.busy||(state.signedIn&&!state.active)||!!window.moneyRebootRecoveryPending?.();
+    const blocked=(state.busy&&!state.sync?.writing)||(state.signedIn&&!state.active)||!!window.moneyRebootRecoveryPending?.();
     if(dialog.open&&(blocked||context!==cloud.contextVersion()))reset();
     quick.disabled=add.disabled=blocked;
     if(!add.isConnected)$('#month-meter')?.after(add);
@@ -76,7 +76,7 @@ export function mountExpense({cloud,usd,project}){
   quick.addEventListener('click',()=>{
     context=cloud.contextVersion();
     form.reset();
-    note.textContent=cloud.isActive()?'Adds to your draft. Select Save to Cloud to keep your changes.':'Fictional purchases only. Saved in this browser.';
+    note.textContent=cloud.isActive()?(cloud.betaState().sync?.auto?'Added purchases save automatically.':'Adds to your draft. Select Save to Cloud to keep your changes.'):'Fictional purchases only. Saved in this browser.';
   },true);
   quick.addEventListener('click',preview);
   form.addEventListener('submit',event=>{

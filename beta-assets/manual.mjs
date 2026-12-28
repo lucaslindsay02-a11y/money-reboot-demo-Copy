@@ -35,26 +35,33 @@ export function mountManual(){
     for(const el of controls)el.inert=!editing;
     $('header').inert=!editing;
     main.classList.toggle('member-waiting',!editing);
-    title.textContent=editing?(dirty?'Unsaved changes':'Manual budget'):'Your personal plan';
+    const sync=state.sync||{};
+    title.textContent=editing?(sync.label||'Manual budget'):'Your personal plan';
     notice.textContent=state.busy?'Updating your plan…':
       !state.ready?$('#mr-cloud-state').textContent||'Checking your account…':
       !state.active?state.exists?'Open the plan saved to this account.':
-        'Start with an empty plan in your account. Use amounts and short descriptions. Never enter bank logins or account numbers.':
+        'Start with an empty plan. Later edits save automatically. Change this in Plan options. Never enter bank logins or account numbers.':
+      sync.problem==='conflict'?'Review your edits before reloading the saved copy.':
+      sync.problem==='offline'&&sync.auto?'Keep this page open. We’ll retry when you reconnect.':
+      sync.problem?'Keep this page open and retry.':
+      sync.pendingAuto?'Your edits will save automatically.':
       dirty?'Select Save to Cloud to keep your edits before leaving.':
+      sync.auto?'Plan changes save automatically.':
       'Only entries you record count toward your totals.';
     plan.disabled=state.busy||!state.signedIn||!state.ready;
-    plan.hidden=editing&&!dirty;
-    plan.textContent=editing?'Save to Cloud':state.exists?'Open saved plan':'Create my plan';
+    plan.hidden=editing&&(!dirty||!!sync.pendingAuto);
+    plan.textContent=editing?(sync.problem==='conflict'?'Plan options':sync.problem?'Retry save':'Save to Cloud'):state.exists?'Open saved plan':'Create my plan';
     expense();
   }
   plan.onclick=async()=>{
     const state=cloud.betaState();
     if(state.busy||!state.ready||!state.signedIn)return;
+    if(state.sync?.problem==='conflict')return $('#mr-cloud-manage').click();
     if(state.active)await cloud.saveDraft();
     else if(state.exists)await cloud.openSaved();
     else await cloud.startBlank();
     const next=cloud.betaState();
-    if(next.signedIn&&(!next.active||next.dirty||next.needsIdentityUpgrade))$('#mr-cloud-manage').click();
+    if(next.signedIn&&!next.sync?.pendingAuto&&(!next.active||next.dirty||next.needsIdentityUpgrade))$('#mr-cloud-manage').click();
   };
   $('#clarity-action-button').addEventListener('click',()=>{
     if($('#clarity-action-button').textContent!=='Add income')return;

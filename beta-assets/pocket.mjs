@@ -246,13 +246,12 @@ import { mountFirstPlan } from './first-plan.mjs';
 
     activityForm();
     const expenseForm = $('#mr5-expense-form');
-    // Adding an item changes the draft. Only the cloud control persists it.
     $('[value=save]', expenseForm).textContent = 'Add to plan';
     $('[value=again]', expenseForm).textContent = 'Add and enter another';
     const bar = document.createElement('div');
     bar.id = 'pocket-bar';
     bar.innerHTML =
-      '<div id="pocket-save"><strong role="status"></strong></div><div role="navigation" aria-label="Plan shortcuts"></div>';
+      '<span id="pocket-sync" role="status" hidden></span><div id="pocket-save"><strong role="status"></strong></div><div role="navigation" aria-label="Plan shortcuts"></div>';
     const save = $('#pocket-save', bar),
       tabs = $('[role=navigation]', bar);
     const buttons = {};
@@ -341,6 +340,8 @@ import { mountFirstPlan } from './first-plan.mjs';
       attributes: true,
       attributeFilter: ['class'],
     });
+    const badge=$('#pocket-sync',bar);
+    let seen=0, hideBadge;
     function draw() {
       const s = cloud.betaState();
       const enabled =
@@ -364,10 +365,19 @@ import { mountFirstPlan } from './first-plan.mjs';
         mark();
       }
       const dirty = active && (s.dirty || s.needsIdentityUpgrade);
-      root.toggleAttribute('data-pocket-draft', dirty);
-      const text = dirty ? (s.busy ? 'Saving…' : 'Unsaved changes') : '';
+      const sync=s.sync||{};
+      const attention=dirty&&!sync.pendingAuto;
+      root.toggleAttribute('data-pocket-draft', attention);
+      const text = attention ? (sync.label||'Unsaved changes') : '';
+      if(!active || attention || sync.pendingAuto || seen!==sync.savedEdits){
+        clearTimeout(hideBadge);
+        badge.hidden=!active || !!attention || !(sync.pendingAuto || sync.savedEdits>seen);
+        badge.textContent=badge.hidden?'':sync.pendingAuto?sync.label:'✓ Saved';
+        if(!badge.hidden&&!sync.pendingAuto)hideBadge=setTimeout(()=>badge.hidden=true,1900);
+      }
+      seen=sync.savedEdits||0;
       if ($('strong', save).textContent !== text) $('strong', save).textContent = text;
-      buttons.expense.disabled = !active || s.busy;
+      buttons.expense.disabled = !active || (s.busy && !sync.writing);
     }
     // Keep focused fields above the on-screen keyboard, especially when
     // Safari resizes just the visual viewport. Leave pinch zoom alone.
