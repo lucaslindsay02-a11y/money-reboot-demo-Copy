@@ -191,7 +191,8 @@ class BankPage(unittest.TestCase):
         expect(link).to_be_visible()
         screen('more')
         self.assertEqual(calls,['ready'])
-        for state, label in [('link','Finish bank setup'),('connected','View bank activity')]:
+        for state, label in [('link','Finish bank setup'),('connected','View bank activity'),
+                             ('complete','Bank test closed')]:
             page.goto(ORIGIN+'/app.html')
             page.evaluate("verifyFixture(null)")
             locked = page.locator('#beta-access .bank-entry')
@@ -208,5 +209,5 @@ class BankPage(unittest.TestCase):
         page.locator('#fp-skip').tap()
         expect(page.locator('.bank-entry')).to_have_count(0)
         self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
-        self.assertEqual(calls,['ready','link','connected','unavailable'])
+        self.assertEqual(calls,['ready','link','connected','complete','unavailable'])
         self.assertFalse(errors,errors)

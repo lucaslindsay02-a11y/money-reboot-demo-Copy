@@ -251,3 +251,8 @@ html[data-mode=app] #first-plan[data-step="0"]:has(.bank-entry) .fp-art {height:
 @media(max-height:740px) {
   html[data-mode=app] #first-plan[data-step="0"]:has(.bank-entry) .fp-art {display:none}
 }
+html[data-mode=app] body :is(main,#beta-access) a.bank-entry.bank-ended {
+  background:#112f25;border:1px solid #38664f;color:#a9e9cc;
+}
+html[data-mode=app] body a.bank-entry.bank-ended strong {color:#dffbed;font-size:16px}
+html[data-mode=app] body a.bank-entry.bank-ended span {color:#b1d3c4}

@@ -111,3 +111,16 @@ class FounderPreview(unittest.TestCase):
         p.evaluate('abortPilot.abort();window.resume()')
         expect(p.locator('#root')).to_be_empty()
         self.assertFalse(self.errors)
+
+    def test_expiry_explains_why_setup_cannot_continue(self):
+        self.page.get_by_role('checkbox').check()
+        self.respond({'state':'link','paused':True,'until':'2020-01-01T00:00:00Z'})
+        self.button('Set up with Plaid').tap()
+        expect(self.page.locator('h3')).to_have_text('Setup time expired')
+        expect(self.button('I finished in Plaid')).to_have_count(0)
+        self.respond({'state':'complete'})
+        self.button('Check status').tap()
+        expect(self.page.locator('h3')).to_have_text('Bank test closed')
+        expect(self.page.get_by_role('button')).to_have_count(0)
+        self.assertEqual(self.page.evaluate('calls.map(x=>x.action)'), ['status','start','status'])
+        self.check_width()

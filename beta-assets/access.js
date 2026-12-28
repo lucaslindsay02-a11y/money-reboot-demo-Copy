@@ -73,7 +73,7 @@
         clearBankEntry();
         const controller=new AbortController();
         const timer=setTimeout(()=>controller.abort(),15000);
-        const result=import('./bank/entry.mjs').then(async module=>({
+        const result=import('./bank/entry.mjs?v=2').then(async module=>({
           module,state:await module.checkBankEntry(session.access_token,controller.signal)
         })).finally(()=>clearTimeout(timer));
         bankCheck={id:session.user.id,controller,result};

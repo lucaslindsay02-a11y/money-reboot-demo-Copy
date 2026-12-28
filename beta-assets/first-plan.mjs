@@ -282,7 +282,7 @@ export function mountFirstPlan(installButton) {
           monthName +
           ', after taxes. You can add more later.',
         'Choose a category and how much you want to spend on it in ' + monthName + '.',
-        document.querySelector('main > .bank-entry')
+        document.querySelector('main > .bank-entry:not(.bank-ended)')
           ? 'Bank previews stay separate from your plan. Add a purchase from this month by hand or skip this step.'
           : 'Bank linking is off for now. Add a purchase from this month by hand or skip this step.',
         'Tap a row to edit. After you save this plan, future changes save automatically.',
@@ -356,7 +356,7 @@ export function mountFirstPlan(installButton) {
         '</div></form></div>';
       if (start) {
         find('skip').onclick = stop;
-        const link = document.querySelector('main > .bank-entry');
+        const link = document.querySelector('main > .bank-entry:not(.bank-ended)');
         if (link) dialog.querySelector('.fp-note').before(link.cloneNode(true));
       }
       if (find('back'))

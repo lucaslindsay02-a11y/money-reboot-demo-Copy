@@ -221,8 +221,13 @@ export function mountBankPilot(root, { request, signal, version }) {
         );
       if (result.state === 'complete')
         return render(
-          'Test finished',
-          para('No active connection remains in Money Reboot. This single-use test is closed.')
+          'Bank test closed',
+          para(
+            'No bank is connected in Money Reboot. This one-time test has ended. Your manual budget is unchanged.'
+          ),
+          para(
+            'If you approved sharing at your bank, you can review that permission in your bank’s connected apps.'
+          )
         );
       if (result.state === 'disconnected')
         return render('No bank connected', para('Your plan and manual purchases are unchanged.'));
@@ -233,6 +238,20 @@ export function mountBankPilot(root, { request, signal, version }) {
           para('Check the status again in a moment. If this continues, contact support@mymoneyreboot.com.'),
           again()
         );
+      if (result.paused && result.state === 'link') {
+        const expired = Date.parse(result.until) <= Date.now();
+        return render(
+          expired ? 'Setup time expired' : 'Setup paused',
+          para(
+            expired
+              ? 'The 10-minute window closed before Money Reboot confirmed a connection. The original link can’t be used again.'
+              : 'Return to the original tab and sign-in where you started. If that session is unavailable, let the one-time link expire.'
+          ),
+          para('If you approved sharing, check your bank’s connected apps to review permissions.'),
+          again(),
+          end(id, false)
+        );
+      }
       if (result.paused || result.state === 'reserved')
         return render('Bank access paused', again(), end(id, result.state === 'connected'));
       if (['link', 'pending'].includes(result.state))

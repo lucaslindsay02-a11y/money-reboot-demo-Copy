@@ -36,7 +36,7 @@ export const PUBLIC_FILES = Object.freeze([
 ]);
 
 function protect(html,academy=false){
-  const gate='<script defer src="beta-assets/access.js?v=member5"></script>';
+  const gate='<script defer src="beta-assets/access.js?v=member6"></script>';
   const sdk=academy?'<script defer src="beta-assets/supabase-2.117.1.js"></script>':'';
   const locked=html.replace('<html lang="en"', '<html data-locked lang="en"')
     .replace('</title>', '</title><style>html[data-locked] body>*:not(#beta-access):not(#mr-account-dialog):not(#mr-account-privacy){display:none!important}</style><link rel="stylesheet" href="beta-assets/access.css?v=member4">'+sdk+gate);
@@ -57,9 +57,9 @@ function phoneEntry(html) {
 <link rel="manifest" href="/app.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/brand/app-180.png">
 <link rel="icon" type="image/png" href="/brand/app-192.png">
-<link rel="stylesheet" href="beta-assets/pocket.css?v=2">
+<link rel="stylesheet" href="beta-assets/pocket.css?v=3">
 <link rel="stylesheet" href="beta-assets/first-plan.css?v=1">
-<script type="module" src="beta-assets/pocket.mjs?v=3"></script>
+<script type="module" src="beta-assets/pocket.mjs?v=4"></script>
 <script type="module" src="beta-assets/bank/return.mjs"></script>`);
 }
 
