@@ -971,6 +971,9 @@ class PublicTour(unittest.TestCase):
         p.click('#tx button')
         p.locator('.mr-edit-tx').first.click()
         p.fill('#mr-edit-amount','4100')
+        # Let the preceding write finish with the editor still open.
+        p.wait_for_function('moneyRebootCloud.savedPlan()?.revision===2')
+        expect(p.locator('#mr-edit-amount')).to_have_value('4100')
         p.click('#mr-edit-form button[type=submit]')
         p.click('#nav button[onclick*="budgets"]')
         p.select_option('#budget [name=category]','Housing')
@@ -999,6 +1002,8 @@ class PublicTour(unittest.TestCase):
         p.get_by_role('button',name='Add to plan',exact=True).click()
         p.wait_for_function('moneyRebootCloud.savedPlan()?.revision===2')
         expect(p.locator('#pocket-save')).to_be_hidden()
+        expect(p.locator('#pocket-sync')).to_contain_text('Saved')
+        expect(p.locator('#mr5-toast.shown')).to_have_count(0)
         self.assertEqual(accounts['bob']['payload']['tx'][0]['amount'],7.25)
         self.assertEqual(len(accounts['alice']['payload']['tx']),1)
         p.goto(BASE+'/app.html')

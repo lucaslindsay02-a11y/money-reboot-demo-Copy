@@ -285,8 +285,11 @@ function restoreLocal() {
 }
 function enterCloud(documentData, created=false) {
   contextVersion++;restoreIntent=null;
-  const clean = validatedPlan(documentData);
+  let clean = validatedPlan(documentData);
   const identityUpgrade=needsManualTransactionIds(clean);
+  // Materialize legacy row IDs in memory before the editor takes references.
+  // This does not mark the plan dirty or write anything on load.
+  if(manual&&identityUpgrade)clean=prepareManualTransactionIds(clean).document;
   const prior = app.snapshot(), wasActive = active;
   // replaceDocument mutates the app before rendering. Restore the previous
   // snapshot if a renderer rejects even a validated document.
@@ -398,6 +401,7 @@ async function saveCloud() {
     const prepared=prepareManualTransactionIds(validatedPlan(original));
     payload=prepared.document;
     if(prepared.changed){
+      if(manual)throw Error("Unidentified plan entry");
       // Reserve new IDs in the live draft before asynchronous save. Later
       // edits keep them, and a failed/ambiguous save cannot mint new IDs on
       // retry. Do not overwrite or normalize any of the draft's money fields.
@@ -595,6 +599,20 @@ window.moneyRebootCloud = {
   markDirty() {
     if(!active)return;
     dirty=true;version++;
+    // The transaction editor and Undo retain live row references. Assign IDs
+    // at submission, never replace the document under an open edit on a timer.
+    if(manual){
+      try{
+        if(needsManualTransactionIds(data)){
+          const {document:identified}=prepareManualTransactionIds(validatedPlan(app.snapshot()));
+          data.tx.forEach((row,i)=>{if(!Object.hasOwn(row,"manualId"))row.manualId=identified.tx[i].manualId;});
+        }
+      }catch{
+        problem="invalid";
+        status("This change could not be prepared. Check the entry and retry.");
+        return;
+      }
+    }
     if(undecided&&unlocked()){
       setAuto(window.confirm("Save this edit and future plan changes automatically to your Money Reboot account on this device? Choose Cancel for manual saving. You can switch in Plan options."));
     }

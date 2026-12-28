@@ -110,7 +110,11 @@ $("#mr5-expense-form").addEventListener("submit",event=>{
  if($("#month").value!==date.slice(0,7))$("#month").value=date.slice(0,7);
  const persisted=save();
  const more=event.submitter?.dataset.keepOpen==="1";
- notify(window.moneyRebootCloud?.betaState?.().sync?.auto?"Purchase added. Check the save status before leaving.":window.moneyRebootCloud?.isActive()?`Expense added to cloud draft: ${name}. Select Save to Cloud to store it.`:(persisted?`Added ${usd(record.amount)} expense: ${name}`:"Expense added for this session, but browser storage failed. Export a backup."));
+ // On phones the live save badge already confirms this action.
+ if(document.documentElement.hasAttribute("data-pocket") && window.moneyRebootCloud?.betaState?.().sync?.auto){
+  toast.classList.remove("shown");
+  toast.textContent="Purchase added.";
+ }else notify(window.moneyRebootCloud?.betaState?.().sync?.auto?"Purchase added. Check the save status before leaving.":window.moneyRebootCloud?.isActive()?`Expense added to cloud draft: ${name}. Select Save to Cloud to store it.`:(persisted?`Added ${usd(record.amount)} expense: ${name}`:"Expense added for this session, but browser storage failed. Export a backup."));
  if(more){$("#mr5-amount").value="";$("#mr5-description").value="";$("#mr5-amount").focus();}
  else{closeQuick();form.reset();}
 });

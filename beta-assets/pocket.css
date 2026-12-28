@@ -228,3 +228,4 @@ html[data-mode=app] body>dialog#pocket-setup[open] {
 #pocket-sync{position:absolute;bottom:calc(100% + 8px);right:14px;padding:7px 12px;color:#acffce;background:#102e22;border:1px solid #396e58;border-radius:20px;font:650 13px/1.4 system-ui;pointer-events:none;box-shadow:0 3px 16px #0005}
 #mr-cloud-dialog #mr-auto-pref{display:flex;align-items:center;gap:12px;font:570 15px/1.4 system-ui;color:#c7f5da;padding:12px 0 16px;cursor:pointer}
 #mr-cloud-dialog #mr-auto-save{min-height:22px;width:22px;height:22px;flex:none;accent-color:#52e0a3}
+html[data-pocket] body:has(#mr-toast.visible) #pocket-sync{bottom:calc(100% + 104px)}
