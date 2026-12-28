@@ -753,6 +753,78 @@ class PublicTour(unittest.TestCase):
         self.assertEqual(len(asks),2)
         self.assertIn('automatically',asks[0])
 
+    def test_notification_settings(self):
+        p=self.p
+        self.fixture()
+        def shot(name):
+            if os.getenv('MONEY_REMINDER_SHOTS'):
+                p.screenshot(path=os.environ['MONEY_REMINDER_SHOTS']+'/'+name+'.png')
+        p.set_viewport_size({'width':390,'height':844})
+        p.goto(BASE+'/app.html')
+        p.evaluate("""()=>{
+          const auth=window.moneyRebootAuthClient, rpc=auth.rpc.bind(auth);
+          window.calls=[]; window.state={active:false,key:'B'+'A'.repeat(86)};
+          auth.rpc=async(name,args)=>{
+            if(name!=='mr_device_reminder')return rpc(name,args);
+            calls.push(args.op);
+            if(args.op==='save')Object.assign(state,{active:true,hour:args.hr,day:args.dow,zone:args.tz});
+            if(args.op==='off')state.active=false;
+            return {data:state};
+          };
+          window.PushManager=class {};
+          Object.defineProperty(window,'Notification',{configurable:true,value:{permission:'default'}});
+          window.reg={active:true,pushManager:{
+            getSubscription:async()=>window.__fakePush,
+            async subscribe(opts){
+              if(!opts.userVisibleOnly||opts.applicationServerKey?.length!==65)throw Error('bad subscription');
+              calls.push('subscribe');return window.__fakePush={endpoint:'https://web.push.apple.com/example',async unsubscribe(){calls.push('unsubscribe');window.__fakePush=null;return true}}
+            }
+          }};
+          Object.defineProperty(navigator,'serviceWorker',{value:{register:async()=>window.reg}});
+          verifyFixture('trial');
+        }""")
+        expect(p.locator('.reminder-entry')).to_have_count(1)
+        p.click('#fp-skip')
+        p.click('#beta-plan')
+        p.locator('#pocket-bar [data-tab=more]').click()
+        entry=p.locator('.reminder-entry')
+        expect(entry).to_be_visible()
+        self.assertEqual(p.evaluate('calls'),[])
+        shot('menu')
+        entry.click()
+        form=p.locator('#mr-reminders')
+        start=form.locator('.rem-on')
+        expect(start).to_be_visible()
+        self.assertEqual(p.evaluate('calls'),['status'])
+        shot('settings')
+        form.locator('[name=repeat]').select_option('-1')
+        form.locator('[name=time]').select_option('17')
+        start.click()
+        expect(start).to_have_text('Save changes')
+        self.assertEqual(p.evaluate('[state.day,state.hour]'),[-1,17])
+        shot('enabled')
+        form.locator('[name=repeat]').select_option('1')
+        start.click()
+        self.assertEqual(p.evaluate('state.day'),1)
+        form.locator('.rem-sample').click()
+        form.locator('.rem-off').click()
+        expect(form.locator('.rem-state')).to_contain_text('off for this device')
+        self.assertEqual(p.evaluate('calls'),['status','subscribe','save','save','test','off','unsubscribe'])
+        form.locator('.rem-heading button').click()
+        p.evaluate("Notification.permission='denied'")
+        entry.click()
+        expect(form.locator('.rem-state')).to_contain_text('blocked')
+        expect(start).to_be_hidden()
+        form.locator('.rem-heading button').click()
+        p.evaluate("Object.defineProperty(navigator,'userAgent',{value:'iPhone Safari'})")
+        p.set_viewport_size({'width':320,'height':640})
+        entry.click()
+        expect(start).to_have_text('Add to Home Screen')
+        self.assertTrue(form.evaluate("e=>e.scrollWidth<=e.clientWidth"))
+        shot('ios-setup')
+        start.click()
+        expect(p.locator('#pocket-setup')).to_be_visible()
+
     def test_pocket_plan(self):
         p=self.p
         self.fixture()

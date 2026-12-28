@@ -1,0 +1,20 @@
+html[data-mode=app] body button.reminder-entry{display:flex;align-items:center;justify-content:center;gap:9px;margin:12px auto 10px 0;min-height:48px;padding:12px 18px;background:#122720;border:1px solid #345345;border-radius:14px;color:#ecfff6;font:650 15px/1.35 system-ui}
+.reminder-entry svg,#mr-reminders svg{color:#69edb2;flex:none}
+html[data-pocket]:not([data-pocket-more]) body main>button.reminder-entry{display:none!important}
+html[data-pocket-more] main>button.reminder-entry{width:100%}
+#mr-reminders{color-scheme:dark;width:min(420px,calc(100vw - 24px));border:1px solid #335344;box-sizing:border-box;max-height:88dvh;padding:20px;background:#0c1c16;color:#f2fff6;font:16px/1.47 system-ui;border-radius:23px;box-shadow:0 18px 64px #0008;margin:auto;overflow:auto;overscroll-behavior:contain}
+#mr-reminders::backdrop{background:#030d0ad1}
+#mr-reminders [hidden]{display:none!important}
+#mr-reminders .rem-heading{position:static;display:flex;align-items:center;gap:10px;margin:0;background:transparent;padding:0;border:none;color:#95edc1;font-size:15px}
+#mr-reminders :is(button,select){width:100%;display:block;padding:12px;min-height:48px;white-space:normal;color:#ecfff6;border:1px solid #426455;background:#172e26;border-radius:12px;font:600 16px/1.35 system-ui;cursor:pointer;margin:10px 0 0}
+#mr-reminders .rem-heading button{width:44px;min-height:44px;margin:0 0 0 auto;padding:0;display:grid;place-items:center;font-size:26px;border:0;border-radius:50%}
+#mr-reminders h2{font:750 27px/1.17 system-ui;color:#effff8;margin:18px 0 8px;letter-spacing:-.7px}
+#mr-reminders p{color:#c8dbd2;margin:0 0 15px;font-size:16px}
+#mr-reminders .rem-state{background:#152b22;border-radius:13px;padding:12px 14px;font-size:15px;margin-top:12px}
+#mr-reminders label{display:block;margin:15px 0 12px;color:#ecfff6;font-size:14px;font-weight:650}
+#mr-reminders select{margin-top:5px}
+#mr-reminders small{color:#a4c7b5;font-size:13px}
+#mr-reminders .rem-on{background:#66eab2;border:0;color:#09251b}
+#mr-reminders .rem-off{background:transparent;color:#ffd2bd;border:0}
+#mr-reminders a{display:block;color:#b9d8ca;font-size:14px;text-align:center;margin-top:14px;padding:7px}
+#mr-reminders :disabled{opacity:.55}

@@ -176,6 +176,8 @@ import { mountFirstPlan } from './first-plan.mjs?v=4';
       observer.disconnect();
       $('#mr-top-account-bar').after(installButton());
       mountTabs();
+      import('./reminders.mjs?v=1').then(({ mountReminders }) =>
+        mountReminders($('main>.pocket-pin'), showSetup)).catch(() => {});
       mountFirstPlan(installButton);
     }
     ready();

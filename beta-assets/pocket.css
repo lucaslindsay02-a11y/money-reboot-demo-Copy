@@ -108,7 +108,7 @@ html[data-mode=app] body>dialog#pocket-setup[open] {
   html[data-pocket-more] #pocket-heading {display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
   #pocket-heading h2 {font-size:26px;letter-spacing:-.8px}
   #pocket-heading button {min-height:44px;color:#acffd5;background:#163929;border:0;padding:8px 16px;border-radius:20px}
-  html[data-pocket-more] body>main>:not(.bank-entry,#pocket-heading,#beta-home,#mr-top-account-bar,.pocket-pin,#nav,dialog) {display:none!important}
+  html[data-pocket-more] body>main>:not(.bank-entry,#pocket-heading,#beta-home,#mr-top-account-bar,.pocket-pin,.reminder-entry,#nav,dialog) {display:none!important}
   html[data-pocket-more] #beta-home:not(:has(#trial-info)) {display:none!important}
   html[data-pocket-more] #beta-home #trial-info {padding:2px 0;border:0}
   html[data-pocket-more] #trial-info .plus-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0}

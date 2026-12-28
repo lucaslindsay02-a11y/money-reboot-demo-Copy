@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 export const PUBLIC_FILES = Object.freeze([
   "bank.html", "beta-assets/bank/entry.mjs", "beta-assets/bank/panel.mjs", "beta-assets/bank/panel.css", "beta-assets/bank/page.mjs", "beta-assets/bank/page.css", "beta-assets/bank/return.mjs",
-  "app.webmanifest", "app-worker.js", "beta-assets/pocket.mjs", "beta-assets/pocket.css",
+  "app.webmanifest", "app-worker.js", "beta-assets/pocket.mjs", "beta-assets/pocket.css", "beta-assets/reminders.mjs", "beta-assets/reminders.css",
   "beta-assets/first-plan.mjs", "beta-assets/first-plan.css",
   "brand/app-180.png", "brand/app-192.png", "brand/app-512.png", "brand/maskable-512.png",
   "app.html", "beta-assets/member-billing.mjs", "income-shares.js", "income-shares.css", "tour.css", "tour.js", "beta-assets/access.css", "beta-assets/access.js",
@@ -57,9 +57,10 @@ function phoneEntry(html) {
 <link rel="manifest" href="/app.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/brand/app-180.png">
 <link rel="icon" type="image/png" href="/brand/app-192.png">
-<link rel="stylesheet" href="beta-assets/pocket.css?v=3">
+<link rel="stylesheet" href="beta-assets/pocket.css?v=4">
+<link rel="stylesheet" href="beta-assets/reminders.css?v=1">
 <link rel="stylesheet" href="beta-assets/first-plan.css?v=1">
-<script type="module" src="beta-assets/pocket.mjs?v=4"></script>
+<script type="module" src="beta-assets/pocket.mjs?v=5"></script>
 <script type="module" src="beta-assets/bank/return.mjs"></script>`);
 }
 

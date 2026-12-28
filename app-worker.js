@@ -34,3 +34,23 @@ self.addEventListener('fetch', (event) => {
     )
   );
 });
+
+// Empty Web Push messages only. Never render provider content or navigate
+// to a destination from the notification. The member entry verifies sign-in.
+self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+self.addEventListener('push',event=>{
+  event.waitUntil(self.registration.showNotification('Money Reboot',{
+    body:'Time for your budget check-in. Take a minute to review your plan.',
+    tag:'money-reboot-checkin', icon:'/brand/app-192.png',badge:'/brand/app-192.png'
+  }));
+});
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const url=self.location.origin+'/app.html';
+    for(const win of await self.clients.matchAll({type:'window'})){
+      if(win.url===url) return win.focus();
+    }
+    return self.clients.openWindow(url);
+  })());
+});
