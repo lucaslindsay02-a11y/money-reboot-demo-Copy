@@ -44,7 +44,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run local-only adapter and contract tests
-        run: node --test tests/cloud_store.mjs tests/cloud_workspace.mjs tests/reboot_ai.mjs tests/coach.test.mjs tests/plus_membership.mjs tests/stripe_contract.mjs tests/stripe_sandbox_catalog.mjs tests/stripe_launch_migration.test.mjs tests/stripe_lifecycle.test.mjs tests/stripe_ui_account_binding.test.mjs tests/auth_recovery.test.mjs tests/auth_confirmation.test.mjs tests/account_privacy.test.mjs tests/sandbox_billing_audit.test.mjs tests/bank_transaction_sync.test.mjs tests/customer_checking.test.mjs tests/public_site_build.test.mjs tests/waitlist.test.mjs tests/live_billing.test.mjs tests/trial.test.mjs
+        run: node --test tests/cloud_store.mjs tests/cloud_workspace.mjs tests/reboot_ai.mjs tests/coach.test.mjs tests/plus_membership.mjs tests/stripe_contract.mjs tests/stripe_sandbox_catalog.mjs tests/stripe_launch_migration.test.mjs tests/stripe_lifecycle.test.mjs tests/stripe_ui_account_binding.test.mjs tests/auth_recovery.test.mjs tests/auth_confirmation.test.mjs tests/account_privacy.test.mjs tests/sandbox_billing_audit.test.mjs tests/bank_transaction_sync.test.mjs tests/customer_checking.test.mjs tests/public_site_build.test.mjs tests/waitlist.test.mjs tests/live_billing.test.mjs tests/trial.test.mjs tests/founder_pilot.test.mjs
 
   browser:
     name: Chromium public release browser tests
@@ -71,6 +71,8 @@ jobs:
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
+      - name: Check the private founder preview with isolated data
+        run: python -m unittest -v tests.test_founder_pilot_browser
       - name: Test the rendered Auth email templates
         run: go test tests/auth_email_templates_test.go
       - name: Test confirmation page in isolated Chromium

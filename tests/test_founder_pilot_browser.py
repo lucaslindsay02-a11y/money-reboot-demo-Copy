@@ -1,0 +1,113 @@
+"""Test the staged phone panel with no network or signed-in user."""
+import os
+import unittest
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright, expect
+
+FILES = Path(__file__).resolve().parents[1]
+PANEL = FILES / 'docs/staging/founder-pilot'
+
+
+class FounderPreview(unittest.TestCase):
+    def setUp(self):
+        runtime = sync_playwright().start()
+        self.addCleanup(runtime.stop)
+        if os.environ.get('PILOT_TEST_WEBKIT'):
+            browser = runtime.webkit.launch()
+        else:
+            browser = runtime.chromium.launch(
+                executable_path=os.environ.get('CHROMIUM_PATH') or None)
+        self.addCleanup(browser.close)
+        self.page = browser.new_page(viewport={'width': 320, 'height': 640},
+                                     has_touch=True, is_mobile=True)
+        self.errors = []
+        self.page.on('pageerror', lambda error: self.errors.append(str(error)))
+        self.page.route('**/*', lambda route: self.fail('Unexpected network request'))
+        self.page.set_content("""
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <dialog id="plus-sheet" style="box-sizing:border-box"><div id="root"></div></dialog>
+          <script>document.querySelector("dialog").showModal()</script>""")
+        self.page.add_style_tag(path=str(FILES / 'beta-assets/customer.css'))
+        self.page.add_style_tag(path=str(PANEL / 'panel.css'))
+        self.page.add_script_tag(content=(PANEL / 'panel.mjs').read_text().replace(
+            'export function mountBankPilot', 'window.mountBankPilot=function'))
+        self.page.evaluate("""() => {
+          window.calls=[];
+          window.abortPilot=new AbortController();
+          const intent="00000000-0000-4000-9000-000000000003";
+          window.reply={state:'ready',version:'v1'};
+          mountBankPilot(document.querySelector('#root'), {
+            version:'v1',signal:abortPilot.signal,
+            async request(body) {
+              calls.push(body);
+              if(window.late)await new Promise(r=>window.resume=r);
+              return {...reply,intent};
+            }
+          });
+        }""")
+
+    def check_width(self):
+        self.assertTrue(self.page.locator('dialog').evaluate(
+            'el=>el.scrollWidth<=el.clientWidth && el.offsetWidth<=innerWidth'))
+        self.assertFalse(self.errors)
+
+    def button(self, name):
+        return self.page.get_by_role('button', name=name, exact=True)
+
+    def respond(self, value):
+        self.page.evaluate('v=>{window.reply=v}', value)
+
+    def test_consent_link_review_and_disconnect(self):
+        p = self.page
+        self.check_width()
+        start = self.button('Set up with Plaid')
+        expect(start).to_be_disabled()
+        self.assertEqual(p.evaluate('calls'), [{'action': 'status'}])
+        p.get_by_role('checkbox').check()
+        self.respond({'state': 'link', 'url': 'https://secure.plaid.com/hl/demoHostedLink01'})
+        start.tap()
+        self.assertEqual(p.evaluate('calls[1]'),
+                         {'action': 'start', 'consent': True, 'version': 'v1'})
+        link = p.get_by_role('link')
+        expect(link).to_have_attribute('rel', 'noopener noreferrer')
+        expect(link).to_have_attribute('target', '_blank')
+        self.respond({'state': 'pending'})
+        self.button('I finished in Plaid').tap()
+        expect(link).to_have_count(0)
+        self.respond({'state': 'connected'})
+        self.button('I finished in Plaid').tap()
+        self.respond({'state': 'review', 'rows': [
+            {'date': '2026-12-10', 'type': 'Expense', 'cents': 2671,
+             'label': '<img onerror=boom>' + ('w' * 85), 'category': 'Food'}
+        ]})
+        self.button('View transactions').tap()
+        expect(p.locator('li')).to_contain_text('−$26.71')
+        expect(p.locator('img')).to_have_count(0)
+        self.check_width()
+        self.button('Disconnect bank').tap()
+        expect(p.locator('li')).to_have_count(0)
+        self.assertEqual(p.evaluate('calls.at(-1).action'), 'review')
+        self.respond({'state': 'disconnected'})
+        self.button('Yes, disconnect').tap()
+        expect(p.locator('h3')).to_have_text('No bank connected')
+        self.assertEqual(p.evaluate('calls.at(-1).action'), 'disconnect')
+        self.check_width()
+
+    def test_wrong_domain_disabled_pilot_and_late_response(self):
+        p = self.page
+        p.get_by_role('checkbox').check()
+        self.respond({'state': 'link', 'url': 'https://secure.plaid.com.example.org/hl/invalid01'})
+        self.button('Set up with Plaid').tap()
+        expect(p.get_by_role('link')).to_have_count(0)
+        self.respond({'state': 'connected', 'paused': True})
+        self.button('Check status').tap()
+        expect(self.button('View transactions')).to_have_count(0)
+        expect(self.button('Disconnect bank')).to_be_visible()
+        self.respond({'state': 'connected'})
+        self.button('Check status').tap()
+        p.evaluate('window.late=true')
+        self.button('View transactions').tap()
+        p.evaluate('abortPilot.abort();window.resume()')
+        expect(p.locator('#root')).to_be_empty()
+        self.assertFalse(self.errors)
