@@ -325,6 +325,100 @@ class PublicTour(unittest.TestCase):
         expect(p.locator('#founding')).to_contain_text('$35.88')
         self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
 
+    def test_reboot_assistant(self):
+        p=self.p
+        self.fixture()
+        p.set_viewport_size({'width':390,'height':844})
+        p.goto(BASE+'/app.html')
+        p.evaluate("verifyFixture('founding')")
+        launch=p.locator('.coach-launch')
+        expect(launch).to_be_disabled()
+        p.click('#beta-plan')
+        expect(launch).to_be_enabled()
+        p.evaluate("""() => {
+          const m=document.querySelector('#month').value;
+          data.tx=[{amount:4200,type:'Income',date:m+'-01',category:'Other',name:'Job'},
+                   {amount:4090,type:'Expense',date:m+'-02',category:'Food',name:'Example'}];
+          data.bills=[{id:'today',day:new Date().getDate(),amount:19.88,recurrence:'monthly',name:'Phone'}];
+          render()
+        }""")
+        before=p.evaluate("window.moneyRebootApp.snapshot()")
+        launch.click()
+        sheet=p.locator('#plus-sheet')
+        answer=sheet.locator('.coach-card')
+        expect(answer).to_contain_text('$110 left')
+        expect(answer).to_contain_text('$19.88 due')
+        calls=[]
+        p.on('request',lambda r:calls.append(r.url))
+        def ask(text):
+            box=p.get_by_label('Question about this month')
+            box.fill(text)
+            box.press('Enter')
+        ask('Can we afford soccer at $65 a month for 4 months?')
+        expect(answer).to_contain_text('$260')
+        ask('And $80 for cleats?')
+        expect(answer).to_contain_text('How often')
+        p.get_by_text('Just once',exact=True).click()
+        expect(answer).to_contain_text('$35 short')
+        expect(answer).to_contain_text('$340')
+        expect(answer).to_contain_text('$45 left')
+        expect(sheet.locator('.coach-chart>div')).to_have_count(4)
+        for width in [320,390,1366]:
+            p.set_viewport_size({'width':width,'height':812})
+            self.assertTrue(sheet.evaluate('e=>e.scrollWidth<=e.clientWidth'))
+        sheet.get_by_text('Undo last change').click()
+        expect(answer).to_contain_text('$260')
+        sheet.get_by_text('Start over').click()
+        expect(sheet).not_to_contain_text('cleats')
+        sheet.get_by_text('Check a purchase').click()
+        sheet.get_by_label('Cost per payment').fill('65')
+        sheet.get_by_label('Monthly payments').fill('4')
+        sheet.get_by_text('Check the cost').click()
+        expect(answer).to_contain_text('$45 left')
+        ask('How much can I spend until tomorrow?')
+        sheet.get_by_label('Cash available today').fill('95.01')
+        sheet.get_by_label('Keep untouched').fill('20')
+        sheet.get_by_text('Check my cash').click()
+        expect(answer).to_contain_text('$55.13 left')
+        ask('private example <img src=x onerror=alert(1)>')
+        expect(sheet.locator('img')).to_have_count(0)
+        self.assertFalse(calls)
+        self.assertEqual(before,p.evaluate("window.moneyRebootApp.snapshot()"))
+        self.assertFalse(p.evaluate("""[localStorage,sessionStorage].some(store=>JSON.stringify(store).includes('cleats'))"""))
+        p.keyboard.press('Escape')
+        expect(sheet).to_be_empty()
+        launch.click()
+        expect(sheet).not_to_contain_text('private example')
+        ask("What if I add $125 monthly?")
+        p.evaluate("document.querySelector('#month').dispatchEvent(new Event('change'))")
+        expect(sheet).to_be_empty()
+        p.get_by_text('Guided insights',exact=True).click()
+        expect(sheet).to_contain_text('Money Momentum')
+        ask("What if I spend $45 less each month?")
+        expect(answer).to_contain_text('$155 left')
+        with p.expect_navigation(wait_until='load',timeout=9000):
+            p.evaluate("verifyFixture('basic')")
+        expect(sheet).to_have_count(0)
+
+    def test_reboot_tiers(self):
+        self.fixture()
+        p=self.p
+        for tier in ['trial','plus','basic']:
+            p.goto(BASE+'/app.html')
+            p.evaluate('(tier)=>verifyFixture(tier)',tier)
+            expect(p.locator('#beta-plan')).to_be_enabled()
+            p.click('#beta-plan')
+            if tier=='basic':
+                expect(p.locator('.coach-launch')).to_have_count(0)
+            else:
+                p.locator('.coach-launch').click()
+                expect(p.locator('.coach-card')).to_contain_text('Enter take-home pay')
+                p.get_by_label('Question about this month').fill('My account number is 123456789')
+                p.get_by_role('button',name='Ask about my plan').click()
+                expect(p.locator('#plus-sheet')).not_to_contain_text('123456789')
+                p.keyboard.press('Escape')
+                expect(p.locator('#plus-sheet')).to_be_empty()
+
     def test_member_checkout(self):
         # Supply the exact built site at its production origin. Block all egress.
         from pathlib import Path

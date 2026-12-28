@@ -204,3 +204,70 @@ html[data-mode="app"] #mr-account-privacy a{color:#7ef3bb;overflow-wrap:anywhere
 #plus-sheet .plus-result:not(:empty){margin-top:15px;background:#102e23;padding:14px;border-radius:12px}
 #plus-sheet .plus-practice{margin-top:16px}
 #plus-sheet .plus-practice button{margin:0 8px 8px 0}
+
+/* Reboot AI shares the membership dialog, with single-column answers on phones. */
+#trial-info button.coach-launch,#plus-sheet button.coach-main {
+  color:#09251b;background:#69ecb0;border-color:#69ecb0;font-weight:760;
+}
+#trial-info button.coach-alert,#plus-sheet button.coach-warning {
+  background:#382e1f;border:1px solid #735839;color:#ffe0ad;
+  text-align:left;white-space:normal;font-size:14px;line-height:1.45
+}
+#plus-sheet.coach-open {width:min(610px,95vw);background:#081b17;padding:clamp(14px,3vw,24px);box-sizing:border-box;overscroll-behavior:contain}
+#plus-sheet.coach-open>.plus-row:first-child {margin:0 0 3px}
+#plus-sheet.coach-open h2 {letter-spacing:-.04em;font-size:27px}
+#plus-sheet.coach-open .coach {margin-top:14px;letter-spacing:normal}
+#plus-sheet .coach * {box-sizing:border-box}
+#plus-sheet .coach [hidden] {display:none}
+#plus-sheet .coach-card {
+  padding:clamp(14px,3vw,22px);background:linear-gradient(138deg,#163f31,#102923);
+  border:1px solid #345b4c;border-radius:18px;display:block;box-shadow:none;margin:0;min-width:0
+}
+#plus-sheet .coach-card.caution {background:linear-gradient(145deg,#393026,#24251f);border-color:#70513b}
+#plus-sheet .coach-card h3 {font-size:clamp(21px,4vw,28px);line-height:1.13;letter-spacing:-.04em;margin:6px 0 9px;text-wrap:balance}
+#plus-sheet .coach-card p {margin:6px 0;color:#e0eee5;line-height:1.43}
+#plus-sheet .coach .coach-note {font-size:13px;color:#b9cec3;line-height:1.45;margin:10px 0 0}
+#plus-sheet .coach-eyebrow {color:#81edba;letter-spacing:.09em;text-transform:uppercase;font-size:11px;font-weight:750}
+#plus-sheet .coach .caution :is(.coach-eyebrow,h3) {color:#ffd2ae}
+#plus-sheet .coach-question {width:fit-content;max-width:92%;margin:10px 0 13px auto;font-size:15px;padding:10px 14px;background:#234738;border-radius:13px 13px 2px 13px}
+#plus-sheet .coach-area:focus {outline:none}
+#plus-sheet .coach-rows>div {display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;font-size:14px;line-height:1.34;padding:10px 0;border-top:1px solid #ffffff27}
+#plus-sheet .coach-rows {margin-top:14px}
+#plus-sheet .coach-rows b {font-variant-numeric:tabular-nums}
+#plus-sheet .coach-options {display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+#plus-sheet .coach-options button {padding:9px 12px;background:#11362b;font-size:14px;border-radius:24px;white-space:normal}
+#plus-sheet .coach-form {display:flex;align-items:stretch;gap:8px;margin:16px 0 4px;background:transparent;padding:0;border:0}
+#plus-sheet .coach-form input {flex:1;min-width:0;margin:0;background:#04140f;color:#fff;padding:11px;height:50px}
+#plus-sheet .coach-form input::placeholder {color:#b0c4bb;font-size:14px}
+#plus-sheet .coach button:focus-visible,#plus-sheet .coach input:focus-visible,#plus-sheet .coach summary:focus-visible {outline:3px solid #ffdc92;outline-offset:2px}
+#plus-sheet .coach button:hover {border-color:#89e9ba}
+#plus-sheet .coach button.coach-warning {margin-top:12px}
+#plus-sheet .coach-foot {display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+#plus-sheet .coach-foot button.coach-clear {background:none;color:#c0d7cc;border:0;padding:6px 2px;text-decoration:underline;flex:none}
+#plus-sheet .coach details {border:none;margin:0;background:none;padding:0;min-width:0}
+#plus-sheet .coach summary {cursor:pointer;font-size:14px;color:#8cebbd;line-height:1.4;padding:12px 0;font-weight:650}
+#plus-sheet .coach-history>div {padding:10px;font-size:14px;max-height:185px;overflow:auto}
+#plus-sheet .coach-chart {display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:8px;margin-top:16px}
+#plus-sheet .coach-chart>div {text-align:center;color:#b6dacf;font-size:12px;min-width:0}
+#plus-sheet .coach-chart b {display:block;color:#8bf0be;font-size:17px;font-variant-numeric:tabular-nums}
+#plus-sheet .coach-bar {background:#ffffff20;height:8px;overflow:hidden;border-radius:6px;margin:6px 0}
+#plus-sheet .coach-bar i {display:block;height:100%;background:#80eab3;border-radius:6px}
+#plus-sheet .coach-chart .negative b {color:#ffb28f}
+#plus-sheet .negative .coach-bar i {background:#ffb28f}
+#plus-sheet .coach-fields {display:block;padding:0;margin:14px 0 0;border:0;background:none}
+#plus-sheet .coach-fields input {min-width:0;color-scheme:dark}
+#plus-sheet .coach-fields [role=alert] {display:block;color:#ffd2ae}
+@media(max-width:480px){
+  #plus-sheet .coach-chart:has(>div:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+  #plus-sheet .coach-options button {padding:8px 10px;font-size:13px}
+}
+#plus-sheet .coach-form {
+  position:sticky;bottom:0;background:#081b17;z-index:2;box-shadow:0 25px 0 #081b17;
+  margin:8px 0 0;padding:10px 0 1px;border-top:1px solid #2a493d
+}
+#plus-sheet .coach {scroll-padding-bottom:76px}
+#plus-sheet.coach-open {scroll-padding-bottom:76px}
+#plus-sheet .coach-card details[open] {padding-bottom:10px}
+#plus-sheet .coach-card details+ .coach-note {margin-top:0}
+#plus-sheet .coach-options:empty {display:none}
+#plus-sheet .coach-fields button {scroll-margin-bottom:78px}

@@ -1,4 +1,6 @@
-import {summarizeRebootData,answerRebootQuestion} from '../reboot-ai-core.mjs';
+import {mountCoach} from './coach-view.mjs';
+import {watch,localDate} from './coach-timing.mjs';
+import {summarizeRebootData} from '../reboot-ai-core.mjs';
 import {payoff,goalPayment,momentum} from './plus-math.mjs';
 import {connect,entries,separate} from './checking.mjs';
 const usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'});
@@ -71,18 +73,7 @@ function insights(section,s,doc){
  const checks=momentum(s);
  section.append(node('h3','Money Momentum'),node('p',checks.length?'Your planning checklist · '+checks.filter(c=>c[1]).length+' of 4 complete':'Record income to start your monthly checklist.'));
  for(const [label,done] of checks)section.append(pair(label,done?'Yes':'Not yet'));
- section.append(node('h3','Reboot AI · guided preview'),node('p','Ask about this month’s numbers. Answers use local calculations in this browser. No chat service receives your data.'));
- const input=document.createElement('input'),answer=node('p','');
- input.type='text';input.maxLength=320;input.autocomplete='off';input.placeholder='What if I earn $100 more per month?';input.setAttribute('aria-label','Question about this month');
- answer.setAttribute('role','status');answer.className='plus-result';
- const ask=question=>{
-  const output=answerRebootQuestion(question,doc,s.month);
-  answer.textContent=output.replace(/\bsample |\bfictional /gi,'').replace('Debt freedom planner','Debt payoff tool');
- };
- const suggestions=node('div','');suggestions.className='plus-row';
- for(const q of ['Where do I spend most?','Am I over budget?','My subscriptions','My goals'])suggestions.append(button(q,()=>ask(q)));
- input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ask(input.value)}};
- section.append(suggestions,input,button('Ask about my plan',()=>ask(input.value)),answer);
+ mountCoach(section,s,doc);
 }
 function bank(section){
  const sample=connect('2026-12');
@@ -109,24 +100,36 @@ export function mountTools(tier){
  const info=node('div','');info.id='trial-info';
  const modal=document.createElement('dialog');modal.id='plus-sheet';modal.setAttribute('aria-labelledby','plus-title');
  document.body.append(modal);
- modal.onclose=()=>modal.replaceChildren();
+ let planVersion;
+ modal.onclose=()=>{if(!modal.open)modal.replaceChildren()};
+ document.getElementById('month').addEventListener('change',()=>modal.close());
+ window.addEventListener('pagehide',()=>modal.close());
  const open=(name,render,needsPlan)=>{
   const state=window.moneyRebootCloud.betaState();
-  if(document.documentElement.hasAttribute('data-locked')||needsPlan&&(!state.active||!state.ready))return;
+  if(document.documentElement.hasAttribute('data-locked')||!state.signedIn||window.moneyRebootRecoveryPending?.()||needsPlan&&(!state.active||!state.ready||state.busy))return;
+  planVersion=window.moneyRebootCloud.contextVersion();
   const title=node('h2',name);title.id='plus-title';
   const head=node('div','');head.className='plus-row';
   head.append(title,button('Close',()=>modal.close()));modal.replaceChildren(head);
   if(needsPlan){
    const doc=window.moneyRebootApp.snapshot();
    const month=document.getElementById('month').value;
+   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){
+    modal.append(node('p','Choose a month in your plan first.'));
+    modal.showModal();
+    return;
+   }
    modal.append(node('small','Selected month · '+month));
    render(modal,summarizeRebootData(doc,month),doc);
   }else render(modal);
   modal.showModal();modal.scrollTop=0;
  };
- const labels=[['Guided insights',insights],['What if?',projection],['Debt payoff',debt],['Goal planner',goals]];
+ const labels=[['Reboot AI',mountCoach],['Guided insights',insights],['What if?',projection],['Debt payoff',debt],['Goal planner',goals]];
  const links=node('div','');links.className='plus-row';
  const controls=labels.map(([name,render])=>button(name,()=>open(name,render,true)));
+ controls[0].className='coach-launch';
+ const alert=button('',()=>open('Reboot AI',(dialog,s,doc)=>mountCoach(dialog,s,doc,'Upcoming bills'),true));
+ alert.className='coach-alert';alert.hidden=true;
  links.append(...controls,button('Practice bank review',()=>open('Practice bank review',bank,false)));
  if(trial||tier==='founding'){
   const family=node('a','Family Academy →');
@@ -135,12 +138,15 @@ export function mountTools(tier){
  }
  const note=node('p','');const label=node('b',trial?'Plus + Family · Free trial':tier==='founding'?'Plus + Family · Founding family':'Money Reboot Plus');
  const hint=node('small','Create or open your plan for insights, forecasts and payoff tools.');
- info.append(label,note,links,hint);panel.append(info);
+ info.append(label,note,links,hint,alert);panel.append(info);
  function refresh(){
   const state=window.moneyRebootCloud.betaState();
-  const ready=state.ready&&state.active&&state.signedIn&&!window.moneyRebootRecoveryPending?.();
+  const ready=state.ready&&state.active&&state.signedIn&&!state.busy&&!window.moneyRebootRecoveryPending?.();
   controls.forEach(b=>b.disabled=!ready);hint.hidden=ready;
-  if(!ready&&modal.open)modal.close();
+  if(modal.open&&(!ready||window.moneyRebootCloud.contextVersion()!==planVersion))modal.close();
+  const due=ready?watch(window.moneyRebootApp.snapshot(),localDate()):null;
+  alert.hidden=!due?.count;
+  alert.textContent=due?.count?due.title+' →':'';
  }
  window.moneyRebootCloud.observePlan(refresh);refresh();
  return grant=>{

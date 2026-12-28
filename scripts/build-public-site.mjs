@@ -10,6 +10,8 @@ export const PUBLIC_FILES = Object.freeze([
   "beta.html", "beta-assets/customer.mjs", "beta-assets/manual.mjs", "beta-assets/start.mjs", "beta-assets/overview.mjs", "beta-assets/expense.mjs", "beta-assets/checking.mjs", "beta-assets/customer.css", "beta-assets/supabase-2.117.1.js", "beta-assets/LICENSE.txt", "activate.html", "beta-assets/activate.mjs",
   "waitlist.html", "waitlist.js", "waitlist-link.js", "index.html", "budget-totals.js", "welcome.html", "payday-checklist.html", "preview-privacy.html",
   "trial.html", "trial.mjs", "trial.css", "beta-assets/trial-tools.mjs", "beta-assets/plus-math.mjs", "reboot-ai-core.mjs",
+  "beta-assets/coach-view.mjs", "beta-assets/coach.mjs", "beta-assets/coach-language.mjs",
+  "beta-assets/coach-scenarios.mjs", "beta-assets/coach-timing.mjs",
   "terms.html", "privacy.html", "legal.css",
   "auth-confirm.html", "auth-confirm.css", "auth-confirm.mjs",
   "family-learning.html", "academy-first-year.html", "academy-independence.html",
