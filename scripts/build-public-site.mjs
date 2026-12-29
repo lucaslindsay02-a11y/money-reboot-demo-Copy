@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 export const PUBLIC_FILES = Object.freeze([
   "bank.html", "beta-assets/bank/entry.mjs", "beta-assets/bank/panel.mjs", "beta-assets/bank/panel.css", "beta-assets/bank/page.mjs", "beta-assets/bank/page.css", "beta-assets/bank/return.mjs",
   "app.webmanifest", "app-worker.js", "beta-assets/pocket.mjs", "beta-assets/pocket.css", "beta-assets/reminders.mjs", "beta-assets/reminders.css",
-  "beta-assets/first-plan.mjs", "beta-assets/first-plan.css",
+  "beta-assets/first-plan.mjs", "beta-assets/first-goal.mjs", "beta-assets/purchase-check.mjs", "beta-assets/first-plan.css",
   "brand/app-180.png", "brand/app-192.png", "brand/app-512.png", "brand/maskable-512.png",
   "app.html", "beta-assets/member-billing.mjs", "income-shares.js", "income-shares.css", "tour.css", "tour.js", "beta-assets/access.css", "beta-assets/access.js",
   "beta.html", "beta-assets/customer.mjs", "beta-assets/manual.mjs", "beta-assets/start.mjs", "beta-assets/overview.mjs", "beta-assets/expense.mjs", "beta-assets/checking.mjs", "beta-assets/customer.css", "beta-assets/supabase-2.117.1.js", "beta-assets/LICENSE.txt", "activate.html", "beta-assets/activate.mjs",
@@ -36,7 +36,7 @@ export const PUBLIC_FILES = Object.freeze([
 ]);
 
 function protect(html,academy=false){
-  const gate='<script defer src="beta-assets/access.js?v=member6"></script>';
+  const gate='<script defer src="beta-assets/access.js?v=member7"></script>';
   const sdk=academy?'<script defer src="beta-assets/supabase-2.117.1.js"></script>':'';
   const locked=html.replace('<html lang="en"', '<html data-locked lang="en"')
     .replace('</title>', '</title><style>html[data-locked] body>*:not(#beta-access):not(#mr-account-dialog):not(#mr-account-privacy){display:none!important}</style><link rel="stylesheet" href="beta-assets/access.css?v=member4">'+sdk+gate);
@@ -59,8 +59,8 @@ function phoneEntry(html) {
 <link rel="icon" type="image/png" href="/brand/app-192.png">
 <link rel="stylesheet" href="beta-assets/pocket.css?v=4">
 <link rel="stylesheet" href="beta-assets/reminders.css?v=2">
-<link rel="stylesheet" href="beta-assets/first-plan.css?v=1">
-<script type="module" src="beta-assets/pocket.mjs?v=6"></script>
+<link rel="stylesheet" href="beta-assets/first-plan.css?v=2">
+<script type="module" src="beta-assets/pocket.mjs?v=7"></script>
 <script type="module" src="beta-assets/bank/return.mjs"></script>`);
 }
 

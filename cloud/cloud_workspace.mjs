@@ -369,6 +369,13 @@ async function createWorkspace(copyDemo, sample=false, firstPlan=null) {
     if(month!==$("#month").value || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ||
        !Array.isArray(tx) || tx.length>2 || !limits || Object.keys(limits).length>1)return false;
     try {
+      if(firstPlan.starter){
+        // Exactly one explicit starter in an existing document collection.
+        const {kind,entry}=firstPlan.starter;
+        if(tx.length || Object.keys(limits).length || !['goal','debt','bills'].includes(kind) ||
+           !entry || typeof entry!=='object' || Array.isArray(entry))return false;
+        candidate[kind]=[entry];
+      }
       candidate.tx=tx;
       if(Object.keys(limits).length)candidate.budget[month]=limits;
       candidate=prepareManualTransactionIds(validatedPlan(candidate),{rekey:true}).document;
@@ -579,6 +586,7 @@ window.moneyRebootCloud = {
   savedPlan,
   betaState:()=>({ready,active,exists,busy,dirty,needsIdentityUpgrade,signedIn:!!accountId,sync:syncState()}),
   startBlank:()=>createWorkspace(false),
+  supportsStarter:true,
   startGuided:initial=>initial ? createWorkspace(false,false,initial) : false,
   startSample:()=>createWorkspace(false,true),
   saveDraft:saveCloud,

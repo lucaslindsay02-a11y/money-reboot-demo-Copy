@@ -12,9 +12,9 @@
 <meta property="og:description" content="Would $65 a month for soccer fit this season? See a sample budget, then try your own numbers. No card required.">
 <meta property="og:url" content="https://mymoneyreboot.com/trial.html">
 <meta property="og:image" content="https://mymoneyreboot.com/brand/social-preview.jpg">
-<link rel="stylesheet" href="trial.css?v=family">
+<link rel="stylesheet" href="trial.css?v=firstplan1">
 <script defer src="beta-assets/supabase-2.117.1.js"></script>
-<script type="module" src="trial.mjs?v=family"></script>
+<script type="module" src="trial.mjs?v=firstplan1"></script>
 </head>
 <body>
 <header><a href="welcome.html"><img width="118" height="77" src="brand/money-reboot-logo.webp" alt="Money Reboot home"></a><a href="app.html">Member sign in →</a></header>
@@ -59,8 +59,17 @@
 <h2 id="heading" tabindex="-1">Try 14 days free</h2>
 <p id="detail">No card. No automatic charges. We’ll email you a private setup link.</p>
 <noscript>Turn on JavaScript to start your trial.</noscript>
+<div id="inbox" hidden>
+ <p class="mail-to">Requested for <bdi id="recipient"></bdi></p>
+ <div class="mail-subject">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="m3 7 9 6 9-6"/></svg>
+  <div><small>Look for this subject</small><strong>Start your free Money Reboot trial</strong></div>
+ </div>
+ <p>Open the newest link within 30 minutes to set a password. If it’s missing, check spam and wait two minutes before requesting another.</p>
+ <button id="edit-email" type="button">Check email or request another link</button>
+</div>
 <form id="request" hidden method="post">
-<label for="email">Email address</label><input id="email" maxlength="254" autocomplete="email" required type="email" placeholder="you@example.com">
+<label for="email">Email address</label><input id="email" autocapitalize="none" spellcheck="false" maxlength="254" autocomplete="email" required type="email" placeholder="you@example.com">
 <label class="trap" aria-hidden="true">Website<input id="website" tabindex="-1" autocomplete="off"></label>
 <label class="check"><input id="age" type="checkbox" required><span>I’m 18 or older and want an account setup email.</span></label>
 <button>Send my setup link</button>
@@ -68,8 +77,9 @@
 <form id="activate" hidden method="post">
 <div id="credentials">
 <label for="pass">Password</label><input type="password" autocomplete="new-password" id="pass" minlength="15" maxlength="128" required aria-describedby="hint">
-<small id="hint">Use 15 or more characters. A unique passphrase works well.</small>
-<label for="confirm">Repeat password</label><input type="password" autocomplete="new-password" id="confirm" required maxlength="128">
+<small id="hint" role="status">Use 15 or more characters. Try a unique passphrase.</small>
+<label for="confirm">Repeat password</label><input type="password" autocomplete="new-password" id="confirm" required maxlength="128" aria-describedby="match">
+<small id="match" role="status"></small>
 <label class="check"><input type="checkbox" id="reveal" autocomplete="off"><span>Show passwords</span></label>
 </div>
 <label class="check"><input type="checkbox" id="agree" required><span>I’m 18 or older and agree to the <a href="terms.html#terms-trial" target="_blank" rel="noopener noreferrer">trial terms</a>. I’ve read the <a href="privacy.html" target="_blank" rel="noopener noreferrer">privacy notice</a>.</span></label>

@@ -173,12 +173,13 @@ class BankPage(unittest.TestCase):
         expect(page.locator('.bank-entry')).to_have_count(0)
         self.assertFalse(calls)
         page.evaluate("verifyFixture('plus')")
-        welcome = page.locator('#first-plan .bank-entry')
+        welcome = page.locator('main > .bank-entry')
         # The hosted check fetches the full signed editor before the invitation check.
         load_time = 30000 if os.environ.get('MONEY_BANK_CHECK_HOSTED') == '1' else 8000
         expect(welcome).to_be_in_viewport(ratio=0.95, timeout=load_time)
         screen('welcome')
-        page.locator('#fp-skip').tap()
+        page.locator('html:not([data-locked]) #beta-home').wait_for(timeout=load_time)
+        expect(page.locator('#first-plan')).to_have_count(0)
         link = page.locator('main > .bank-entry')
         expect(link).to_contain_text('Connect your bank')
         expect(link).to_have_attribute('href','/bank.html')
@@ -206,7 +207,8 @@ class BankPage(unittest.TestCase):
         page.goto(ORIGIN+'/app.html')
         with page.expect_response('**/money-reboot-owner-bank', timeout=load_time):
             page.evaluate("verifyFixture('trial')")
-        page.locator('#fp-skip').tap()
+        page.locator('html:not([data-locked]) #beta-home').wait_for(timeout=load_time)
+        expect(page.locator('#first-plan')).to_have_count(0)
         expect(page.locator('.bank-entry')).to_have_count(0)
         self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
         self.assertEqual(calls,['ready','link','connected','complete','unavailable'])

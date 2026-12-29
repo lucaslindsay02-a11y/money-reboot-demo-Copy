@@ -1,21 +1,14 @@
 // First-time members only. No amounts in browser storage, URLs or analytics.
-// A single confirmed document creation is the only write in this walkthrough.
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-const money = (value) => usd.format(value);
+// Account completion stores one flag. Only Save creates the first financial document.
+import { chooseGoal, starterForm, starterSuccess, openStarter } from './first-goal.mjs?v=1';
+import { amount, money, afterPurchase, remainingLabel } from './purchase-check.mjs?v=1';
 const localDate = () => {
   const now = new Date();
   return new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 
-function amount(text) {
-  const cleaned = text.trim();
-  if (!/^\$?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{0,2})?|\.\d{1,2})$/.test(cleaned)) return null;
-  const n = Number(cleaned.replace(/[$,]/g, ''));
-  return n > 0 && n <= 1e12 ? Math.round(n * 100) / 100 : null;
-}
-
 const art = [
-  '<div class="fp-orbit"><i></i><i></i><img src="/brand/app-192.png" width="106" height="106" alt=""></div>',
+  null,
   '<g class="fp-float" transform="rotate(-10 110 66)"><rect x="44" y="21" width="132" height="83" rx="15" fill="url(#paper)"/><rect x="53" y="30" width="114" height="65" rx="9" fill="none" stroke="#208d68"/><circle cx="110" cy="62" r="25" fill="#19835d"/><path d="M119 52c-8-8-23-2-17 6 3 5 20 2 17 11-1 7-15 8-19 2m10-26v34" stroke="white" stroke-width="4" fill="none" stroke-linecap="round"/></g><path d="M32 83Q32 74 44 74H78L92 87H128L142 74H176Q188 74 188 86V115Q188 125 177 125H43Q32 125 32 115Z" fill="url(#glass)" stroke="#6addbe"/>',
   '<g transform="translate(110 69)"><circle r="55" fill="#184738" stroke="#39816d"/><circle r="40" fill="url(#paper)"/><circle r="26" fill="#136451"/><circle r="12" fill="url(#paper)"/><g class="fp-float" stroke="#ffe0a0" stroke-width="6" stroke-linecap="round"><path d="M0 0 58-50"/><path d="M46-40 48-56 66-66 66-51 81-49 62-36Z" fill="#ffd290" stroke-width="2"/></g></g>',
   '<g class="fp-float" transform="rotate(-8 109 70)"><path fill="url(#paper)" d="M65 13h90v112l-11-7-11 7-11-7-12 7-11-7-11 7-11-7-12 7Z"/><path d="M81 36h36M81 53h54M81 66h23m21 0h10M81 81h54" stroke="#14775b" stroke-linecap="round" stroke-width="5"/></g><circle cx="152" cy="93" r="30" stroke="#73f6c4" fill="url(#glass)"/><path d="M152 81v24m-12-12h24" stroke="#c8ffdf" stroke-width="5" stroke-linecap="round"/>',
@@ -23,7 +16,6 @@ const art = [
   '<circle cx="110" cy="68" r="60" fill="#76fcbc" opacity=".13"/><circle cx="110" cy="68" r="48" fill="url(#paper)"/><path class="fp-check" d="M85 67l17 17 34-36" fill="none" stroke="#0e5b43" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>',
 ];
 function illustration(step) {
-  if (step === 0) return art[0];
   return (
     '<svg aria-hidden="true" viewBox="0 0 220 136"><defs><linearGradient id="paper" x2="1" y2="1"><stop stop-color="#dbffea"/><stop offset="1" stop-color="#42e6ae"/></linearGradient><linearGradient id="glass" x1="0" y1="0" x2="0.7" y2="1"><stop stop-color="#319e79"/><stop offset="1" stop-color="#0c493b"/></linearGradient></defs>' +
     art[step] +
@@ -36,13 +28,7 @@ export function mountFirstPlan(installButton) {
   const root = document.documentElement;
   if (!cloud?.startGuided || root.dataset.mode !== 'app') return;
   const $ = (selector) => document.querySelector(selector);
-  const reopen = document.createElement('button');
-  reopen.type = 'button';
-  reopen.id = 'first-reopen';
-  reopen.textContent = 'Walk me through it';
-  reopen.hidden = true;
-  $('#beta-plan').after(reopen);
-  let session, dismissed;
+  let session;
   function eligible() {
     const s = cloud.betaState();
     return (
@@ -71,23 +57,17 @@ export function mountFirstPlan(installButton) {
       window.moneyRebootRecoveryPending?.()
     ) {
       discard();
-      reopen.hidden = true;
       return;
     }
     if (session && !session.saving && ctx !== session.context) discard();
-    reopen.hidden = !eligible() || dismissed !== ctx;
-    if (eligible() && !session && dismissed !== ctx && !$('dialog[open]')) open();
+    if (eligible() && !session && window.moneyRebootWelcome?.required() && !$('dialog[open]')) open();
   }
-  reopen.onclick = () => {
-    dismissed = undefined;
-    sync();
-  };
   function open() {
     const today = localDate();
     const month = today.slice(0, 7);
     const period = $('#month');
     // Always show the same local month that will open on the dashboard.
-    if (period.value !== month) return;
+    if (period.value !== month) period.value = month;
     const monthName = new Date(today + 'T12:00:00').toLocaleString('en-US', { month: 'long' });
     const dialog = document.createElement('dialog');
     dialog.id = 'first-plan';
@@ -100,6 +80,7 @@ export function mountFirstPlan(installButton) {
     });
     let page = 0,
       editing = false;
+    let savedStarter;
     function next() {
       const nextStep = editing ? 4 : page + 1;
       editing = false;
@@ -107,18 +88,35 @@ export function mountFirstPlan(installButton) {
     }
     document.body.append(dialog);
     const find = (key) => dialog.querySelector('#fp-' + key);
+    function addAccountActions() {
+      // Banking remains optional and available only to eligible members after the required choice.
+      const link = document.querySelector('main > .bank-entry:not(.bank-ended)');
+      if (link) dialog.querySelector('.fp-actions').append(link.cloneNode(true));
+      const manual = document.createElement('button');
+      manual.type = 'button';
+      manual.id = 'fp-manual';
+      manual.textContent = 'Add numbers later';
+      manual.onclick = stop;
+      dialog.querySelector('.fp-actions').append(manual);
+    }
+    let savedCategory;
+    function canLeave() {
+      const dirty =
+        run.values.income ||
+        run.values.limit ||
+        run.values.purchase ||
+        find('amount')?.value ||
+        find('limit')?.value ||
+        find('cost')?.value ||
+        find('name')?.value ||
+        find('extra')?.value;
+      return page === 5 || !dirty || window.confirm('Leave setup and discard these unsaved entries?');
+    }
     function stop() {
-      if (run.saving || run !== session) return;
-      if (
-        page < 5 &&
-        (run.values.income || run.values.limit || run.values.purchase || find('amount')?.value) &&
-        !window.confirm('Leave setup and discard these unsaved entries?')
-      )
-        return;
-      dismissed = run.context;
+      if (run.saving || run !== session || !run.choice || !canLeave()) return;
       discard();
       sync();
-      if (page !== 5) reopen.focus();
+      if (page !== 5) $('#beta-plan')?.focus();
       else {
         window.scrollTo({ top: 0, behavior: 'instant' });
         $('main>h1')?.setAttribute('tabindex', '-1');
@@ -127,10 +125,14 @@ export function mountFirstPlan(installButton) {
     }
     dialog.oncancel = (e) => {
       e.preventDefault();
+      if (page === 'goals') return;
       stop();
     };
     dialog.onclose = () => {
-      if (run === session) discard();
+      if (run === session) {
+        discard();
+        queueMicrotask(sync);
+      }
     };
     const fields = ['', 'income', 'limit', 'purchase'];
     function stash() {
@@ -141,9 +143,13 @@ export function mountFirstPlan(installButton) {
       else v[fields[page] + 'Date'] = find('date').value;
       if (page === 3) v.purchaseCategory = find('category').value;
     }
-    function payload() {
-      const v = run.values,
-        tx = [],
+    function setCategories(selected) {
+      const category = find('category');
+      for (const opt of $('#budget select').options) category.append(opt.cloneNode(true));
+      category.value = selected;
+    }
+    function payload(v = run.values) {
+      const tx = [],
         limits = {};
       if (v.income)
         tx.push({
@@ -201,21 +207,139 @@ export function mountFirstPlan(installButton) {
       if (tx.length) {
         find('total').textContent = money(totals.remaining);
         find('total').classList.toggle('fp-negative', totals.remaining < 0);
-        find('explain').textContent =
-          'Income minus recorded purchases. Your limit doesn’t count as spending.';
+        find('explain').textContent = 'Income minus recorded purchases. Limits don’t count as spending.';
       } else {
         find('total').textContent = run.values.limit ? 'Limit only' : 'Empty plan';
         find('explain').textContent = 'Your monthly total will update when you add income or expenses.';
       }
+      if (limits[category]) {
+        const row = totals.budgets.find((item) => item.category === category);
+        find('explain').textContent += ' ' + category + ' · ' + remainingLabel(row.remaining) + '.';
+      }
     }
-    async function save() {
+    // The preview never becomes a transaction unless the member explicitly records it.
+    function quickStart() {
+      if (run !== session || run.saving) return;
+      run.values = { category: 'Food', incomeDate: today, purchaseDate: today };
+      page = 'quick';
+      dialog.dataset.step = page;
+      dialog.innerHTML = `
+        <div class="fp-wrap">
+          <div class="fp-head"><button type="button" id="fp-back">‹ Back</button><span>${monthName} budget</span></div>
+          <form id="fp-form" autocomplete="off" novalidate>
+            <div class="fp-body">
+              <h1 id="fp-title" tabindex="-1">Does it fit?</h1>
+              <p id="fp-copy">Try a price and see what’s left. Only this purchase counts here.</p>
+              <label for="fp-category">What’s it for?</label><select id="fp-category"></select>
+              <div class="fp-pair">
+                <div><label for="fp-limit">My budget</label>
+                  <div class="fp-money"><span aria-hidden="true">$</span><input id="fp-limit" type="text" inputmode="decimal" maxlength="20" placeholder="0.00" aria-describedby="fp-error" enterkeyhint="next"></div></div>
+                <div><label for="fp-cost">Price</label>
+                  <div class="fp-money"><span aria-hidden="true">$</span><input id="fp-cost" type="text" inputmode="decimal" maxlength="20" placeholder="Optional" aria-describedby="fp-error" enterkeyhint="done"></div></div>
+              </div>
+              <div class="fp-result" role="status" aria-atomic="true">
+                <span id="fp-kind"></span><strong id="fp-total"></strong>
+                <progress max="100" value="0" id="fp-used" aria-label="Share of limit used" aria-hidden="true"></progress>
+                <small id="fp-explain"></small>
+              </div>
+              <label id="fp-record"><input id="fp-paid" type="checkbox" aria-controls="fp-when">I bought this. Add it to my spending.</label>
+              <div id="fp-when" hidden><label for="fp-date">Purchase date</label>
+              <input type="date" id="fp-date" min="${month}-01" max="${today}" value="${today}" aria-describedby="fp-error"></div>
+            </div>
+            <div class="fp-actions">
+              <p role="alert" id="fp-error"></p>
+              <button id="fp-next" type="submit">Save budget only</button>
+              <small>Future changes save automatically.</small>
+            </div>
+          </form>
+        </div>`;
+      const category = find('category'),
+        limit = find('limit'),
+        cost = find('cost'),
+        paid = find('paid'),
+        date = find('date');
+      setCategories('Food');
+      function update(event) {
+        if (run.saving || run !== session) return;
+        // Never keep a prior instruction to log when trying a different purchase.
+        if (event?.target === cost || event?.target === category) paid.checked = false;
+        for (const field of [limit, cost, date]) field.removeAttribute('aria-invalid');
+        find('error').textContent = '';
+        find('when').hidden = !paid.checked;
+        date.disabled = !paid.checked;
+        find('next').textContent = paid.checked ? 'Save budget and purchase' : 'Save budget only';
+        const cap = amount(limit.value),
+          price = amount(cost.value);
+        paid.disabled = !price;
+        const valid = cap && (price || (!paid.checked && !cost.value.trim()));
+        const total = find('total'),
+          bar = find('used');
+        find('kind').textContent =
+          category.value + (price && !paid.checked ? ' · What if?' : ' · ' + monthName);
+        total.classList.remove('fp-negative');
+        bar.hidden = !valid;
+        if (!valid) {
+          total.textContent = !cap ? 'Set a budget' : 'Check the amount';
+          find('explain').textContent = 'Start with how much you want to spend this month.';
+          return;
+        }
+        const diff = afterPurchase(cap, price || 0);
+        total.classList.toggle('fp-negative', diff < 0);
+        total.textContent = remainingLabel(diff);
+        bar.value = Math.min(100, ((price || 0) / cap) * 100);
+        find('explain').textContent = price
+          ? money(price) + ' of ' + money(cap) + (paid.checked ? ' · Counts as spending' : ' · Price won’t be saved')
+          : 'You can save this limit and add purchases later.';
+      }
+      find('form').oninput = update;
+      find('form').onkeydown = (e) => {
+        if (e.key !== 'Enter' || (e.target !== limit && e.target !== cost)) return;
+        e.preventDefault();
+        if (e.target === limit) cost.focus();
+        else cost.blur();
+      };
+      find('back').onclick = () => {
+        changeGoal();
+      };
+      find('form').onsubmit = (e) => {
+        e.preventDefault();
+        if (run !== session || run.saving) return;
+        function invalid(field, message) {
+          find('error').textContent = message;
+          field.setAttribute('aria-invalid', 'true');
+          field.focus();
+        }
+        const cap = amount(limit.value),
+          price = amount(cost.value);
+        if (!cap) return invalid(limit, 'Enter a budget like 50 or 50.25.');
+        if (!price && (paid.checked || cost.value.trim()))
+          return invalid(cost, 'Enter a price like 10 or 10.50.');
+        if (
+          paid.checked &&
+          (!date.value || !date.validity.valid || date.value.slice(0, 7) !== month || date.value > today)
+        )
+          return invalid(date, 'Choose a date this month, up to today.');
+        const values = { category: category.value, limit: limit.value };
+        if (paid.checked)
+          Object.assign(values, {
+            purchase: cost.value,
+            purchaseCategory: category.value,
+            purchaseDate: date.value,
+          });
+        return save(payload(values));
+      };
+      update();
+      dialog.scrollTop = 0;
+      find('title').focus({ preventScroll: true });
+    }
+    async function save(plan = payload()) {
       if (run !== session || run.saving || !eligible() || cloud.contextVersion() !== run.context) return;
       run.saving = true;
-      dialog.querySelectorAll('button').forEach((b) => (b.disabled = true));
+      dialog.querySelectorAll('button, input, select').forEach((b) => (b.disabled = true));
       find('next').textContent = 'Saving…';
       let saved;
       try {
-        saved = await cloud.startGuided(payload());
+        saved = await cloud.startGuided(plan);
       } catch {
         saved = false;
       }
@@ -224,10 +348,35 @@ export function mountFirstPlan(installButton) {
       if (saved && cloud.savedPlan()) {
         run.context = cloud.contextVersion();
         run.values = {};
+        const quickSaved = page === 'quick';
         display(5);
+        if (plan.starter) {
+          savedStarter = plan.starter.kind;
+          starterSuccess(savedStarter, dialog, find);
+        } else if (quickSaved) {
+          const { category, limit, spent, remaining } = window.moneyRebootBudget(plan.tx, month, plan.limits)
+            .budgets[0];
+          savedCategory = category;
+          find('title').textContent = category + ' budget saved.';
+          find('copy').textContent =
+            money(limit) +
+            ' for ' +
+            monthName +
+            '. ' +
+            (spent
+              ? money(spent) +
+                ' logged. ' +
+                money(Math.abs(remaining)) +
+                (remaining < 0 ? ' over your limit.' : ' left.')
+              : 'No purchases recorded.');
+          find('next').textContent = 'Open my budget';
+          dialog.querySelector('.fp-lessons p:nth-child(2)').lastChild.textContent =
+            'Add take-home pay to see your monthly balance.';
+        }
       } else {
         find('error').textContent =
           'We couldn’t confirm your save. Reload to check your account before starting again. These entries may be unsaved.';
+        find('form').oninput = null;
         find('next').textContent = 'Reload and check my plan';
         find('next').disabled = false;
         find('form').onsubmit = (e) => {
@@ -239,7 +388,17 @@ export function mountFirstPlan(installButton) {
     function advance(e) {
       e.preventDefault();
       if (run !== session || run.saving) return;
-      if (page === 5) return stop();
+      if (page === 5) {
+        stop();
+        if (savedStarter) openStarter(savedStarter);
+        else if (savedCategory) {
+          $('#budget select').value = savedCategory;
+          const mobile = root.hasAttribute('data-pocket');
+          $(mobile ? '#pocket-bar [data-tab="budgets"]' : '#nav button[onclick*=budgets]')?.click();
+          $('#purchase-check summary')?.focus({ preventScroll: true });
+        }
+        return;
+      }
       if (page === 4) return save();
       if (page > 0) {
         if (amount(find('amount').value) === null) {
@@ -262,45 +421,85 @@ export function mountFirstPlan(installButton) {
       }
       next();
     }
+    function changeGoal() {
+      if (run.saving || !canLeave()) return;
+      run.values = { category: 'Food', incomeDate: today, purchaseDate: today };
+      editing = false;
+      goals();
+    }
+    function goals() {
+      page = 'goals';
+      chooseGoal({
+        dialog,
+        find,
+        run,
+        current: () => run === session && dialog.open && cloud.contextVersion() === run.context,
+        start(kind) {
+          if (kind === 'pay') display(1);
+          else if (kind === 'quick') quickStart();
+          else {
+            page = 'starter';
+            starterForm({
+              kind,
+              dialog,
+              find,
+              today,
+              month,
+              back: changeGoal,
+              save(starter) {
+                if (!cloud.supportsStarter) {
+                  find('error').textContent =
+                    'A newer version is available. Reload before saving your first plan.';
+                  return;
+                }
+                return save({ month, context: run.context, tx: [], limits: {}, starter });
+              },
+            });
+          }
+          if (kind !== 'pay') addAccountActions();
+          dialog.scrollTop = 0;
+          find('title').focus({ preventScroll: true });
+        },
+      });
+      dialog.scrollTop = 0;
+      if (dialog.open) find('title').focus({ preventScroll: true });
+    }
     function display(step) {
       page = step;
       const v = run.values;
       const label = ['', 'Take-home pay', 'Monthly limit', 'Purchase amount'][step];
       const heading = [
-        'Welcome to <span>Money Reboot.</span>',
+        '',
         'Start with one paycheck.',
-        'Pick one spending limit.',
-        'Log your first purchase.',
+        'What’s your budget?',
+        'What did you buy?',
         'Check your numbers.',
         'Your plan is ready.',
       ][step];
       const copy = [
-        'See what’s left after payday. Let’s build your ' +
-          monthName +
-          ' plan together, one step at a time.',
-        'Enter one payment you’ve already received in ' +
+        '',
+        'Enter one paycheck you got in ' +
           monthName +
           ', after taxes. You can add more later.',
         'Choose a category and how much you want to spend on it in ' + monthName + '.',
         document.querySelector('main > .bank-entry:not(.bank-ended)')
-          ? 'Bank previews stay separate from your plan. Add a purchase from this month by hand or skip this step.'
-          : 'Bank linking is off for now. Add a purchase from this month by hand or skip this step.',
-        'Tap a row to edit. After you save this plan, future changes save automatically.',
+          ? 'Enter one purchase from this month. Bank previews stay separate.'
+          : 'Enter one purchase from this month. Bank linking is off for now.',
+        'Tap a row to edit. Future changes save automatically.',
         'Your ' + monthName + ' plan is saved. Here’s how to keep it up to date.',
       ][step];
       const submit = editing
         ? 'Update review'
-        : ['Get started', 'Continue', 'Continue', 'Review my plan', 'Save my plan', 'Open my plan'][step];
+        : ['', 'Continue', 'Continue', 'Review my plan', 'Save my plan', 'Open my plan'][step];
       const later =
         editing && v[fields[page]]
           ? ['', 'Remove income', 'Remove limit', 'Remove purchase'][step]
-          : ['', 'Add income later', 'Set a limit later', 'Add a purchase later'][step];
+          : ['', 'Add income later', 'Set a budget later', 'Add a purchase later'][step];
       const mobile = root.hasAttribute('data-pocket');
-      const start = step === 0,
-        end = step === 5,
+      const end = step === 5,
         entry = step > 0 && step < 4;
       const inner = entry
-        ? (step >= 2 ? '<label for="fp-category">Category</label><select id="fp-category"></select>' : '') +
+        ? (step >= 2 ? '<label for="fp-category">What’s it for?</label><select id="fp-category"></select>' : '') +
           '<label for="fp-amount">' +
           label +
           '</label><div class="fp-money"><span aria-hidden="true">$</span><input id="fp-amount" type="text" inputmode="decimal" maxlength="20" placeholder="0.00" aria-describedby="fp-error" enterkeyhint="done"></div>' +
@@ -321,21 +520,15 @@ export function mountFirstPlan(installButton) {
               (mobile ? '＋ Expense' : 'Add expense') +
               '</b>Record a purchase as you go.</p><p><b>' +
               (mobile ? 'Activity' : 'Transactions') +
-              '</b>Add income or edit an entry.</p><p><b>Autosave is on</b>Wait for Saved before leaving. You can change this in Plan options.</p></div>'
-            : '<div class="fp-note">You can skip any step. Keep bank logins and account numbers private.</div>';
+              '</b>Add income or edit an entry.</p><p><b>Your changes save automatically</b>Look for “Saved” before closing the app.</p></div>'
+            : '';
       dialog.dataset.step = String(page);
       dialog.innerHTML =
         '<div class="fp-wrap"><div class="fp-head">' +
-        (start || end
-          ? '<strong>Money Reboot</strong>'
-          : '<button type="button" id="fp-back">‹ Back</button>') +
-        (start
-          ? '<button type="button" id="fp-skip">Skip setup</button>'
-          : end
-            ? '<span>Saved ✓</span>'
-            : '<span>Step ' + step + ' of 4</span>') +
+        (end ? '<strong>Money Reboot</strong>' : '<button type="button" id="fp-back">‹ Back</button>') +
+        (end ? '<span>Saved ✓</span>' : '<span>Step ' + step + ' of 4</span>') +
         '</div>' +
-        (!start && !end
+        (!end
           ? '<div class="fp-steps" aria-hidden="true">' +
             [1, 2, 3, 4].map((i) => (i <= step ? '<i class="filled"></i>' : '<i></i>')).join('') +
             '</div>'
@@ -354,11 +547,6 @@ export function mountFirstPlan(installButton) {
         '</button>' +
         (later ? '<button id="fp-later" type="button">' + later + '</button>' : '') +
         '</div></form></div>';
-      if (start) {
-        find('skip').onclick = stop;
-        const link = document.querySelector('main > .bank-entry:not(.bank-ended)');
-        if (link) dialog.querySelector('.fp-note').before(link.cloneNode(true));
-      }
       if (find('back'))
         find('back').onclick = () => {
           if (editing) {
@@ -366,17 +554,14 @@ export function mountFirstPlan(installButton) {
             display(4);
             return;
           }
+          if (page === 1) return changeGoal();
           stash();
           display(page - 1);
         };
       if (entry) {
         const input = find('amount');
         input.value = v[fields[page]] || '';
-        if (step >= 2) {
-          const category = find('category');
-          for (const opt of $('#budget select').options) category.append(opt.cloneNode(true));
-          category.value = step === 3 && v.purchaseCategory ? v.purchaseCategory : v.category;
-        }
+        if (step >= 2) setCategories(step === 3 && v.purchaseCategory ? v.purchaseCategory : v.category);
         if (step !== 2) find('date').value = v[fields[page] + 'Date'] || today;
         const hint = () => {
           input.removeAttribute('aria-invalid');
@@ -395,7 +580,7 @@ export function mountFirstPlan(installButton) {
           if (step === 3) {
             note = 'You can change the category or date above.';
             if (dollars && limit && find('category').value === v.category) {
-              const diff = (Math.round(limit * 100) - Math.round(dollars * 100)) / 100;
+              const diff = afterPurchase(limit, dollars);
               note = money(Math.abs(diff)) + (diff < 0 ? ' over your limit' : ' left in this category');
             }
           }
@@ -412,6 +597,7 @@ export function mountFirstPlan(installButton) {
           next();
         };
       }
+      if (step === 1 && !editing) addAccountActions();
       if (step === 4) review();
       if (end) {
         const pin = installButton();
@@ -422,7 +608,7 @@ export function mountFirstPlan(installButton) {
       dialog.scrollTop = 0;
       if (dialog.open) find('title').focus({ preventScroll: true });
     }
-    display(0);
+    goals();
     dialog.showModal();
     find('title').focus({ preventScroll: true });
   }

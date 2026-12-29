@@ -13,6 +13,34 @@ window.addEventListener('hashchange',()=>{
 });
 const request=$('#request'),activate=$('#activate'),status=$('#status');
 const reveal=$('#reveal');
+const hint=$('#hint'),match=$('#match'),hintText=hint.textContent;
+const initialTitle=$('#heading').textContent,initialDetail=$('#detail').textContent;
+let lastRequest,retryTimer;
+function stopRetryHint(){
+ clearTimeout(retryTimer);
+ if(status.dataset.retry){
+  delete status.dataset.retry;
+  status.textContent='';
+ }
+}
+request.addEventListener('input',stopRetryHint);
+function passwordHints(){
+ if(!$('#pass'))return;
+ const value=$('#pass').value,repeat=$('#confirm').value,needed=15-[...value].length;
+ hint.textContent=!value?hintText:needed>0?
+  'Add '+needed+' more character'+(needed===1?'':'s')+'.':'✓ At least 15 characters';
+ hint.classList.toggle('complete',needed<=0);
+ const same=value===repeat;
+ match.textContent=!repeat?'':same?'✓ Passwords match':'Passwords don’t match yet.';
+ match.classList.toggle('complete',same);
+}
+activate.addEventListener('input',passwordHints);
+function clearRecipient(){
+ stopRetryHint();
+ lastRequest=null;
+ $('#recipient').textContent='';
+ $('#inbox').hidden=true;
+}
 function setVisibility(visible){
  if(reveal)reveal.checked=visible;
  for(const field of activate.querySelectorAll('#credentials input[autocomplete="new-password"]'))
@@ -20,7 +48,14 @@ function setVisibility(visible){
 }
 reveal?.addEventListener('change',()=>setVisibility(reveal.checked));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setVisibility(false)});
-window.addEventListener('pagehide',()=>{setVisibility(false);activate.reset()});
+window.addEventListener('pagehide',()=>{
+ setVisibility(false);
+ activate.reset();
+ passwordHints();
+ request.reset();
+ if(!$('#inbox').hidden)$('#again').hidden=false;
+ clearRecipient();
+});
 const publicKey='sb_publishable_S2CfoBSG7_9rk4n4CmGbNw_Y98b38FK';
 const client=window.supabase.createClient(base,publicKey,
  {auth:{storageKey:'money-reboot-auth-v1',detectSessionInUrl:false}});
@@ -30,6 +65,7 @@ function show(title,copy,retry=false){
  $('#standard').hidden=false;
  setVisibility(false);
  activate.reset();
+ passwordHints();
  $('#heading').textContent=title;
  $('#detail').textContent=copy;
  $('#again').hidden=!retry;
@@ -58,10 +94,29 @@ function submit(form,action){
  };
 }
 submit(request,async()=>{
- const reply=await call({action:'request',email:$('#email').value.trim(),website:$('#website').value,adult:$('#age').checked});
+ stopRetryHint();
+ const email=$('#email').value.trim();
+ // The service silently deduplicates for two minutes. Allow a typo correction immediately.
+ if(lastRequest?.email.toLowerCase()===email.toLowerCase()){
+  const seconds=Math.ceil((lastRequest.retryAt-Date.now())/1000);
+  if(seconds>0){
+   status.dataset.retry='true';
+   status.textContent='Check your inbox first. Allow two minutes between requests for this address.';
+   retryTimer=setTimeout(()=>{
+    if(!request.hidden)status.textContent='You can now request a new link.';
+   },seconds*1000);
+   return;
+  }
+ }
+ const reply=await call({action:'request',email,website:$('#website').value,adult:$('#age').checked});
  if(reply.status==='requested'){
   request.reset();
-  show('Check your inbox','Open the Money Reboot email within 30 minutes. Use the newest link. If you’ve just requested one, allow a few minutes and check your junk folder.',true);
+  show('Check your inbox','Your trial starts when you finish setup.');
+  lastRequest={email,retryAt:Date.now()+120000};
+  const [name,domain]=email.split('@');
+  $('#recipient').textContent=name.slice(0,1)+'•••'+(name.length>2?name.slice(-1):'')+'@'+domain;
+  $('#inbox').hidden=false;
+  window.scrollTo(0,0);
  }else if(reply.status==='invalid')status.textContent='Check your email address.';
  else if(reply.status==='limited')status.textContent='Too many requests. Please try again later.';
  else throw Error();
@@ -71,7 +126,12 @@ submit(activate,async()=>{
  if(!$('#agree').checked)return;
  if(!resume){
   const password=$('#pass').value;
-  if([...password].length<15||password!==$('#confirm').value){status.textContent='Use matching passwords of 15 characters or more.';return}
+  passwordHints();
+  if([...password].length<15||password!==$('#confirm').value){
+   status.textContent='Use matching passwords of 15 characters or more.';
+   $([...password].length<15?'#pass':'#confirm').focus();
+   return;
+  }
   if(!bound){
    if((await client.auth.getSession()).data.session)return show('Already signed in','Sign out of the other account, then reopen the email link.');
    const reply=await call({action:'activate',token});
@@ -89,6 +149,7 @@ submit(activate,async()=>{
     body:JSON.stringify({password}),signal:AbortSignal.timeout(15000)});
   if(!result.ok||(await result.json()).id!==bound){status.textContent='Could not save this password. Try another unique passphrase or use Forgot password from Member sign in.';return}
   $('#pass').value=$('#confirm').value='';
+  passwordHints();
  }
  const {data,error}=await client.rpc('mr_start_trial',{terms:'trial-2026-12-17'});
  if(error||!['trial','extended'].includes(data?.state))return show('Check your account','Open Member sign in to check your access. If needed, contact support.');
@@ -134,6 +195,18 @@ if(!pending.size&&!resume){
    $('#offer').hidden=false;
   }catch{/* The trial is independent of the paid offer. */}
  }
+ $('#edit-email').addEventListener('click',()=>{
+  if(!lastRequest||$('#inbox').hidden)return;
+  show(initialTitle,initialDetail);
+  $('#inbox').hidden=true;
+  $('#recipient').textContent='';
+  request.reset();
+  request.hidden=false;
+  $('#email').value=lastRequest.email;
+  $('#email').focus();
+  $('#email').select();
+  offer();
+ });
  offer();
- window.addEventListener('pageshow',e=>{if(e.persisted)offer()});
+ window.addEventListener('pageshow',e=>{if(e.persisted&&!request.hidden)offer()});
 }else document.body.setAttribute('data-setup','');

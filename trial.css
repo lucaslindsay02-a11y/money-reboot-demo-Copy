@@ -102,3 +102,16 @@ body[data-setup] main{display:block;max-width:540px}
  .example{order:0}
  .story .lead{display:block;order:-2;font-size:16px;margin:0}
 }
+
+/* Show the subject, never a link or a complete email in the confirmation. */
+#heading:focus{outline:none}
+#inbox .mail-to{margin:14px 0 18px;font-size:15px}
+#recipient{font-weight:650;overflow-wrap:anywhere;color:#ecfcf6}
+.mail-subject{display:flex;align-items:center;gap:13px;padding:16px;background:#081c15;border:1px solid #32664e;border-radius:15px;line-height:1.35;margin-bottom:15px}
+.mail-subject svg{color:#83f4bd;flex:none}
+.mail-subject small{display:block;color:#9bdab8;font-size:13px;margin-bottom:5px}
+#inbox p{font-size:15px}
+#edit-email{margin:14px 0 0;min-height:48px;padding:12px;background:#1c4233;border:1px solid #428262;color:#a3ffca;font-size:15px}
+#hint,#match:not(:empty){display:block;margin-top:6px}
+#match{color:#ffdaab}
+#credentials .complete{color:#8df5bc}

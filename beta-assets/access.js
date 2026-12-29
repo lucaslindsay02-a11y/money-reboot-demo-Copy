@@ -121,6 +121,40 @@
     }
     if(!window.moneyRebootApp||!window.moneyRebootCloud||!document.getElementById('beta-home'))throw Error('Incomplete editor');
   }
+  // A one-time setup preference only. Membership and plan permissions
+  // always come from the separate server grant, never user metadata.
+  let welcomeDone = false;
+  function setupPreference(user) {
+    if (beta || academy) return;
+    const joined = Date.parse(user.created_at || user.email_confirmed_at);
+    // Don't introduce a first-run question to older accounts with no plan.
+    const newAccount = joined >= Date.parse('2026-12-29T07:07:25Z');
+    welcomeDone ||= !newAccount || user.user_metadata?.mr_intro_complete === true;
+    if (window.moneyRebootWelcome) return;
+    window.moneyRebootWelcome = Object.freeze({
+      required: () => !welcomeDone,
+      async complete() {
+        const current = await client.auth.getSession();
+        const session = current.data?.session;
+        const valid = () => session?.user.id === owner && !root.hasAttribute('data-locked') && !recovery();
+        if (current.error || !session?.access_token || !valid()) return false;
+        if (welcomeDone) return true;
+        // Pin this preference write to the verified account even if another
+        // tab changes sessions. The chosen goal and amounts stay out of Auth.
+        const response = await fetch('https://abgkkvkcslezrmbqxbht.supabase.co/auth/v1/user',{
+          method:'PUT',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
+          headers:{'content-type':'application/json',apikey:'sb_publishable_S2CfoBSG7_9rk4n4CmGbNw_Y98b38FK',
+            Authorization:'Bearer '+session.access_token},
+          body:JSON.stringify({data:{mr_intro_complete:true}}),signal:AbortSignal.timeout(12000)
+        });
+        if (!response.ok) return false;
+        const saved = await response.json();
+        if (!valid() || saved.id !== owner || saved.user_metadata?.mr_intro_complete !== true) return false;
+        welcomeDone = true;
+        return true;
+      }
+    });
+  }
   async function check(){
     const version=++epoch;
     let signedIn=false;
@@ -185,6 +219,7 @@
         mounted=mount(data.source);
       }
       if(!academy)await mounted;
+      if(version===epoch)setupPreference(user);
       if(version!==epoch)return;
       if(!academy&&['trial','plus','founding'].includes(data.tier)){
         tools??=import('./trial-tools.mjs').then(m=>m.mountTools(data.tier));

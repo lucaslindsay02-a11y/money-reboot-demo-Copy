@@ -1,4 +1,5 @@
-import { mountFirstPlan } from './first-plan.mjs?v=4';
+import { mountFirstPlan } from './first-plan.mjs?v=5';
+import { mountPurchaseCheck } from './purchase-check.mjs?v=1';
 // Progressive enhancements for the member entry. All writes stay with the editor.
 (() => {
   'use strict';
@@ -179,6 +180,7 @@ import { mountFirstPlan } from './first-plan.mjs?v=4';
       import('./reminders.mjs?v=2').then(({ mountReminders }) =>
         mountReminders($('main>.pocket-pin'), showSetup)).catch(() => {});
       mountFirstPlan(installButton);
+      mountPurchaseCheck(window.moneyRebootCloud);
     }
     ready();
   });
