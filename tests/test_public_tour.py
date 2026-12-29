@@ -405,6 +405,10 @@ class PublicTour(unittest.TestCase):
         sheet.get_by_text('Match to existing purchase').click()
         sheet.get_by_text('Include in practice budget').first.click()
         expect(sheet).to_contain_text('$498.50')
+        sheet.get_by_text('Include in practice budget').last.click()
+        sheet.get_by_text('Check the sample budget').click()
+        expect(sheet).to_contain_text('$3.90 over')
+        expect(sheet).to_contain_text('count once')
         sheet.get_by_text('Disconnect sample').click()
         sheet.get_by_text('Try a sample connection').click()
         expect(sheet).not_to_contain_text('$498.50')
@@ -475,6 +479,19 @@ class PublicTour(unittest.TestCase):
         sheet.get_by_label('Keep untouched').fill('20')
         sheet.get_by_text('Check my cash').click()
         expect(answer).to_contain_text('$55.13 left')
+        p.set_viewport_size({'width':390,'height':844})
+        ask('Can we spend $180 before tomorrow?')
+        expect(sheet.get_by_label('Purchase to check')).to_have_value('180')
+        sheet.get_by_label('Cash available today').fill('300')
+        sheet.get_by_label('Keep untouched').fill('100')
+        sheet.get_by_label('Other pending charges').fill('28.12')
+        sheet.get_by_text('Check my cash').click()
+        expect(answer).to_contain_text('$28 short after the purchase')
+        expect(answer).to_contain_text('$152 left before the purchase')
+        if os.getenv('MONEY_REMINDER_SHOTS'):
+            p.screenshot(path=os.environ['MONEY_REMINDER_SHOTS']+'/purchase.png')
+        ask('My week')
+        expect(answer).to_contain_text('Based on your entries through today')
         ask('private example <img src=x onerror=alert(1)>')
         expect(sheet.locator('img')).to_have_count(0)
         self.assertFalse(calls)
@@ -767,7 +784,7 @@ class PublicTour(unittest.TestCase):
           auth.rpc=async(name,args)=>{
             if(name!=='mr_device_reminder')return rpc(name,args);
             calls.push(args.op);
-            if(args.op==='save')Object.assign(state,{active:true,hour:args.hr,day:args.dow,zone:args.tz});
+            if(args.op.startsWith('save'))Object.assign(state,{active:true,hour:args.hr,day:args.dow,zone:args.tz,billLead:({save_one:1,save_three:3,save_due:0})[args.op]??null});
             if(args.op==='off')state.active=false;
             return {data:state};
           };
@@ -797,6 +814,20 @@ class PublicTour(unittest.TestCase):
         expect(start).to_be_visible()
         self.assertEqual(p.evaluate('calls'),['status'])
         shot('settings')
+        bills=form.locator('[name=bills]')
+        expect(bills).to_have_value('1')
+        expect(form.locator('[name=repeat]')).to_have_value('-2')
+        bills.select_option('-1')
+        start.click()
+        self.assertEqual(p.evaluate('calls'),['status'])
+        bills.select_option('3')
+        start.click()
+        expect(form.locator('.rem-state')).to_contain_text('3 days before')
+        self.assertEqual(p.evaluate('[state.billLead,state.day,state.hour]'),[3,-2,9])
+        form.locator('.rem-heading button').click()
+        entry.click()
+        expect(form.locator('[name=bills]')).to_have_value('3')
+        bills.select_option('-1')
         form.locator('[name=repeat]').select_option('-1')
         form.locator('[name=time]').select_option('17')
         start.click()
@@ -809,7 +840,7 @@ class PublicTour(unittest.TestCase):
         form.locator('.rem-sample').click()
         form.locator('.rem-off').click()
         expect(form.locator('.rem-state')).to_contain_text('off for this device')
-        self.assertEqual(p.evaluate('calls'),['status','subscribe','save','save','test','off','unsubscribe'])
+        self.assertEqual(p.evaluate('calls'),['status','subscribe','save_three','status','save','save','test','off','unsubscribe'])
         form.locator('.rem-heading button').click()
         p.evaluate("Notification.permission='denied'")
         entry.click()

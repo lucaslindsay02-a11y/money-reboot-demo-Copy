@@ -42,7 +42,7 @@ class FounderPreview(unittest.TestCase):
             async request(body) {
               calls.push(body);
               if(window.late)await new Promise(r=>window.resume=r);
-              return {...reply,intent};
+              return {intent,...reply};
             }
           });
         }""")
@@ -123,4 +123,90 @@ class FounderPreview(unittest.TestCase):
         expect(self.page.locator('h3')).to_have_text('Bank test closed')
         expect(self.page.get_by_role('button')).to_have_count(0)
         self.assertEqual(self.page.evaluate('calls.map(x=>x.action)'), ['status','start','status'])
+        self.check_width()
+
+    def visibility(self, hidden):
+        self.page.evaluate("""h=>{
+          Object.defineProperty(document,'hidden',{configurable:true,value:h});
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""", hidden)
+
+    def test_handoff_needs_open_then_return_and_checks_just_once(self):
+        p = self.page
+        p.get_by_role('checkbox').check()
+        self.respond({'state': 'link', 'url': 'https://secure.plaid.com/hl/demoHostedLink01'})
+        self.button('Set up with Plaid').tap()
+        self.visibility(True)
+        self.visibility(False)
+        self.assertEqual(p.evaluate('calls.length'), 2)
+        p.get_by_role('link').evaluate("""a=>{
+          a.addEventListener('click', e=>e.preventDefault(),{once:true});a.click();
+        }""")
+        self.respond({'state': 'pending'})
+        self.visibility(True)
+        self.assertEqual(p.evaluate('calls.length'), 2)
+        self.visibility(False)
+        expect(p.locator('h3')).to_have_text('Still waiting for Plaid')
+        self.visibility(True)
+        self.visibility(False)
+        self.assertEqual(p.evaluate('calls.map(x=>x.action)'), ['status','start','finish'])
+        self.respond({'state': 'connected'})
+        self.button('I finished in Plaid').tap()
+        expect(p.locator('h3')).to_have_text('Bank connected')
+        self.check_width()
+
+    def test_totals_filter_and_background_privacy(self):
+        p = self.page
+        p.get_by_role('checkbox').check()
+        self.respond({'state':'connected'})
+        self.button('Set up with Plaid').tap()
+        def row(kind, cents, category, label):
+            return {'type':kind,'cents':cents,'category':category,'label':label,'date':'2026-12-21'}
+        self.respond({'state':'review', 'rows':[row('Income',90000,'Other','Payroll'),
+                     row('Expense',1027,'Food','Test café'),row('Expense',2973,'Food','Grocer'),
+                     row('Expense',1000,'Other','Other shop')]})
+        self.button('View transactions').tap()
+        expect(p.locator('.bp-stats strong')).to_have_text('$50.00')
+        expect(p.locator('.bp-stats')).to_contain_text('80%')
+        p.locator('.bp-bar').filter(has_text='Food').tap()
+        expect(p.locator('li:visible')).to_have_count(2)
+        expect(p.locator('.bp-count')).to_have_text('Food · 2 entries')
+        self.button('Show all').tap()
+        expect(p.locator('li:visible')).to_have_count(4)
+        self.check_width()
+        self.visibility(True)
+        expect(p.locator('#root')).not_to_contain_text('Grocer')
+        expect(p.locator('.bp-review')).to_have_count(0)
+        self.visibility(False)
+        expect(p.locator('h3')).to_have_text('Preview hidden')
+        self.respond({'state':'connected'})
+        self.button('Check status').tap()
+        self.respond({'state':'review', 'rows':[row('Expense',1000,'Other','Other shop')]})
+        p.evaluate('window.late=true')
+        self.button('View transactions').tap()
+        self.visibility(True)
+        self.visibility(False)
+        p.evaluate('resume()')
+        expect(p.locator('h3')).to_have_text('Preview hidden')
+        expect(p.locator('#root')).not_to_contain_text('Other shop')
+
+    def test_invalid_or_wrong_review_is_never_displayed(self):
+        p = self.page
+        p.get_by_role('checkbox').check()
+        self.respond({'state':'connected'})
+        self.button('Set up with Plaid').tap()
+        row={'date':'2026-12-14','type':'Expense','category':'Food','label':'Grocer','cents':4}
+        for patch in [{'intent':'00000000-0000-4000-9000-000000000007'},
+                      {'rows':[{**row,'date':'2026-02-31'}]}, {'rows':[row]*51},
+                      {'rows':[{**row,'cents':-600}]}]:
+            self.respond({'state':'review','rows':[row],**patch})
+            self.button('View transactions').tap()
+            expect(p.locator('h3')).to_have_text('Bank access unavailable')
+            expect(p.locator('#root')).not_to_contain_text('Grocer')
+            self.respond({'state':'connected'})
+            self.button('Check status').tap()
+        self.respond({'state':'review','rows':[]})
+        self.button('View transactions').tap()
+        expect(p.locator('#root')).to_contain_text('No eligible transactions')
+        expect(p.locator('.bp-stats')).to_have_count(0)
         self.check_width()

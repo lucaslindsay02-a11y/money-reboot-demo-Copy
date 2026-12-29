@@ -63,7 +63,7 @@ function purchaseFields(card, ask) {
   };
   card.append(form);
 }
-function paydayFields(card, doc, { today, date }, respond) {
+function paydayFields(card, doc, { today, date, amount }, respond) {
   const fields = element('form', '', 'coach-fields');
   fields.autocomplete = 'off';
   function field(name, type, min, max, initial) {
@@ -85,18 +85,28 @@ function paydayFields(card, doc, { today, date }, respond) {
   const to = field('Next payday', 'date', move(today, 1), move(today, 62), date);
   const cash = field('Cash available today ($)', 'number', 0, 100000000, '');
   const reserve = field('Keep untouched ($)', 'number', 0, 100000000, '0');
+  const price = field('Purchase to check ($, optional)', 'number', 0, 1000000, amount || '');
+  const pending = field('Other pending charges ($, optional)', 'number', 0, 100000000, '');
+  price.required = pending.required = false;
+  fields.append(
+    element(
+      'p',
+      'Only include charges missing from both cash and listed bills. Leave the purchase blank to see what’s left.',
+      'coach-note'
+    )
+  );
   const go = element('button', 'Check my cash', 'coach-main');
   const error = element('span');
   error.setAttribute('role', 'alert');
   fields.append(go, error);
   fields.onsubmit = (e) => {
     e.preventDefault();
-    const result = payday(doc, today, to.value, cash.value, reserve.value);
+    const result = payday(doc, today, to.value, cash.value, reserve.value, price.value, pending.value);
     if (result.error) {
       error.textContent = result.error;
       return;
     }
-    respond('Cash through ' + to.value, result);
+    respond('Before payday · ' + to.value, { ...result, private: true });
   };
   card.append(fields);
 }
@@ -218,6 +228,12 @@ export function mountCoach(dialog, snapshot, doc, initial) {
     );
     if (!q && data.warning)
       card.append(action(data.warning + ' →', () => ask(data.warningTopic), 'coach-warning'));
+    if (reply.attention) card.append(element('p', reply.attention, 'coach-due-note'));
+    if (!q) {
+      if (data.budgetNote)
+        card.append(action(data.budgetNote + ' →', () => ask('Am I over budget?'), 'coach-warning'));
+      card.append(action('My week · ' + data.weekly.title + ' →', () => ask('My week'), 'coach-week'));
+    }
     if (reply.purchase) purchaseFields(card, ask);
     if (reply.payday) paydayFields(card, doc, reply.payday, respond);
     if (reply.room?.length > 1) {
@@ -243,7 +259,10 @@ export function mountCoach(dialog, snapshot, doc, initial) {
     }
     if (reply.scenario)
       card.append(element('p', 'Based on recorded entries. Check unentered bills.', 'coach-note'));
-    else if (reply.fine) card.append(element('p', reply.fine, 'coach-note'));
+    else if (reply.fine)
+      card.append(
+        element('p', reply.attention ? reply.fine.slice(reply.attention.length) : reply.fine, 'coach-note')
+      );
     area.append(card);
     if (reply.unknown) void languageHelp(card, q);
     tools.replaceChildren();

@@ -40,7 +40,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('push',event=>{
   event.waitUntil(self.registration.showNotification('Money Reboot',{
-    body:'Time for your budget check-in. Take a minute to review your plan.',
+    body:'Take a moment to check your plan and upcoming bills.',
     tag:'money-reboot-checkin', icon:'/brand/app-192.png',badge:'/brand/app-192.png'
   }));
 });

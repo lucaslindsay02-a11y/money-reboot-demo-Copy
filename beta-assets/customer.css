@@ -278,3 +278,6 @@ html[data-mode="app"] #mr-account-privacy a{color:#7ef3bb;overflow-wrap:anywhere
 #plus-sheet .founder-bank>p{max-width:47ch;line-height:1.5;margin:.4rem 0 1.35rem}
 #plus-sheet .founder-bank>button:not(:disabled){border-color:#54cf99}
 #plus-sheet .founder-bank>button:first-of-type:enabled{background:#74efb4;color:#062016}
+#plus-sheet .coach button.coach-week {display:block;width:100%;text-align:left;white-space:normal;padding:12px 14px;border:1px solid #38765e;color:#bff9dc;background:#103c30;font-size:15px;border-radius:14px;margin:12px 0 0;line-height:1.42}
+#plus-sheet .coach .coach-due-note {margin-top:12px;border-left:3px solid #ffbf83;padding-left:12px;color:#ffddbb;font-size:14px}
+#plus-sheet .coach-fields input {min-height:44px;font-size:16px}

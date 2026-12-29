@@ -1,4 +1,4 @@
-import { mountBankPilot } from './panel.mjs?v=3';
+import { mountBankPilot } from './panel.mjs?v=4';
 const project = 'https://abgkkvkcslezrmbqxbht.supabase.co';
 const recoveryKey = 'money-reboot-password-recovery-v1';
 const $ = (id) => document.getElementById(id);

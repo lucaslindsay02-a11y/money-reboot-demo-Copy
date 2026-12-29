@@ -90,7 +90,25 @@ function bank(section){
    if(row.decision)line.append(node('small',row.decision==='match'?'Matched once':row.decision==='exclude'?'Skipped':'Included'));
    out.append(line);
   }
-  out.append(pair('Practice spending',usd(420+separate(manual,sample).reduce((n,v)=>n+v.amount,0))));
+  const added=separate(manual,sample).reduce((n,v)=>n+Math.round(v.amount*100),0);
+  out.append(pair('Practice spending',usd((42000+added)/100)));
+  if(sample.choices.every(Boolean)){
+   const explain=button('Check the sample budget',()=>{
+    const room=50000-42000-added;
+    const sign=room<0?' over':' left';
+    const count=sample.choices.filter(x=>x==='match').length;
+    const skipped=sample.choices.filter(x=>x==='exclude').length;
+    const receipt=node('div','');receipt.className='coach-card'+(room<0?' caution':'');
+    receipt.setAttribute('role','status');
+    receipt.append(node('small','Reboot AI · Fictional example'),
+      node('h3',usd(Math.abs(room)/100)+sign+' of $500'),
+      node('p',count?'The matching groceries count once.':'The groceries already in the sample plan still count.'),
+      pair('Manual groceries','$420.00'),pair('New purchases',usd(added/100)),
+      node('p',skipped?skipped+' skipped. Your saved plan is unchanged.':'Only the sample budget is used.'));
+    explain.replaceWith(receipt);receipt.tabIndex=-1;receipt.focus();
+   });
+   out.append(explain);
+  }
  };
  section.append(node('p','Fictional statement only. You entered $420 for groceries. Match it to the statement so it counts once. Practice choices disappear when you leave and never change your plan.'),out);draw();
 }
@@ -102,6 +120,13 @@ function founderBanks(section,ready,checkCash){
   box.replaceChildren(node('small','Founding family · Plus + Family'),
    node('h3','Live bank linking is off'),
    node('p','No account is connected. Enter purchases by hand. Never type a bank login or an account number here.'));
+  const privateEntry=document.querySelector('a.bank-entry:not(.bank-ended)');
+  if(privateEntry && privateEntry.getAttribute('href')==='/bank.html'){
+   box.replaceChildren(node('small','Private test · One approved operator'),
+    node('h3',privateEntry.querySelector('strong')?.textContent || 'Private bank review'),
+    node('p','Your bank preview is separate from the budget and Reboot AI.'),
+    button('Open private bank review',()=>location.assign('/bank.html')));
+  }
   const cash=button('Check cash until payday',checkCash);
   cash.disabled=!ready;
   box.append(cash,node('p',ready?'Use the cash available today and your unpaid bills. Reboot AI clears this calculation when you close it.':'Open your plan to check how far your cash will go before payday.'));

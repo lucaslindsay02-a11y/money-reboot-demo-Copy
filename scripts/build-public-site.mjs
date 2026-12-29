@@ -58,9 +58,9 @@ function phoneEntry(html) {
 <link rel="apple-touch-icon" sizes="180x180" href="/brand/app-180.png">
 <link rel="icon" type="image/png" href="/brand/app-192.png">
 <link rel="stylesheet" href="beta-assets/pocket.css?v=4">
-<link rel="stylesheet" href="beta-assets/reminders.css?v=1">
+<link rel="stylesheet" href="beta-assets/reminders.css?v=2">
 <link rel="stylesheet" href="beta-assets/first-plan.css?v=1">
-<script type="module" src="beta-assets/pocket.mjs?v=5"></script>
+<script type="module" src="beta-assets/pocket.mjs?v=6"></script>
 <script type="module" src="beta-assets/bank/return.mjs"></script>`);
 }
 

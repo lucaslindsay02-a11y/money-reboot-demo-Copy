@@ -189,3 +189,48 @@ test('income surprises, monthly affordability wording and new savings deposits',
   assert.match(run().warning, /if all unpaid/);
   assert.match(run().summary.title, /\$110 left/);
 });
+
+test('purchase check reserves pending charges, detects gaps, and keeps the decision editable',()=>{
+ const input={bills:[{id:'a',day:30,name:'Power',amount:118,recurrence:'monthly'},
+ {id:'b',day:31,name:'Child care',amount:240,recurrence:'monthly'}]};
+ const calc=(price,pending='')=>payday(input,'2026-12-29','2027-01-01','610','100',price,pending);
+ const result=calc('180');
+ assert.match(result.title,/\$28 short after the purchase/);
+ assert.match(result.body,/\$152 left before/);
+ assert.equal(result.warning,true);
+ assert.match(calc('100','52').title,/\$0 left/);
+ assert.match(calc('100','0.01').title,/\$51.99 left/);
+ assert(calc('1e3').error);assert(calc('20','-5').error);
+ assert.equal(run().ask('Can we spend $180 before payday?').payday.amount,'180');
+ for (const q of ['Can we spend $180 and $40 before payday?','Can I afford $80 monthly before payday?', 'Can we spend $30.023 before payday?'])
+  assert.equal(run().ask(q).payday.amount,'');
+ assert.equal(run().ask('Can I buy $1,001.50 before Friday?').payday.amount,'1001.50');
+});
+test('weekly review compares equal windows across years and identifies unpaid bills and tight limits',()=>{
+ const inWeek={tx:[
+  {type:'Expense',category:'Food',date:'2026-12-21',amount:100},
+  {type:'Expense',category:'Food',date:'2026-12-22',amount:36.50},
+  {type:'Expense',category:'Food',date:'2026-12-29',amount:10.12},
+  {type:'Income',category:'Other',date:'2027-01-01',amount:1000},
+  {type:'Expense',category:'Food',date:'2027-01-04',amount:85},
+  {type:'Expense',category:'Food',date:'2027-01-05',amount:42}],
+  bills:[{name:'Rent',recurrence:'monthly',day:4,amount:900,id:'one'},
+    {name:'Phone',recurrence:'monthly',day:5,amount:55,id:'two'}],
+  billPaid:{'one@2027-01':true},budget:{'2027-01':{Food:150}}};
+ const before=structuredClone(inWeek);
+ const agent=coach(inWeek,'2027-01','2027-01-04',calculate);
+ const result=agent.ask('What changed this week?');
+ assert.equal(result.title,'$58.62 more spent in 7 days');
+ assert.match(result.body,/Food changed the most/); assert.match(result.body,/Phone .*tomorrow/);
+ assert.doesNotMatch(result.body,/Rent/);
+ assert.match(agent.budgetNote,/\$23 left/);
+ assert.equal(agent.ask('My week').title,result.title);
+ assert.deepEqual(inWeek,before);
+ assert.doesNotMatch(coach({tx:inWeek.tx.slice(2)},'2027-01','2027-01-04',calculate).weekly.title,/more spent/);
+});
+test('a new monthly bill never implies an unpaid amount before the first month',()=>{
+ const calendar={bills:[{id:'new',name:'Phone',amount:15,day:29,recurrence:'monthly'}]};
+ assert.equal(payday(calendar,'2026-12-29','2026-12-30','50','0').attention,'');
+ calendar.bills.push({id:'earlier',name:'Charge',amount:40,recurrence:'once',date:'2026-11-30'});
+ assert.match(payday(calendar,'2026-12-29','2026-12-30','50','0').attention,/\$40/);
+});

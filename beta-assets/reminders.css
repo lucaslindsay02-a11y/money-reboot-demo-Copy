@@ -18,3 +18,6 @@ html[data-pocket-more] main>button.reminder-entry{width:100%}
 #mr-reminders .rem-off{background:transparent;color:#ffd2bd;border:0}
 #mr-reminders a{display:block;color:#b9d8ca;font-size:14px;text-align:center;margin-top:14px;padding:7px}
 #mr-reminders :disabled{opacity:.55}
+#mr-reminders .rem-bill-note{display:block;border-left:3px solid #4ace94;padding-left:11px;line-height:1.45}
+#mr-reminders select{padding-inline:9px;max-width:100%;text-overflow:ellipsis}
+@media(max-width:380px){#mr-reminders{padding:15px}#mr-reminders select{font-weight:500}}

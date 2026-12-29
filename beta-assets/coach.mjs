@@ -4,6 +4,8 @@ import {
   localDate,
   move,
   watch,
+  weeklyReview,
+  askedPrice,
   nextPayday,
   signedRoom,
   unpaid,
@@ -13,6 +15,7 @@ import { scenarios } from './coach-scenarios.mjs';
 import { nearestTopic } from './coach-language.mjs';
 
 export const labels = Object.freeze({
+  weekly: 'My week',
   summary: 'Monthly summary',
   spending: 'Where did my money go?',
   limits: 'Am I over budget?',
@@ -89,12 +92,25 @@ export function coach(doc, month, today = localDate(), calculate = globalThis.mo
     : {
         title: signedRoom(net) + ' in ' + monthName,
         warning: net < 0,
-        body:
-          usd(cents(t.income)) + ' in income minus ' + usd(cents(t.spending)) + ' in recorded expenses.',
+        body: usd(cents(t.income)) + ' in income minus ' + usd(cents(t.spending)) + ' in recorded expenses.',
         fine: 'Your budget only knows the transactions you enter. Check unpaid bills and pending purchases separately.',
         actions: ['Check a purchase', 'Until payday', 'Find savings'],
       };
   const headsUp = watch(doc, today);
+  const weekly = weeklyReview(doc, today);
+  const tight = caps.filter(
+    (b) => b.limit > 0 && b.spent > 0 && b.remaining >= 0 && cents(b.spent) * 100 >= cents(b.limit) * 80
+  )[0];
+  const budgetNote = tight
+    ? tight.category +
+      ' has ' +
+      usd(cents(tight.remaining)) +
+      ' left of ' +
+      usd(cents(tight.limit)) +
+      ' in ' +
+      monthName +
+      '.'
+    : '';
   const end = move(month + '-28', 4).slice(0, 7) + '-01';
   const unrecorded = total(unpaid(doc, month + '-01', end));
   const afterBills = net - unrecorded;
@@ -122,6 +138,8 @@ export function coach(doc, month, today = localDate(), calculate = globalThis.mo
           : '';
   function explain(kind, text = '') {
     switch (kind) {
+      case 'weekly':
+        return weekly;
       case 'summary':
         return summary;
       case 'bills':
@@ -130,7 +148,7 @@ export function coach(doc, month, today = localDate(), calculate = globalThis.mo
         return {
           title: 'Plan through payday',
           body: 'Use cash you have today, after cleared expenses. I’ll set aside your cushion and unpaid calendar bills due before payday.',
-          payday: { today, date: nextPayday(doc, today, text) },
+          payday: { today, date: nextPayday(doc, today, text), amount: askedPrice(text) },
         };
       case 'compare': {
         const prev = move(month + '-01', -1).slice(0, 7);
@@ -200,9 +218,7 @@ export function coach(doc, month, today = localDate(), calculate = globalThis.mo
             };
       case 'savings': {
         const subs = (doc.sub || []).filter((x) => cents(x?.amount)).sort((a, b) => b.amount - a.amount);
-        const flexible = ranked.find(
-          ([n, v]) => v > 0 && /^(shopping|entertainment|dining|food)$/i.test(n)
-        );
+        const flexible = ranked.find(([n, v]) => v > 0 && /^(shopping|entertainment|dining|food)$/i.test(n));
         const rows = [];
         if (flexible) {
           const [name, spent] = flexible,
@@ -330,6 +346,15 @@ export function coach(doc, month, today = localDate(), calculate = globalThis.mo
       topic = 'bills';
       return headsUp;
     }
+    if (
+      /\b(my week|this week|last (?:7|seven) days|week in review|weekly review)\b/.test(q) &&
+      !text.includes('$') &&
+      !/\b(bill|bills|due|afford|buy|purchase|next week)\b/.test(q)
+    ) {
+      forecast.reset();
+      topic = 'weekly';
+      return weekly;
+    }
     const scenario = forecast.ask(text);
     if (scenario) {
       topic = 'scenario';
@@ -400,6 +425,8 @@ export function coach(doc, month, today = localDate(), calculate = globalThis.mo
     summary,
     warning,
     headsUp,
+    weekly,
+    budgetNote,
     warningTopic: gap
       ? 'Check unpaid bills'
       : headsUp.count

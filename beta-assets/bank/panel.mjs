@@ -20,7 +20,12 @@ export function mountBankPilot(root, { request, signal, version }) {
   const container = element('div', '', 'bank-pilot');
   if (!signal || signal.aborted || !version || typeof request !== 'function') return;
   const scope = new AbortController();
+  // Only a deliberate handoff from this page may check once on return.
+  // Never poll on a timer or replay a finish after a failed exchange.
+  let handoff = null;
+  let hiddenDuringReview = false;
   const stop = () => {
+    handoff = null;
     scope.abort();
     container.replaceChildren();
     container.remove();
@@ -32,6 +37,7 @@ export function mountBankPilot(root, { request, signal, version }) {
   const active = () => !scope.signal.aborted && container.isConnected;
   const render = (title, ...children) => {
     if (!active()) return;
+    handoff = null;
     const heading = element('h3', title);
     heading.tabIndex = -1;
     const focus = container.contains(document.activeElement);
@@ -74,10 +80,7 @@ export function mountBankPilot(root, { request, signal, version }) {
     const label = element('label');
     label.append(
       tick,
-      element(
-        'span',
-        'I authorize Money Reboot to read my transactions through Plaid for this 24-hour test.'
-      )
+      element('span', 'I authorize Money Reboot to read my transactions through Plaid for this 24-hour test.')
     );
     const next = action(
       'Set up with Plaid',
@@ -112,36 +115,36 @@ export function mountBankPilot(root, { request, signal, version }) {
     const message = para('');
     const children = [step, message];
     const finish = action('I finished in Plaid', () => send({ action: 'finish', intent }));
+    const tip = element('small', 'Your login stays with Plaid or your bank.', 'bp-privacy');
     const returnStep = () => {
       step.textContent = '3 of 3 · Confirm the connection';
       message.textContent = waiting
         ? 'Plaid hasn’t confirmed yet. Finish in the Plaid tab, then tap the button below to check again.'
-        : 'Once you’ve approved access in Plaid, tap “I finished in Plaid” below. Complete setup within 10 minutes of starting.';
+        : 'If you’ve approved access, tap “I finished in Plaid” to check. Finish within 10 minutes of starting.';
       finish.className = 'bp-primary';
+      tip.hidden = true;
     };
     if (url) {
       if (typeof url !== 'string' || !/^https:\/\/secure\.plaid\.com\/hl\/[a-zA-Z0-9_-]{8,250}$/.test(url))
         return unavailable();
       step.textContent = '2 of 3 · Choose your bank';
       message.textContent =
-        'Tap “Open Plaid” to sign in with your bank in a new tab. Keep this tab open. Return here after approval to finish within 10 minutes. Keep the link private.';
+        'Choose your bank in the new tab, sign in and approve access. Return here within 10 minutes. We’ll check once when you return.';
       const open = element('a', 'Open Plaid ↗', 'bp-primary');
       open.href = url;
       open.target = '_blank';
       open.rel = 'noopener noreferrer';
       open.referrerPolicy = 'no-referrer';
       open.addEventListener('click', () => {
+        handoff = { intent, left: false };
         open.className = '';
         returnStep();
         container.querySelector('h3').textContent = 'Finish setup';
       });
-      children.push(open);
+      children.push(open, tip);
     } else returnStep();
     children.push(finish, end(intent, false));
-    render(
-      waiting ? 'Still waiting for Plaid' : url ? 'Sign in through Plaid' : 'Finish setup',
-      ...children
-    );
+    render(waiting ? 'Still waiting for Plaid' : url ? 'Sign in through Plaid' : 'Finish setup', ...children);
   }
   function connected(intent, rows) {
     if (rows && document.hidden) return render('Preview hidden', again());
@@ -162,19 +165,35 @@ export function mountBankPilot(root, { request, signal, version }) {
         ...actions
       );
     if (!Array.isArray(rows) || rows.length > 50) throw Error();
+    const review = element('section', '', 'bp-review');
+    review.dataset.bankReview = '';
     const list = element('ul');
-    for (const row of rows) {
+    const groups = new Map();
+    let total = 0;
+    const records = rows.map((row) => {
       if (
         !['Income', 'Expense'].includes(row.type) ||
         !Number.isSafeInteger(row.cents) ||
         row.cents <= 0 ||
+        row.cents > 10000000000 ||
         typeof row.label !== 'string' ||
-        typeof row.category !== 'string'
+        !row.label.trim() ||
+        row.label.length > 120 ||
+        typeof row.category !== 'string' ||
+        !row.category.trim() ||
+        row.category.length > 60 ||
+        typeof row.date !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(row.date) ||
+        new Date(row.date + 'T00:00Z').toISOString().slice(0, 10) !== row.date
       )
         throw Error();
-      const item = element('li'),
-        who = element('span'),
-        income = row.type === 'Income';
+      const item = element('li');
+      const who = element('span');
+      const income = row.type === 'Income';
+      if (!income) {
+        total += row.cents;
+        groups.set(row.category, (groups.get(row.category) || 0) + row.cents);
+      }
       who.append(
         element('bdi', row.label),
         element(
@@ -187,20 +206,90 @@ export function mountBankPilot(root, { request, signal, version }) {
         element('strong', (income ? '+' : '−') + money.format(row.cents / 100), income ? 'bp-income' : '')
       );
       list.append(item);
+      return { item, category: income ? null : row.category };
+    });
+    if (!rows.length)
+      review.append(para('No eligible transactions yet. If you just connected, check again later.'));
+    else {
+      const stats = element('div', '', 'bp-stats');
+      stats.append(
+        element('small', 'Spending in this preview'),
+        element('strong', money.format(total / 100))
+      );
+      const ranked = [...groups].sort((a, b) => b[1] - a[1]);
+      if (ranked.length) {
+        const [top, cost] = ranked[0];
+        const insight =
+          ranked.length === 1
+            ? 'All shown spending is in ' + top + '.'
+            : ranked[1][1] === cost
+              ? top + ' is tied for the most spending.'
+              : top + ' accounts for ' + Math.round((100 * cost) / total) + '% of shown spending.';
+        stats.append(element('span', insight));
+      } else stats.append(element('span', 'Only income is shown.'));
+      const bars = element('div', '', 'bp-bars');
+      const count = element('div', '', 'bp-count');
+      count.setAttribute('role', 'status');
+      const showAll = action('Show all', () => filter(null), 'bp-all');
+      let selected = null;
+      const buttons = [];
+      function filter(key) {
+        const restoreFocus = showAll === document.activeElement;
+        selected = key;
+        let n = 0;
+        for (const { item, category } of records) {
+          item.hidden = key !== null && category !== key;
+          if (!item.hidden) n++;
+        }
+        for (const [category, button] of buttons)
+          button.setAttribute('aria-pressed', String(category === key));
+        count.textContent = (key ?? 'All activity') + ' · ' + n + (n === 1 ? ' entry' : ' entries');
+        showAll.hidden = key === null;
+        if (restoreFocus) buttons[0]?.[1].focus();
+      }
+      for (const [category, value] of ranked) {
+        const button = action('', () => filter(selected === category ? null : category), 'bp-bar');
+        const graph = element('progress');
+        graph.max = total;
+        graph.value = value;
+        graph.setAttribute('aria-hidden', 'true');
+        button.append(element('span', category), graph, element('b', money.format(value / 100)));
+        buttons.push([category, button]);
+        bars.append(button);
+      }
+      filter(null);
+      const title = element('div', '', 'bp-list-head');
+      title.append(count, showAll);
+      review.append(stats);
+      if (ranked.length)
+        review.append(element('small', 'Tap a category to see its purchases.', 'bp-instruction'), bars);
+      review.append(title, list);
     }
+    actions[1].classList.add('bp-disconnect');
+    const note = element(
+      'p',
+      'Up to 50 posted USD entries. Some activity, including pending charges and transfers, is excluded. Your saved plan is unchanged.',
+      'bp-note'
+    );
     render(
       'Recent activity',
-      para('Read-only preview · Last 30 days'),
-      rows.length ? list : para('No eligible transactions yet. If you just connected, check again later.'),
-      para(
-        'Up to 50 posted US dollar entries. Pending charges, transfers and unclassified entries are hidden. Nothing is added to your plan.'
+      element('div', 'Read-only · Last 30 days', 'bp-step'),
+      element(
+        'p',
+        'The total covers only this preview. Check your bank for your available balance.',
+        'bp-intro'
       ),
-      ...actions
+      actions[1],
+      review,
+      note,
+      actions[0]
     );
   }
   async function send(body) {
     if (!active() || pending) return;
+    handoff = null;
     pending = true;
+    hiddenDuringReview = body.action === 'review' && document.hidden;
     const note = element('p', 'Checking bank status…');
     note.setAttribute('role', 'status');
     note.tabIndex = -1;
@@ -210,6 +299,8 @@ export function mountBankPilot(root, { request, signal, version }) {
     try {
       const result = await request(body, { signal: scope.signal });
       if (!active()) return;
+      if (body.action === 'review' && hiddenDuringReview) return render('Preview hidden', again());
+      if (result.intent && body.intent && result.intent !== body.intent) return unavailable();
       const id = result.intent || body.intent;
       if (result.state === 'ready' && result.version === version) return welcome();
       if (result.state === 'slow')
@@ -256,7 +347,9 @@ export function mountBankPilot(root, { request, signal, version }) {
         return render('Bank access paused', again(), end(id, result.state === 'connected'));
       if (['link', 'pending'].includes(result.state))
         return setup(id, result.url, result.state === 'pending');
-      if (['connected', 'review'].includes(result.state)) return connected(id, result.rows);
+      if (result.state === 'connected') return connected(id);
+      if (body.action === 'review' && result.state === 'review' && Array.isArray(result.rows))
+        return connected(id, result.rows);
       unavailable();
     } catch {
       unavailable();
@@ -268,7 +361,15 @@ export function mountBankPilot(root, { request, signal, version }) {
   document.addEventListener(
     'visibilitychange',
     () => {
-      if (document.hidden && container.querySelector('ul')) render('Preview hidden', again());
+      if (document.hidden) {
+        hiddenDuringReview = true;
+        if (handoff) handoff.left = true;
+        if (container.querySelector('[data-bank-review]')) render('Preview hidden', again());
+      } else if (handoff?.left) {
+        const { intent } = handoff;
+        handoff = null;
+        send({ action: 'finish', intent });
+      }
     },
     { signal: scope.signal }
   );
