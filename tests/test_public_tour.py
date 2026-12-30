@@ -62,6 +62,64 @@ class PublicTour(unittest.TestCase):
         expect(p.locator("#request")).to_be_visible()
         expect(p.locator("#standard")).to_be_visible()
 
+    def test_payday_example(self):
+        p=self.p
+        p.set_viewport_size({'width':360,'height':740})
+        p.add_init_script("Object.defineProperty(navigator,'share',{value:payload=>window.testShare=payload})")
+        p.goto(BASE+'/trial.html?example=payday&utm_source=facebook&other=private')
+        expect(p.locator('#payday')).to_be_visible()
+        expect(p.locator('#request button')).to_be_in_viewport(ratio=1)
+        for cost,answer in [(92,'$12 short'),(80,'$0 left'),(65,'$15 left')]:
+            p.click(f'[data-cost="{cost}"]')
+            expect(p.locator('#left')).to_have_text(answer)
+            expect(p.locator('#sum')).to_have_text(f'$120 − $40 − ${cost}')
+            expect(p.locator('[data-cost][aria-pressed=true]')).to_have_attribute('data-cost',str(cost))
+        p.fill('#email','family@example.org')
+        p.click('#share')
+        self.assertEqual(p.evaluate('window.testShare.url'),'https://mymoneyreboot.com/trial.html?example=payday')
+        self.assertNotRegex(p.evaluate('JSON.stringify(window.testShare)'),r'private|family@example|facebook')
+        p.click('#swap-example')
+        expect(p.locator('.example')).to_be_visible()
+        expect(p.locator('#intro')).to_have_text('Will it fit this month?')
+        p.click('#swap-example')
+        expect(p.locator('#left')).to_have_text('$15 left')
+        expect(p.locator('#email')).to_have_value('family@example.org')
+        p.goto(BASE+'/trial.html?example=payday#activate='+'a'*64)
+        expect(p.locator('#share')).to_be_hidden()
+        expect(p.locator('#payday')).to_be_hidden()
+        expect(p.locator('#activate')).to_be_visible()
+
+    def test_signup_resend(self):
+        p=self.p
+        sent=[]
+        def capture(r):
+            sent.append(r.request.post_data_json)
+            r.fulfill(json={'status':'requested' if len(sent)==1 else 'limited'},
+                      headers={'Access-Control-Allow-Origin':'*'})
+        p.route('**/functions/v1/money-reboot-trial',capture)
+        p.add_init_script("const realNow=Date.now.bind(Date); window.delta=0; Date.now=()=>realNow()+window.delta")
+        p.goto(BASE+'/trial.html?example=payday')
+        p.fill('#email','family@example.org')
+        p.check('#age')
+        p.click('#request button')
+        resend=p.locator('#resend')
+        expect(resend).to_be_visible()
+        expect(resend).to_be_disabled()
+        resend.dispatch_event('click')
+        p.evaluate('window.delta=121000')
+        expect(resend).to_be_enabled()
+        self.assertEqual(len(sent),1)
+        resend.evaluate('el=>{el.click();el.click()}')
+        expect(p.locator('#status')).to_contain_text('Please wait')
+        self.assertEqual(sent,[{'action':'request','email':'family@example.org','website':'','adult':True}]*2)
+        expect(resend).to_be_disabled()
+        self.assertNotIn('family@example.org',p.evaluate('JSON.stringify([location.href,localStorage,sessionStorage,document.body.innerText])'))
+        p.click('#edit-email')
+        expect(p.locator('#age')).not_to_be_checked()
+        expect(p.locator('#payday')).to_be_visible()
+        p.evaluate("window.dispatchEvent(new Event('pagehide'))")
+        expect(p.locator('#email')).to_have_value('')
+
     def test_signup_logo_has_transparent_background(self):
         self.p.goto(BASE+"/trial.html")
         logo=self.p.locator('header img[alt="Money Reboot home"]')

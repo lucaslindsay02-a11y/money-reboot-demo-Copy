@@ -9,20 +9,55 @@
 <meta name="description" content="See what a monthly expense does to your family budget. Try Money Reboot Plus + Family free for 14 days. No card or automatic charges.">
 <link rel="canonical" href="https://mymoneyreboot.com/trial.html">
 <meta property="og:title" content="Your first 14 days of Money Reboot are free">
-<meta property="og:description" content="Would $65 a month for soccer fit this season? See a sample budget, then try your own numbers. No card required.">
+<meta property="og:description" content="See what’s left after the bills with a sample family budget. Then try your own numbers. No card required.">
 <meta property="og:url" content="https://mymoneyreboot.com/trial.html">
 <meta property="og:image" content="https://mymoneyreboot.com/brand/social-preview.jpg">
-<link rel="stylesheet" href="trial.css?v=firstplan1">
+<link rel="stylesheet" href="trial.css?v=errands1">
 <script defer src="beta-assets/supabase-2.117.1.js"></script>
-<script type="module" src="trial.mjs?v=firstplan1"></script>
+<script type="module" src="trial.mjs?v=errands1"></script>
 </head>
 <body>
 <header><a href="welcome.html"><img width="118" height="77" src="brand/money-reboot-logo.webp" alt="Money Reboot home"></a><a href="app.html">Member sign in →</a></header>
 <main>
 <section class="story" aria-labelledby="intro">
 <div class="label">Plus + Family</div>
-<h1 id="intro">Will it fit <em>this month?</em></h1>
+<h1 id="intro" tabindex="-1">Will it fit <em>this month?</em></h1>
 <p class="lead">See what’s left after bills and groceries. Then check what a new expense would change.</p>
+<div id="payday" hidden>
+ <div class="errands">
+  <div><small>Example family budget</small>
+  <strong>$120 until Friday</strong>Keep $40 for gas.</div>
+  <svg viewBox="0 0 152 106" aria-hidden="true" fill="none">
+   <circle cx="79" cy="57" r="47" fill="#f6da85"/>
+   <g stroke="#122c31" stroke-linejoin="round" stroke-width="3">
+    <path d="M113 34c22 2 5 40 19 40s5-25 5-39l-9-11" stroke-width="5"/>
+    <path d="m126 21 9 10 1 9-10-8Z" fill="#f0a458"/>
+    <rect x="75" y="12" width="44" height="81" rx="6" fill="#fa7150"/>
+    <rect x="81" y="20" width="32" height="22" rx="4" fill="#fff6e0"/>
+    <path d="M89 35h17m-8-1 5-8" stroke-linecap="round"/>
+    <rect x="69" y="89" width="55" height="7" rx="2" fill="#e34f37"/>
+    <path d="M86 55h22v25H86z" fill="#b14132"/>
+    <path d="M27 66C27 54 1 25 18 18c16-7 14 23 31 41Z" fill="#feba62"/>
+    <path d="m23 32 8-6m-4 15 8-5"/>
+    <path d="M50 61Q26 9 48 29Q50 0 64 24Q84 20 63 59Z" fill="#73c575"/>
+    <path d="m57 31-2 21"/>
+    <circle cx="41" cy="50" r="13" fill="#f06136"/>
+    <path d="m15 48 7 3 7-3 8 3 8-3 8 3 8-3 7 3 8-3-5 48H20Z" fill="#fff4ce"/>
+    <path d="m60 50-1 46h12l5-48-8 3Z" fill="#ec9e47"/>
+    <path d="M29 60q1 22 20 0" stroke-linecap="round"/>
+   </g>
+  </svg>
+ </div>
+ <div class="cart" role="group" aria-label="Try a grocery total">
+  <button type="button" aria-pressed="true" data-cost="92">$92 cart</button>
+  <button type="button" aria-pressed="false" data-cost="80">$80 cart</button>
+  <button type="button" aria-pressed="false" data-cost="65">$65 cart</button>
+ </div>
+ <div class="balance" role="status" aria-atomic="true">
+  <span id="sum">$120 − $40 − $92</span>
+  <strong id="left" data-short>$12 short</strong>
+ </div>
+</div>
 <div class="example">
  <div class="field">
   <svg aria-hidden="true" focusable="false" viewBox="0 0 200 198" fill="none">
@@ -53,11 +88,12 @@
  <details><summary>What if cleats cost $80, too?</summary>
  <p>That first month comes up <strong>$35 short</strong>. The next three have $45 left each, assuming everything else stays the same. That’s $260 for the season plus $80 for cleats.</p></details>
 </div>
+<button id="swap-example" type="button" hidden>Try the grocery example</button>
 <p class="story-end">Enter your own numbers by hand. Compare scenarios in Reboot AI’s guided calculator or explore a Family Academy lesson together.</p>
 </section>
 <section class="card" aria-labelledby="heading">
 <h2 id="heading" tabindex="-1">Try 14 days free</h2>
-<p id="detail">No card. No automatic charges. We’ll email you a private setup link.</p>
+<p id="detail">No card. No automatic charges. Finish setup from your email.</p>
 <noscript>Turn on JavaScript to start your trial.</noscript>
 <div id="inbox" hidden>
  <p class="mail-to">Requested for <bdi id="recipient"></bdi></p>
@@ -65,20 +101,22 @@
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="m3 7 9 6 9-6"/></svg>
   <div><small>Look for this subject</small><strong>Start your free Money Reboot trial</strong></div>
  </div>
- <p>Open the newest link within 30 minutes to set a password. If it’s missing, check spam and wait two minutes before requesting another.</p>
- <button id="edit-email" type="button">Check email or request another link</button>
+ <p>Tap <strong>Set up my account</strong> in the newest email within 30 minutes. You can open it on another device.</p>
+ <p class="small">Can’t find it? Check spam or promotions first. A new email replaces your old link.</p>
+ <button id="resend" type="button" disabled>Send another setup email</button>
+ <button id="edit-email" type="button">Change email address</button>
 </div>
 <form id="request" hidden method="post">
-<label for="email">Email address</label><input id="email" autocapitalize="none" spellcheck="false" maxlength="254" autocomplete="email" required type="email" placeholder="you@example.com">
+<label for="email">Email address</label><input id="email" autocapitalize="none" spellcheck="false" maxlength="254" autocomplete="email" required type="email" inputmode="email" placeholder="you@example.com">
 <label class="trap" aria-hidden="true">Website<input id="website" tabindex="-1" autocomplete="off"></label>
-<label class="check"><input id="age" type="checkbox" required><span>I’m 18 or older and want an account setup email.</span></label>
+<label class="check"><input id="age" type="checkbox" required><span>I’m 18 or older. Email me a setup link.</span></label>
 <button>Send my setup link</button>
 </form>
 <form id="activate" hidden method="post">
 <div id="credentials">
-<label for="pass">Password</label><input type="password" autocomplete="new-password" id="pass" minlength="15" maxlength="128" required aria-describedby="hint">
-<small id="hint" role="status">Use 15 or more characters. Try a unique passphrase.</small>
-<label for="confirm">Repeat password</label><input type="password" autocomplete="new-password" id="confirm" required maxlength="128" aria-describedby="match">
+<label for="pass">Password</label><input type="password" autocomplete="new-password" id="pass" autocapitalize="none" spellcheck="false" minlength="15" maxlength="128" required aria-describedby="hint">
+<small id="hint" role="status">Use 15 or more characters. A few unrelated words work well.</small>
+<label for="confirm">Repeat password</label><input type="password" autocomplete="new-password" id="confirm" autocapitalize="none" spellcheck="false" required maxlength="128" aria-describedby="match">
 <small id="match" role="status"></small>
 <label class="check"><input type="checkbox" id="reveal" autocomplete="off"><span>Show passwords</span></label>
 </div>
