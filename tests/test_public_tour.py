@@ -62,6 +62,24 @@ class PublicTour(unittest.TestCase):
         expect(p.locator("#request")).to_be_visible()
         expect(p.locator("#standard")).to_be_visible()
 
+    def test_public_facebook_follow(self):
+        p=self.p
+        p.set_viewport_size({"width":320,"height":740})
+        requests=[]
+        p.on("request",lambda r:requests.append(r.url))
+        link=p.get_by_role("link",name="Follow Money Reboot on Facebook")
+        for path in ("welcome.html","trial.html?example=payday&utm_source=private"):
+            p.goto(BASE+"/"+path)
+            expect(link).to_be_visible()
+            expect(link).to_have_attribute("href","https://www.facebook.com/MoneyReboot")
+            expect(link).to_have_attribute("rel","noopener noreferrer")
+            expect(link).to_have_attribute("referrerpolicy","no-referrer")
+            self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+        self.assertFalse(any("facebook.com" in url for url in requests))
+        p.goto(BASE+"/trial.html#activate="+"a"*64)
+        expect(p.locator("#send")).to_be_hidden()
+        expect(link).to_have_count(0)
+
     def test_payday_example(self):
         p=self.p
         p.set_viewport_size({'width':360,'height':740})
