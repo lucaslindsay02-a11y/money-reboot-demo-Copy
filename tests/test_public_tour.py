@@ -62,6 +62,22 @@ class PublicTour(unittest.TestCase):
         expect(p.locator("#request")).to_be_visible()
         expect(p.locator("#standard")).to_be_visible()
 
+    def test_grocery_entry_points(self):
+        p=self.p
+        p.set_viewport_size({"width":320,"height":740})
+        for path in ("/","/welcome.html","/payday-checklist.html"):
+            p.goto(BASE+path+"?utm_source=instagram&email=private")
+            link=p.get_by_role("link",name="Try the grocery challenge")
+            expect(link).to_be_visible()
+            suffix="" if path=="/payday-checklist.html" else "&utm_source=instagram"
+            expect(link).to_have_attribute("href","trial.html?example=payday"+suffix)
+            self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+            link.click()
+            expect(p.locator("#payday")).to_be_visible()
+            p.click('[data-cost="65"]')
+            expect(p.locator("#left")).to_have_text("$15 left")
+            expect(p.locator("#email")).to_be_empty()
+
     def test_payday_example(self):
         p=self.p
         p.set_viewport_size({'width':360,'height':740})
